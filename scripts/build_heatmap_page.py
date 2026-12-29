@@ -2,9 +2,13 @@
 scripts/build_heatmap_page.py`` writes it to stdout).
 
 Its parts are PySaiyanWeBoo's, the pinned ``pysaiyanweboo`` (📦 the ``pages`` group in pyproject.toml): the stylesheet (``bundle_css``), the theme switch, the stat tiles and the browser modules (ui.js,
-scroll.js, records.js for the drafts, imagestudio.js for heatmap colors). The lazy Excel path uses the same PSWB/MAKIMONO Python room and pinned Ironmate sources. Only the heatmap controls,
+scroll.js, records.js for the drafts, imagestudio.js for heatmap colors). The formulas (``sheet_values``, below) and Excel (pinned Ironmate) run in one
+PSWB/MAKIMONO Python room, started when first needed. Only the heatmap controls,
 axes, and other page-specific behavior live here; the browser matrix parser is the existing PSWB imagestudio module.
 """
+import argparse
+import html
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -17,8 +21,6 @@ from pswlib.element_appearance import (  # noqa: E402
     element_appearance_controls_html, studio_inspector_html,
 )
 from dragowing import FONT, PALETTE  # noqa: E402
-
-EMPTY_MATRIX = "[[null,null,null],[null,null,null]]"
 
 # 🎨 The heatmap's own rules, after PySaiyanWeBoo's sheet (every theme of the switch, scroll, records).
 HEATMAP_CSS = """@layer components{
@@ -64,7 +66,23 @@ HEATMAP_CSS = """@layer components{
 a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
 .hm-actions button,.hm-actions a.ui-button{min-height:44px}
 [hidden]{display:none!important}
-}"""
+}
+/* ⏳ out of sight after a blink (0.2 s), so an edit whose values come at once does not flash */
+[data-waiting] :is(#stats,#legend,#cell-info,#view){visibility:hidden;transition:visibility 0s .2s}
+/* 🧮 | 🌡️ one row of 8px steps; ⚙️ the settings take the full width under it */
+[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}
+[data-simplex-workspace]>*{min-width:0;margin-block:0}
+[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}
+/* 🎯 the picked cell's tag stands as tall as the 🎨 🧽 buttons beside it */
+#paint-target{box-sizing:border-box;min-height:48px;display:inline-flex;align-items:center;padding:8px}
+/* 🗂️ the folded settings' heading reads as their summary; 📊 the four tiles stay small beside the figure, one row on a phone */
+#heatmap-settings>summary{cursor:pointer}#input-heading{display:inline;margin:0}
+#stats .ui-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#stats .ui-stat{margin:0;padding:8px}
+@media(max-width:600px){#stats .ui-stats{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:144px;overflow-x:auto;padding-bottom:8px}}
+#table-scroll{margin-block-start:8px}#table-details .hm-actions:last-child{margin-block-end:0}[aria-labelledby=preview-heading]>h2{margin:0 0 8px}
+#stats .ui-stat-value{font-size:24px;line-height:32px}
+main:has(#export-axes:checked) #legend{display:none!important}   /* 🏷️ one legend: the figure draws its own while 軸ラベル・凡例 is on */
+"""
 
 
 # 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
@@ -77,23 +95,60 @@ PAGE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>🌡️ ヒートマップ | DRAgoWing</title>
+<title>__TITLE__ | DRAgoWing</title>
 <style>__STYLE_CSS__</style>
 </head>
 <body class="ui-elements" data-ui-theme="modern">
 <main class="ui-page">
 <header class="hm-head">
   <div>
-    <h1 class="ui-title">🌡️ ヒートマップ</h1>
-    <p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>
+    <h1 class="ui-title">__TITLE__</h1>
     __LIBRARY__
   </div>
   __THEME_SWITCH__
 </header>
 
+<div class="ui-grid" data-simplex-workspace data-ui-design-workspace>
+<details class="ui-panel hm-details" id="table-details" data-ui-design-region="cells" data-ui-design-live open hidden>
+  <summary__CELLS_LABEL__>__CELLS__</summary>
+  <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="セル" id="table-scroll">
+    <table class="ui-table hm-cells" id="data-table"></table>
+  </div>
+  <div class="ui-studio-row hm-actions">
+    <button type="button" class="ui-button" id="add-row">➕ 行</button>
+    <button type="button" class="ui-button" id="add-col">➕ 列</button>
+  </div>
+  <div class="ui-studio-row hm-actions" role="group" aria-label="🎨 セルの塗り（値の配色とは別）">
+    <input type="hidden" id="cell-paint-draft" data-ui-draft="cell-paint" value="null">
+    <input class="ui-input" id="paint-color" type="color" value="#ffcc00" aria-label="🎨 塗る色">
+    <button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>
+    <button type="button" class="ui-button" id="unpaint-cell" disabled>🧽 消す</button>
+    <button type="button" class="ui-button" id="unpaint-all" disabled>🧽 すべて</button>
+    <span class="ui-tag" id="paint-target" aria-live="polite">🎯 —</span>
+  </div>
+</details>
+<section class="ui-panel" aria-labelledby="preview-heading" data-ui-design-region="preview" data-ui-design-live>
+  <h2 id="preview-heading">__PREVIEW__</h2>
+  <input type="hidden" id="table-appearance-draft" data-ui-draft="table-appearance" value="{}">
+  __TABLE_INSPECTOR__
+  <p role="status" id="status" class="hm-status" aria-live="polite"></p>
+  __STATS__
+  <div class="hm-legend" id="legend" hidden>
+    <span id="legend-low" class="ui-tag"></span>
+    <div class="hm-bar" id="legend-bar" aria-hidden="true"></div>
+    <span id="legend-high" class="ui-tag"></span>
+    <span class="ui-muted" id="legend-note"></span>
+  </div>
+  <p class="hm-cell-info" id="cell-info" hidden>セルをクリックまたはカーソルを合わせると、行・列・元の値・表示色を確認できます。</p>
+  <div class="ui-shell-scroll hm-view-scroll" data-ui-scroll="table" data-scroll-label="ヒートマップ">
+    <div id="view"></div>
+  </div>
+</section>
+</div>
+
 <div class="ui-grid" data-heatmap-workspace>
 <section class="ui-panel" aria-labelledby="input-heading">
-  <h2 id="input-heading">データ入力</h2>
+  <details id="heatmap-settings"__OPEN__><summary><h2 id="input-heading">__DATA__</h2></summary>
   <form id="heatmap-form">
       <div>
         <label for="file">ファイルを開く（2 MB 以下）</label>
@@ -102,8 +157,8 @@ PAGE = r"""<!doctype html>
     <div class="ui-grid hm-grid">
       <div>
         <label for="palette">配色パレット</label>
-        <select class="ui-input" id="palette" data-ui-draft="palette">
-          <option value="white" selected>白（既定・値で色分けしない）</option>
+        <select class="ui-input" id="palette" data-ui-draft="colours">
+          <option value="white">白（値で色分けしない）</option>
           <option value="viridis">Viridis 風</option>
           <option value="cividis">Cividis 風（色覚多様性配慮）</option>
           <option value="plasma">Plasma 風</option>
@@ -141,48 +196,10 @@ PAGE = r"""<!doctype html>
       <button class="ui-button" type="button" id="reset-draft">既定に戻す</button>
     </div>
     <p class="ui-muted" id="draft-note">設定と入力内容はこのブラウザに一時保存されます（外部送信なし）。</p>
-  </form>
+  </form></details>
 </section>
 
 <section data-heatmap-result aria-label="結果">
-<section class="ui-panel" aria-labelledby="preview-heading">
-  <h2 id="preview-heading">プレビューと統計</h2>
-  <input type="hidden" id="table-appearance-draft" data-ui-draft="table-appearance" value="{}">
-  __TABLE_INSPECTOR__
-  <p role="status" id="status" class="hm-status" aria-live="polite"></p>
-  __STATS__
-  <div class="hm-legend" id="legend" hidden>
-    <span id="legend-low" class="ui-tag"></span>
-    <div class="hm-bar" id="legend-bar" aria-hidden="true"></div>
-    <span id="legend-high" class="ui-tag"></span>
-    <span class="ui-muted" id="legend-note"></span>
-  </div>
-  <p class="hm-cell-info" id="cell-info" hidden>セルをクリックまたはカーソルを合わせると、行・列・元の値・表示色を確認できます。</p>
-  <div class="ui-shell-scroll hm-view-scroll" data-ui-scroll="table" data-scroll-label="ヒートマップ">
-    <div id="view"></div>
-  </div>
-  <details class="hm-details" id="table-details" open hidden>
-    <summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>
-    <p class="ui-muted">Tab で右へ、Enter で下へ移動。Shift で逆方向、Esc で編集を取り消します。</p>
-    <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="セル" id="table-scroll">
-      <table class="ui-table hm-cells" id="data-table"></table>
-    </div>
-    <div class="ui-studio-row hm-actions">
-      <button type="button" class="ui-button" id="add-row">➕ 行</button>
-      <button type="button" class="ui-button" id="add-col">➕ 列</button>
-      <span class="ui-muted">例: <code>=A1+B1</code>・<code>=SUM(A1:C2)</code>・<code>=AVERAGE(A1:A3)*2</code>。式は上の入力欄にそのまま残ります。</span>
-    </div>
-    <div class="ui-studio-row hm-actions" role="group" aria-label="🎨 セルの塗り（値の配色とは別）">
-      <input type="hidden" id="cell-paint-draft" data-ui-draft="cell-paint" value="null">
-      <input class="ui-input" id="paint-color" type="color" value="#ffcc00" aria-label="🎨 塗る色">
-      <button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>
-      <button type="button" class="ui-button" id="unpaint-cell" disabled>🧽 消す</button>
-      <button type="button" class="ui-button" id="unpaint-all" disabled>🧽 すべて</button>
-      <span class="ui-tag" id="paint-target" aria-live="polite">🎯 —</span>
-    </div>
-  </details>
-</section>
-
 <div>
   <p id="downloads" class="ui-studio-row hm-actions"></p>
   <button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel" disabled>Excel を保存</button>
@@ -196,7 +213,7 @@ PAGE = r"""<!doctype html>
 </div>
 </main>
 
-<script type="application/json" id="xlsx-sources">__XLSX_SOURCES__</script>
+<script type="application/json" id="sheet-room-sources">__ROOM_SOURCES__</script>
 __SCRIPTS__
 </body>
 </html>"""
@@ -219,10 +236,9 @@ SCRIPT = r"""(() => {
   ui.bindTheme(document);
 
   const el = id => document.getElementById(id);
-  const DEFAULT_SOURCE = "__EMPTY_MATRIX__";
   const urls = [];
   let lastState = null;
-  let excelRoom = null, excelBusy = false;
+  let room = null, excelBusy = false;
   const tableTarget = { id: "table" };
   let tableAppearance = {};
   let syncTableAppearance = () => {};
@@ -284,15 +300,16 @@ SCRIPT = r"""(() => {
     else node.removeAttribute("data-error");
   }
 
-  function clearOutput() {
+  function clearOutput(waiting = false) {   // ⏳ the figure keeps its place, unseen, until the formulas are worked out
+    el("view").closest("section").toggleAttribute("data-waiting", waiting);
     for (const id of ["paint-cell", "unpaint-cell", "unpaint-all"]) el(id).disabled = true;
-    el("stats").hidden = true;
-    el("legend").hidden = true;
-    el("cell-info").hidden = true;
+    if (!waiting) {
+      for (const id of ["stats", "legend", "cell-info"]) el(id).hidden = true;
+      el("view").replaceChildren();
+    }
     el("table-details").hidden = true;
     el("copy-actions").hidden = true;
     el("copy-status").textContent = "";
-    el("view").replaceChildren();
     el("downloads").replaceChildren();
     el("data-table").replaceChildren();
     lastState = null;
@@ -456,120 +473,18 @@ SCRIPT = r"""(() => {
   // with "=" is a formula over the others. The input text keeps what was written (the formula) and the heatmap draws the value,
   // so the two go back and forth: an edited cell is written into the text, and the text is read again.
   const colName = i => { let s = ""; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
-  const colIndex = s => [...s.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
   const isFormula = v => typeof v === "string" && v.trim().startsWith("=");
-  const AGGREGATES = {
-    SUM: v => v.reduce((a, b) => a + b, 0), COUNT: v => v.length,
-    AVERAGE: v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null,
-    MIN: v => v.length ? Math.min(...v) : null, MAX: v => v.length ? Math.max(...v) : null,
-  };
-  function excelRound(x, n = 0) {
-    const shift = (v, places) => {
-      const [digits, exponent = "0"] = String(v).split("e");
-      return Number(digits + "e" + (Number(exponent) + places));
-    };
-    if (!Number.isFinite(x) || !Number.isFinite(n)) fail("ROUND の引数は有限の数値にしてください");
-    n = Math.trunc(n);
-    if (n > 324) return x;
-    if (n < -324) return 0;
-    const scaled = shift(Math.abs(x), n);
-    if (!Number.isFinite(scaled)) return x;
-    if (scaled === 0) return 0;
-    return Math.sign(x) * shift(Math.round(scaled), -n);
-  }
-  const SCALARS = { ABS: ([x]) => Math.abs(x), SQRT: ([x]) => Math.sqrt(x), ROUND: ([x, n = 0]) => excelRound(x, n) };
-
-  function evaluateSheet(raw) {
-    if (!Array.isArray(raw) || !raw.length || !Array.isArray(raw[0]) || !raw[0].length ||
-        raw.length * raw[0].length > 4096 || raw.some(row => !Array.isArray(row) || row.length !== raw[0].length))
-      fail("1〜4096セルの長方形の数値行列が必要です");
-    const values = raw.map(row => row.map(() => undefined)), busy = new Set();
-    let formulas = 0;
-    function cell(r, c, at) {
-      const name = colName(c) + (r + 1);
-      if (r < 0 || r >= raw.length || c < 0 || c >= raw[r].length) fail(`${at}: ${name} は表の外です`);
-      if (values[r][c] !== undefined) return values[r][c];
-      const v = raw[r][c];
-      if (!isFormula(v)) {
-        values[r][c] = v === undefined || v === "" ? null : v;
-        if (at && values[r][c] !== null && typeof values[r][c] !== "number") fail(`${at}: ${name} は数値ではありません`);
-        return values[r][c];
-      }
-      if (busy.has(name)) fail(`${name}: 循環参照です`);
-      busy.add(name);
-      const out = formula(v.trim().slice(1), name);
-      busy.delete(name);
-      formulas++;
-      return values[r][c] = out;
-    }
-    function formula(text, name) {
-      const tokens = [], re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z]{1,3})(\d+)|([A-Za-z]+)|(\S))/y;
-      for (let m; re.lastIndex < text.length && (m = re.exec(text));) {
-        if (m[1]) tokens.push({ num: Number(m[1]) });
-        else if (m[2]) tokens.push({ ref: [Number(m[3]) - 1, colIndex(m[2])] });
-        else if (m[4]) tokens.push({ fn: m[4].toUpperCase() });
-        else if (m[5]) tokens.push({ op: m[5] });
-      }
-      let at = 0;
-      const peek = op => tokens[at] && tokens[at].op === op;
-      const take = op => { if (!peek(op)) fail(`${name}: 「${op}」がありません`); at++; };
-      const arith = (a, b, f) => a === null || b === null ? null : f(a, b);
-      function expr() {
-        let v = term();
-        while (peek("+") || peek("-")) { const op = tokens[at++].op, w = term(); v = arith(v, w, op === "+" ? (a, b) => a + b : (a, b) => a - b); }
-        return v;
-      }
-      function term() {
-        let v = power();
-        while (peek("*") || peek("/")) {
-          const op = tokens[at++].op, w = power();
-          if (op === "/" && w === 0) fail(`${name}: 0 で割っています`);
-          v = arith(v, w, op === "*" ? (a, b) => a * b : (a, b) => a / b);
-        }
-        return v;
-      }
-      function power() { let v = unary(); while (peek("^")) { at++; v = arith(v, unary(), (a, b) => a ** b); } return v; }   // left to right, as spreadsheets do
-      function unary() { if (peek("-")) { at++; const v = unary(); return v === null ? null : -v; } if (peek("+")) { at++; return unary(); } return primary(); }
-      function args() {                                     // each argument is a list: a range gives all its cells
-        const out = [];
-        take("(");
-        if (!peek(")")) do {
-          const t = tokens[at];
-          if (t && t.ref && tokens[at + 1] && tokens[at + 1].op === ":") {
-            const end = tokens[at + 2] && tokens[at + 2].ref;
-            if (!end) fail(`${name}: 範囲は A1:B2 の形で書きます`);
-            at += 3;
-            const cells = [];
-            for (let r = Math.min(t.ref[0], end[0]); r <= Math.max(t.ref[0], end[0]); r++)
-              for (let c = Math.min(t.ref[1], end[1]); c <= Math.max(t.ref[1], end[1]); c++) cells.push(cell(r, c, name));
-            out.push(cells);
-          } else out.push([expr()]);
-        } while (peek(",") && ++at);
-        take(")");
-        return out;
-      }
-      function primary() {
-        const t = tokens[at++];
-        if (!t) fail(`${name}: 式が途中で終わっています`);
-        if ("num" in t) { if (!Number.isFinite(t.num)) fail(`${name}: 値が有限ではありません`); return t.num; }
-        if (t.ref) return cell(t.ref[0], t.ref[1], name);
-        if (t.fn in AGGREGATES) return AGGREGATES[t.fn](args().flat().filter(v => v !== null));
-        if (t.fn in SCALARS) { const v = args().map(a => a[0]); return v.includes(null) ? null : SCALARS[t.fn](v); }
-        if (t.fn) fail(`${name}: ${t.fn} は使えない関数です（${[...Object.keys(AGGREGATES), ...Object.keys(SCALARS)].join("・")}）`);
-        if (t.op === "(") { const v = expr(); take(")"); return v; }
-        fail(`${name}: 「${t.op}」が読めません`);
-      }
-      const v = expr();
-      if (at < tokens.length) fail(`${name}: 「${tokens[at].op ?? "…"}」から先が読めません`);
-      if (v !== null && !Number.isFinite(v)) fail(`${name}: 値が有限ではありません`);
-      return v;
-    }
-    raw.forEach((row, r) => row.forEach((_, c) => cell(r, c)));
-    return { values, formulas };
-  }
-
   const matrixOf = source => Array.isArray(source) ? source : source.z;
   const withMatrix = (source, z) => Array.isArray(source) ? z : { ...source, z };
+  // 🐍 sheet_values() (Python, in the room below) works the formulas out; its answers are kept by the cells, the 📚 sample's from the build
+  const answers = new Map(Object.entries(__SHEET_VALUES__));
+  async function calculate(raw) {
+    const key = JSON.stringify(raw);
+    if (!answers.has(key)) answers.set(key, JSON.parse(await python("sheet_values", key)));
+    return answers.get(key);
+  }
+  const valued = (raw, answer) => raw.map((row, r) => row.map((v, c) =>
+    isFormula(v) ? answer?.[colName(c) + (r + 1)] ?? null : v === "" ? null : v));
   let sheet = null;                                          // what the cells were read from: the text's parts and the raw matrix
 
   function writeSheet() {                                    // the raw cells back into the input text, in the form it was written
@@ -930,7 +845,7 @@ SCRIPT = r"""(() => {
     el("cell-info").hidden = false;
   }
 
-  function renderTable(data, colors) {
+  function renderTable(data, colors, held) {   // held: what a formula's cell shows while it has no value (⏳, or — after an error)
     const table = el("data-table"), { transpose } = view, original = authored;
     const th = (text, attrs = {}) => { const cell = document.createElement("th"); cell.textContent = text; Object.assign(cell, attrs); return cell; };
     const letters = document.createElement("tr"), labels = document.createElement("tr");
@@ -950,13 +865,14 @@ SCRIPT = r"""(() => {
       const ref = th(transpose ? colName(original(y, 0)[1]) : String(original(y, 0)[0] + 1)); ref.dataset.ref = "";
       tr.append(ref, th(String(data.ylabels[y]), { scope: "row" }));
       row.forEach((val, x) => {
-        const [r, c] = original(y, x), written = sheet.raw[r][c], shown = val === null ? "欠測" : String(val);
+        const [r, c] = original(y, x), written = sheet.raw[r][c];
+        const shown = held && isFormula(written) ? held : val === null ? "欠測" : String(val);
         const td = document.createElement("td");
         td.setAttribute("data-num", "");
         td.contentEditable = "plaintext-only";
         td.title = colName(c) + (r + 1) + (isFormula(written) ? " " + written : "");
         if (isFormula(written)) td.dataset.formula = written;
-        if (val === null) td.setAttribute("data-missing", "");
+        if (shown === "欠測") td.setAttribute("data-missing", "");
         const painted = paintAt(y, x), { fill, ink } = colors[y][x];
         if (painted) {                                       // 🎨 the paint is the cell's own; the value colour is the figure's
           td.dataset.paint = painted;
@@ -1052,8 +968,7 @@ SCRIPT = r"""(() => {
   }
   let draftRevision = 0, importSequence = 0;
   function draw() {
-    draftRevision++;
-    clearOutput();
+    const revision = ++draftRevision;
     try {
       const paletteLabel = applyPalette();
       const parsed = parseInputSource(el("source").value, el("format").value, Number(el("trace-index").value || 0));
@@ -1061,12 +976,15 @@ SCRIPT = r"""(() => {
       parsed.matrixSource = matrixSource;
       const raw = matrixOf(matrixSource);
       if (!Array.isArray(raw) || !raw.every(Array.isArray)) fail("行列は行の配列にしてください");
-      const evaluated = evaluateSheet(raw);
+      if (!raw.length || !raw[0].length || raw.length * raw[0].length > 4096 || raw.some(row => row.length !== raw[0].length))
+        fail("1〜4096セルの長方形の数値行列が必要です");
+      const formulas = raw.flat().filter(isFormula).length, answer = formulas ? answers.get(JSON.stringify(raw)) : {};
+      clearOutput(!answer);
       sheet = { parsed, raw };
       paint = cellPaint(paint, raw.length, raw[0].length, false);
       if (pick && (pick[0] >= raw.length || pick[1] >= raw[0].length)) pick = null;
       view = { transpose: el("transpose").checked, flipY: el("flip-y").checked };
-      let data = ui.matrix(withMatrix(matrixSource, evaluated.values));
+      let data = ui.matrix(withMatrix(matrixSource, valued(raw, answer)));
       // A view transform never changes the authored formula coordinate system.
       const rawMatrix = { z: clone(raw), x: clone(data.xlabels), y: clone(data.ylabels) };
       data = transformData(data, el("transpose").checked, el("flip-y").checked);
@@ -1092,6 +1010,18 @@ SCRIPT = r"""(() => {
 
       const includeAxes = el("export-axes").checked;
       const colors = cellColors(data);
+      if (!answer || answer.error) {                         // 🧮 the cells stay there to edit; no figure, statistics or file from half a sheet
+        renderTable(data, colors, answer ? "—" : "⏳");
+        pickCell(pick);
+        paintTableAppearance();
+        saveDraft();
+        if (answer) return setStatus(answer.error, true);
+        setStatus(room?.ready ? "⏳ 式を計算しています…" : "⏳ 🐍 計算の準備をしています（Pyodide）。初回は数十秒かかることがあります…");
+        const text = el("source").value, current = () => revision === draftRevision && text === el("source").value;
+        calculate(raw).then(() => { if (current()) redraw(revision); },
+          error => { if (current()) setStatus("式を計算できませんでした: " + error.message, true); });
+        return;
+      }
       buildSVG(data, includeAxes, colors);
 
       const csvText = toCSV(data);
@@ -1114,13 +1044,28 @@ SCRIPT = r"""(() => {
       syncTableAppearance();
       el("copy-actions").hidden = false;
       setStatus(`${paletteLabel} · ${scaleLabel(data.levels)}`   // 📏 the size is the サイズ tile's, not the line's too
-        + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : "")
+        + (formulas ? ` · 🧮 式 ${formulas}` : "")
         + (paint ? ` · 🎨 ${paint.flat().filter(Boolean).length}` : ""));
       saveDraft();
       ui.refreshScroll();
     } catch (error) {
+      clearOutput();
       setStatus(error.message, true);
     }
+  }
+
+  // ⌨️ the values can arrive while the next cell is being typed in: that cell keeps its focus, text and caret
+  function redraw(revision) {
+    const cell = el("data-table").querySelector("td:focus"), place = cell && [cell.parentNode.rowIndex, cell.cellIndex];
+    const typed = cell?.textContent, caret = getSelection().anchorOffset;
+    if (cell) cell.onblur = null;
+    draw();
+    draftRevision = revision;                                // the same input, now with its values: a file being opened is not refused
+    const next = place && el("data-table").rows[place[0]]?.cells[place[1]];
+    if (!next) return;
+    next.focus();
+    next.textContent = typed;
+    getSelection().collapse(next.firstChild ?? next, next.firstChild ? Math.min(caret, typed.length) : 0);
   }
 
   el("heatmap-form").onsubmit = event => { event.preventDefault(); draw(); };
@@ -1154,32 +1099,17 @@ SCRIPT = r"""(() => {
   el("reset-draft").onclick = () => {
     tableAppearance = {};
     paint = pick = null;
-    el("source").value = DEFAULT_SOURCE;
-    el("format").value = "auto";
-    el("palette").value = "white";
-    el("reverse-palette").checked = false;
-    el("steps").value = "0";
-    el("steps-range").value = "0";
-    el("zmin").value = "";
-    el("zmax").value = "";
-    el("labels").checked = true;
-    el("transpose").checked = false;
-    el("flip-y").checked = false;
-    el("export-axes").checked = true;
+    el("heatmap-form").reset();        // HTML's own: every field of the form goes back to what the page was built with
     draw();
   };
 
-  // Existing shared worker; no Python runtime load on ordinary table editing.
-  async function excelCall(name, arg) {
-    if (location.protocol === "file:") fail("Excel の入出力は HTTP(S) で開いてください");
-    if (!excelRoom?.ready) {
-      const sources = URL.createObjectURL(new Blob([el("xlsx-sources").textContent], {type: "application/json"}));
-      try {
-        excelRoom = ui.pythonRoom({runtime: "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", sources, module: "ironlib.xlsx_ooxml"});
-        await excelRoom.boot();
-      } finally { URL.revokeObjectURL(sources); }
-    }
-    return excelRoom.call(name, [arg]);
+  // 🐍 PySaiyanWeBoo's shared room, started by the first formula of the visitor's own or the first Excel file; a table of numbers never needs it.
+  async function python(name, arg) {
+    if (location.protocol === "file:") fail("式の計算と Excel の入出力は HTTP(S) で開いてください");
+    room ??= ui.pythonRoom({runtime: "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", module: "room",
+      sources: URL.createObjectURL(new Blob([el("sheet-room-sources").textContent], {type: "application/json"}))});
+    await room.boot();
+    return room.call(name, [arg]);
   }
 
   async function excelOperation(work) {
@@ -1198,7 +1128,7 @@ SCRIPT = r"""(() => {
 
   el("xlsx-save").onclick = () => lastState && excelOperation(async () => {
     const snapshot = lastState;
-    const b64 = await excelCall("matrix_to_base64", JSON.stringify(snapshot.workbook));
+    const b64 = await python("matrix_to_base64", JSON.stringify(snapshot.workbook));
     if (snapshot !== lastState) fail("行列が変更されました。もう一度保存してください");
     const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
     const link = document.createElement("a");
@@ -1215,10 +1145,12 @@ SCRIPT = r"""(() => {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(file);
     });
-    const { colors, ...source } = JSON.parse(await excelCall("matrix_from_base64", b64));
+    const { colors, ...source } = JSON.parse(await python("matrix_from_base64", b64));
     // Validate before replacing the input/draft. A circular or otherwise
     // unsupported formula keeps the previous source and its output intact.
-    ui.matrix(withMatrix(source, evaluateSheet(source.z).values));
+    const answer = await calculate(source.z);
+    if (answer.error) fail(answer.error);
+    ui.matrix(withMatrix(source, valued(source.z, answer)));
     const nextPaint = cellPaint(colors, source.z.length, source.z[0].length);   // 🎨 the workbook's own cell fills
     if (!canApply()) return;
     tableAppearance = {};
@@ -1284,8 +1216,94 @@ SCRIPT = r"""(() => {
 })();
 """
 
-def page() -> str:
-    """The whole page: PySaiyanWeBoo's sheet, theme switch, stat tiles and modules around the heatmap's own markup and script."""
+def sheet_values(source: str) -> str:
+    """🧮 What each formula of a sheet (its rows, as JSON) comes to: JSON ``{"C1": 3.0}`` (null: a blank) or ``{"error": "C1: …"}``.
+
+    The page's Python room runs this very text (``inspect.getsource``), so it imports what it needs. ``+ - * / ^`` run left to right
+    and a sign binds first, as in Excel; Decimal keeps 0.1+0.2 at 0.3, passes a blank (NaN) on and stops 9^9^9^9."""
+    import graphlib, json, math, operator, re
+    from decimal import ROUND_HALF_UP, Decimal
+    blank, column = Decimal("nan"), lambda n: (column(n // 26 - 1) if n > 25 else "") + chr(65 + n % 26)
+    rows = json.loads(source, parse_int=Decimal, parse_float=Decimal)
+    names = [[column(c) + str(r + 1) for c in range(len(row))] for r, row in enumerate(rows)]
+    place = {name: (r, c) for r, row in enumerate(names) for c, name in enumerate(row)}
+    cells = {name: blank if rows[r][c] in (None, "") else rows[r][c] for name, (r, c) in place.items()}
+    formulas = {name: re.findall(r"[0-9]+\.?[0-9]*(?:E[+-]?[0-9]+)?|\.[0-9]+(?:E[+-]?[0-9]+)?|"      # a number; a cell or a range;
+                                 r"[A-Z]{1,3}[0-9]+(?:\s*:\s*[A-Z]{1,3}[0-9]+)?|[A-Z]+|\S", text.strip()[1:].upper())   # a name; a sign
+                for name, text in cells.items() if isinstance(text, str) and text.strip()[:1] == "="}
+    signs = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv, "^": operator.pow}
+    several = {"SUM": sum, "COUNT": len, "AVERAGE": lambda v: sum(v) / (len(v) or blank),
+               "MIN": lambda v: min(v, default=blank), "MAX": lambda v: max(v, default=blank)}
+    single = {"ABS": abs, "SQRT": Decimal.sqrt,
+              "ROUND": lambda x, n=Decimal(0): x.scaleb(n // 1).to_integral_value(ROUND_HALF_UP).scaleb(-(n // 1))}
+
+    def fail(text):
+        raise ValueError(text)
+
+    def within(token):                                        # B1:A2 → A1 B1 A2 B2
+        ends = [place.get(end) or fail(f"{end} は表の外です") for end in "".join(token.split()).split(":")]
+        (top, bottom), (left, right) = (sorted((ends[0][i], ends[-1][i])) for i in (0, 1))
+        return [name for row in names[top:bottom + 1] for name in row[left:right + 1]]
+
+    def read(token):
+        return [cells[name] if isinstance(cells[name], Decimal) else fail(f"{name} は数値ではありません") for name in within(token)]
+
+    def take(sign):
+        return tokens.pop(0) if tokens[:1] == [sign] else fail(f"「{sign}」がありません")
+
+    def argument():                                           # a range gives all its cells
+        return read(tokens.pop(0)) if tokens and ":" in tokens[0][1:] else [work()]
+
+    def work(level=0):                                        # + -, then * /, then ^, then one value
+        if level < 3:
+            value = work(level + 1)
+            while tokens and tokens[0] in ("+-", "*/", "^")[level]:
+                sign, other = tokens.pop(0), work(level + 1)
+                value = fail("0 で割っています") if sign == "/" and other == 0 else signs[sign](value, other)
+            return value
+        token = tokens.pop(0) if tokens else fail("式が途中で終わっています")
+        if token in "+-":
+            return -work(3) if token == "-" else work(3)
+        if token[0] in ".0123456789":
+            return Decimal(token)
+        if token[-1] in "0123456789":
+            return fail("「:」から先が読めません") if ":" in token else read(token)[0]
+        if token not in ("(", *several, *single):
+            fail(f"{token} は使えない関数です（{'・'.join([*several, *single])}）" if re.match("[A-Z]", token) else f"「{token}」が読めません")
+        token == "(" or take("(")
+        found = [argument()]
+        while token != "(" and tokens[:1] == [","]:
+            found.append(take(",") and argument())
+        take(")")
+        if token in several:
+            return Decimal(several[token]([value for one in found for value in one if not value.is_nan()]))
+        return single.get(token, lambda value: value)(*(one[0] for one in found))
+
+    at, used = "", {}                                         # at: the cell an error names
+    try:
+        for at, tokens in formulas.items():
+            used[at] = [name for token in tokens if re.match("[A-Z]+[0-9]", token) for name in within(token) if name in formulas]
+        for at in graphlib.TopologicalSorter(used).static_order():
+            tokens = formulas[at]
+            cells[at] = work()
+            tokens and fail(f"「{tokens[0]}」から先が読めません")
+            math.isinf(float(cells[at])) and fail("値が有限ではありません")
+        return json.dumps({at: None if cells[at].is_nan() else float(cells[at]) for at in formulas})
+    except graphlib.CycleError as error:
+        at, text = min(error.args[1], key=place.get), "循環参照です"
+    except (ArithmeticError, TypeError) as error:
+        text = "値が有限ではありません" if isinstance(error, ArithmeticError) else "関数に渡す値の数が違います"
+    except ValueError as error:
+        text = error
+    return json.dumps({"error": f"{at}: {text}"}, ensure_ascii=False)
+
+
+def page(title: str = "🌡️ ヒートマップ", cells: str = "🧮 セル（数値・= で始まる式を直接書ける）", data: str = "データ入力",
+         preview: str = "プレビューと統計", palette: str = "white", first: str = "empty", alone: bool = True) -> str:
+    """The whole page: PySaiyanWeBoo's sheet, theme switch, stat tiles and modules around the heatmap's own markup and script.
+
+    A host names it: its title and headings, the ``palette`` and the 📚 table (``first``: empty, formulas, kuku) it opens with and
+    既定に戻す returns to; not ``alone``, it has the host's theme picker and its settings folded."""
     css = bundleslib.bundle_css(theme="modern", extra_css="".join(sourceslib.css_source(name) for name in (
         "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css")) + HEATMAP_CSS
         + element_appearance_controls_css(host_selector='[data-studio-inspector="table-studio"]'))
@@ -1296,7 +1314,7 @@ def page() -> str:
     )
     matrix_input = """<div data-table-source>
     <label for="source">数値行列 / CSV / TSV / Plotly JSON</label>
-    <textarea class="ui-input hm-source" id="source" form="heatmap-form" data-ui-draft="source" rows="5" spellcheck="false">__EMPTY_MATRIX__</textarea>
+    <textarea class="ui-input hm-source" id="source" form="heatmap-form" data-ui-draft="source" rows="5" spellcheck="false">__FIRST__</textarea>
     <div class="ui-grid hm-grid">
       <div>
         <label for="format">入力形式</label>
@@ -1331,31 +1349,43 @@ def page() -> str:
     ironmate = ROOT / "vendor" / "ironmate" / "ironlib"
     sources = {f"ironlib/{file}": (ironmate / file).read_text(encoding="utf-8")
                for file in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py", "json_structure.py")}
+    sources["room.py"] = ("from ironlib.xlsx_ooxml import matrix_from_base64, matrix_to_base64  # noqa: F401\n\n\n"
+                          + inspect.getsource(sheet_values))
     # A standalone page (including Portfolio embedding) carries only reviewed
     # provider source, not an additional document, API endpoint or Python engine.
     records = (ironmate / "delimited.mjs").read_text(encoding="utf-8")
     script = records + "\n" + SCRIPT.replace("__PALETTE__", json.dumps(PALETTE)).replace("__FONT__", json.dumps(FONT, ensure_ascii=False))
     # 📚 the tables to try, in the pull-down at the top of the page that the Portfolio's studios share (📄 PDF工房's):
-    # PySaiyanWeBoo's labeled native select, opened on the empty table
+    # PySaiyanWeBoo's labeled native select
     kuku = {"z": [[row * col for col in range(1, 10)] for row in range(1, 10)], "x": [str(n) for n in range(1, 10)],
             "y": [str(n) for n in range(1, 10)]}
-    tables = {"empty": EMPTY_MATRIX,
+    tables = {"empty": "[[null,null,null],[null,null,null]]",
               "formulas": json.dumps({"z": [[2, "=A1*3", None], [4, 5, "=SUM(A1:B2)"]], "x": ["朝", "昼", "夜"], "y": ["月", "火"]},
                                      ensure_ascii=False, indent=2),
               "kuku": json.dumps(kuku, ensure_ascii=False)}
+    # 🧮 the sample's formulas are worked out here, by the same function, so the page opens on their values without starting Python
+    sample = json.dumps(json.loads(tables["formulas"])["z"], separators=(",", ":"))      # as JSON.stringify writes its cells
     library = ('<p class="library-picker">' + formslib.select((("empty", "🧮 空の表（2×3）"), ("formulas", "🧮 数式の例（朝・昼・夜）"),
                                                         ("kuku", "✖️ 九九（9×9）")), id="table-library", label="📚 ライブラリから選択")
                + '</p><script type="application/json" id="table-library-tables">'
                + json.dumps(tables, ensure_ascii=False).replace("<", r"\u003c") + "</script>")
-    return (PAGE.replace("__STYLE_CSS__", css)
-            .replace("__LIBRARY__", library)
-            .replace("__THEME_SWITCH__", themelib.theme_switch_html(control="select", legend="テーマ"))
-            .replace("__TABLE_INSPECTOR__", inspector)
-            .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')
-            .replace("__XLSX_SOURCES__", json.dumps(sources).replace("<", r"\u003c"))
-            .replace("__SCRIPTS__", modules + sharedlib.module_script(element_appearance_client_js() + "\n" + script))
-            .replace("__EMPTY_MATRIX__", EMPTY_MATRIX))
+    markup = PAGE.replace(f'<option value="{palette}">', f'<option value="{palette}" selected>')
+    if markup == PAGE or first not in tables:
+        raise ValueError(f"no palette {palette} or table {first} to open with")
+    for label in ("➕ 行", "➕ 列", "🎨 塗る"):                 # 🎨 a host's design may show these as words alone
+        markup = markup.replace(f">{label}</button>", f"{themelib.design_label_attrs(label)}>{label}</button>")
+    for name, text in {"STYLE_CSS": css, "TITLE": html.escape(title), "CELLS_LABEL": themelib.design_label_attrs(cells), "CELLS": html.escape(cells),
+                       "DATA": html.escape(data), "PREVIEW": html.escape(preview), "OPEN": " open" * alone, "LIBRARY": library,
+                       "THEME_SWITCH": themelib.theme_switch_html(control="select", legend="テーマ") if alone else "",
+                       "TABLE_INSPECTOR": inspector, "FIRST": html.escape(tables[first]), "STATS": f'<div id="stats" hidden>{stats}</div>',
+                       "ROOM_SOURCES": json.dumps(sources).replace("<", r"\u003c"),
+                       "SCRIPTS": modules + sharedlib.module_script(element_appearance_client_js() + "\n" + script),
+                       "SHEET_VALUES": json.dumps({sample: json.loads(sheet_values(sample))})}.items():
+        markup = markup.replace(f"__{name}__", text)
+    return markup
 
 
 if __name__ == "__main__":
-    print(page())
+    parser = argparse.ArgumentParser(description=page.__doc__)
+    parser.add_argument("host", nargs="?", type=json.loads, default={}, help="page()'s parameters as JSON")
+    print(page(**parser.parse_args().host))

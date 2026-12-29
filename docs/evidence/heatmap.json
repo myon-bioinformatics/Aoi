@@ -164,7 +164,7 @@
           "wait": 600
         },
         {
-          "click": "#labels"
+          "eval": "document.getElementById('labels').click()"
         },
         {
           "wait": 600

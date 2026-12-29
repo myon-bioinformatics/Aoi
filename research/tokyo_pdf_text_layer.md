@@ -243,3 +243,25 @@ forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "payment-106022008-03","水道局支払金振込口座登録申請書（物品用）","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106022008-03","88f53cf415e8dbe6079d6385f51938596fe3fdf513b3b8ab65165dbd28cf3158",125908,1,572,129,116,0,0,287885,22687,true,"reference-only; no full text or geometry distributed"
   "payment-106022008-other-pdf","水道局支払金振込口座登録申請書（その他用）","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106022008-other-pdf","bc109ecd30d32fd4c6b5b567064a132eee84acaa44e68ba95f73818ba3193366",123085,1,552,123,115,0,0,279272,21946,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都住宅政策本部・宅地建物取引業の申請様式（2026-12-30 06:15巡回）
+
+[東京都住宅政策本部・宅地建物取引業免許申請の手引](https://www.juutakuseisaku.metro.tokyo.lg.jp/application/491menkyo00) と [業務を行う場所の届出](https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-04-0sinseiyousiki) の未記入PDF4件（添付書類を含む33頁）。既存67件と原本SHA256・URL重複なし。免許証書換え交付申請書と別配布の届出書はリンク先取得不能（HTTP 404）のため集計外。記入例・顔写真等の実入力、提出代行は対象外。
+
+文字層18,800文字（rawdict文字）、8,102 spans、描画辞書22,513項目、画像ブロック202、U+FFFD 0、PDFフォームウィジェット0。原本合計1,548,556 B、ページ境界・rawdict type=0・描画辞書を固定版Ironmate TOONで正規化し、21,615,080 B→zlib level 9で1,041,084 B、4/4構造とTOONバイト完全復元。圧縮率は抽出構造のみ、OCR精度・表示再現率・原PDFの完全復元・提出可否を意味しない。
+
+[東京都住宅政策本部サイトポリシー](https://www.juutakuseisaku.metro.tokyo.lg.jp/policy) は再配布を包括的に許諾していないため参照登録とする。元PDF、全文・座標、フォント、画像、入力値は公開せず、公式提出用の編集テンプレートにはしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T06:18:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.juutakuseisaku.metro.tokyo.lg.jp/application/491menkyo00"
+reuse_policy: "https://www.juutakuseisaku.metro.tokyo.lg.jp/policy"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "housing-license-01","宅地建物取引業免許申請書（様式第1号）","https://www.juutakuseisaku.metro.tokyo.lg.jp/documents/d/juutakuseisaku/takken_youshiki_01a_2025-1-","ad47eb7c918e81055ae8807fcbe76e7becb89604012b12ac74661d7105d5dd94",899324,19,11716,5927,15368,0,0,14699578,678302,true,"reference-only; no full text or geometry distributed"
+  "housing-license-02","宅地建物取引業変更届出書（様式第3号の4）","https://www.juutakuseisaku.metro.tokyo.lg.jp/documents/d/juutakuseisaku/takken_youshiki_02a_2025-1-","5e0863ca364ef644905e93dce3dd71717fc10c0a8e9eb965ac2ec3ef7eb77a05",483696,12,5906,1964,6621,0,0,6224233,316782,true,"reference-only; no full text or geometry distributed"
+  "housing-license-04","宅地建物取引業廃業等届出書（様式第3号の5）","https://www.juutakuseisaku.metro.tokyo.lg.jp/documents/d/juutakuseisaku/takken_youshiki_03a_2025","910a6840107fd2cdf3394e9b2bfbd94415cebde06ddfc631269202bf674f963f",92229,1,511,88,197,202,0,281390,19268,true,"reference-only; no full text or geometry distributed"
+  "housing-place-1","宅地建物取引業法第50条第2項の届出書（様式第12号）","https://www.juutakuseisaku.metro.tokyo.lg.jp/documents/d/juutakuseisaku/820-04-1?2022=","c5bc57461697443523508460da7ddff90b0e534aba02418d855518d527d8f187",73307,1,667,123,327,0,0,409879,26732,true,"reference-only; no full text or geometry distributed"
+```

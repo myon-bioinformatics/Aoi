@@ -265,3 +265,25 @@ forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "housing-license-04","宅地建物取引業廃業等届出書（様式第3号の5）","https://www.juutakuseisaku.metro.tokyo.lg.jp/documents/d/juutakuseisaku/takken_youshiki_03a_2025","910a6840107fd2cdf3394e9b2bfbd94415cebde06ddfc631269202bf674f963f",92229,1,511,88,197,202,0,281390,19268,true,"reference-only; no full text or geometry distributed"
   "housing-place-1","宅地建物取引業法第50条第2項の届出書（様式第12号）","https://www.juutakuseisaku.metro.tokyo.lg.jp/documents/d/juutakuseisaku/820-04-1?2022=","c5bc57461697443523508460da7ddff90b0e534aba02418d855518d527d8f187",73307,1,667,123,327,0,0,409879,26732,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都福祉局・医療費助成と介護給付費の申請様式（2026-12-30 07:15巡回）
+
+[東京都福祉局の自立支援医療](https://www.fukushi.metro.tokyo.lg.jp/shougai/nichijo/tsuuin/iryouhijyosei)、[医療費支給申請](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_maruto8287)、[介護給付費支給申請](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_kaigo) 等の未記入様式4 PDFを観測。既存71件とURL・原本SHA256重複なし。各PDFの第1頁のみを検証範囲とし、裏面の記載例・説明頁は除外した。A4別版2 PDFは画像のみのため文字層構造の集計対象外（A3版と同一手続の別レイアウト）。
+
+第1頁4頁の文字層1,618文字、281 spans、描画辞書8,186、画像ブロック8（除外）、U+FFFD 0。原PDF合計12,911,931 B、対象頁の抽出構造TOON 33,562,059 B → zlib level 9 3,813,671 B、4/4で構造とTOONバイト完全復元。A3の2様式は文字層がそれぞれ118文字・27文字に限られ、画像ブロックも各4個あるため文字層から全項目を復元できない。画像に依存する帳票は文字・枠の表示再現を保証しない。OCR精度、原PDF復元、提出可否の測定ではない。
+
+[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) の再配布条件に従い、出典・原本ハッシュ・観測値のみ記録。PDF、全文・座標、画像、フォント、記入例や個人情報を公開しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T07:15:52+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.fukushi.metro.tokyo.lg.jp/shougai/nichijo/tsuuin/iryouhijyosei"
+reuse_policy: "https://www.fukushi.metro.tokyo.lg.jp/policy"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "welfare-tsuuin","自立支援医療費支給申請書兼口座振替依頼書","https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/youshiki-93","f346287885ecb081d26b42109e1855910abe8a35f54a52d7d26008cd813204c4",320231,1,988,148,362,0,0,537160,40089,true,"reference-only; first blank page only; no full text or geometry distributed"
+  "welfare-maruto-a3","医療費支給申請書兼口座振替依頼書（38・82・87用・A3）","https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r7_388287a3","3bf13432010128be7963d1c7033292082186f4cf614bef537eacb76afad41043",6846769,1,118,18,4794,4,0,19020838,2159029,true,"reference-only; first blank page only; no full text or geometry distributed"
+  "welfare-kaigo-a3","介護給付費支給申請書兼口座振替依頼書（A3）","https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r7_kaigoa3","db05d41bc256a9ad4fa9d2e87ac2d107cfa5f874ad30e3f11ab3807dbdc979cd",5646379,1,27,6,2925,4,0,13478455,1577578,true,"reference-only; first blank page only; no full text or geometry distributed"
+  "welfare-ninko","医療費助成申請書","https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/ninko_shinseisho","fcf7ca63651114846e0150f5a88be9a900a1c1d1f8f57aa5a28ad5331cb5b42f",98552,1,485,109,105,0,0,525606,36975,true,"reference-only; first blank page only; no full text or geometry distributed"
+```

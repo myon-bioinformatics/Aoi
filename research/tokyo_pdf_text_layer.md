@@ -218,3 +218,28 @@ forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "publicpark-000070328-pdf","代々木公園イベント広場・ケヤキ並木誓約書（試行版）","https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000070328-pdf","f6d8ac60034b7307bd60b9c3014fee5098c2b82964f542e0f71f3399dc5f89d0",116721,2,1865,120,0,0,0,514834,51846,true,"reference-only; no full text or geometry distributed"
   "publicpark-000070329-pdf","代々木公園野外ステージ使用誓約書（試行版）","https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000070329-pdf","475ed53d9f0197a12cb2b1655cd63b179620d2fa1365138df4bec5d135096aff",122696,2,2179,141,0,0,0,597473,60462,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都会計管理局・水道局の支払金口座登録（2026-12-30 05:15巡回）
+
+[東京都会計管理局・東京都から支払を受ける皆様へ](https://www.kaikeikanri.metro.tokyo.lg.jp/noufu-uketori/keiyaku) と [東京都水道局・支払金振込口座の登録について](https://www.waterworks.metro.tokyo.lg.jp/jigyosha/keyaku/koza/) に掲載された口座登録・変更・廃止・振替、工事・物品・その他用の未記入PDF7件（7頁）。記入例、押印例、実際の口座情報・入力値は対象外。既存60件と原本SHA256・URLの重複なし。会計管理局の新規・変更・廃止は題名が近いが配布元の異なる原本として区別。
+
+文字層5,078文字（rawdict文字）、766 spans、描画辞書514項目、画像ブロック0、U+FFFD 0、PDFフォームウィジェット0。原本合計1,029,849 B、ページ境界・rawdict type=0・描画辞書の正規化による固定版Ironmate TOON 5,040,613 B→zlib level 9で356,115 B、7/7構造とTOONバイト完全復元。圧縮率は抽出構造の値で、OCR精度、表示再現率、原PDFの完全復元や提出可否を意味しない。
+
+[会計管理局サイトポリシー](https://www.kaikeikanri.metro.tokyo.lg.jp/policy) と [水道局サイトポリシー](https://www.waterworks.metro.tokyo.lg.jp/policy) では個別様式の包括的な再配布許諾を確認できないため参照登録とする。元PDF、全文・座標、フォント、画像、入力値は公開せず、公式提出用の編集テンプレートにはしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T05:17:15+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.kaikeikanri.metro.tokyo.lg.jp/noufu-uketori/keiyaku"
+reuse_policy: "https://www.kaikeikanri.metro.tokyo.lg.jp/policy"
+forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "payment-1-1","支払金口座情報登録依頼書（新規）","https://www.kaikeikanri.metro.tokyo.lg.jp/documents/d/kaikeikanri/1-1","8c87a92d703b718b412f9f653222f6ca96e1599b4471e3f73d0bc03fb7f1bf04",189487,1,955,103,35,0,0,1348953,92370,true,"reference-only; no full text or geometry distributed"
+  "payment-1-3","支払金口座振替依頼書（新規1口座用）","https://www.kaikeikanri.metro.tokyo.lg.jp/documents/d/kaikeikanri/1-3","3be46af2d712e2b007cc624d61b854b7798a20e68e1b8bb5551e113e5206bf17",93626,1,460,47,8,0,0,157002,14982,true,"reference-only; no full text or geometry distributed"
+  "payment-1-5","支払金口座情報登録依頼書（変更）","https://www.kaikeikanri.metro.tokyo.lg.jp/documents/d/kaikeikanri/1-5","7a7fa313fb245393bbd0fbb56b2f140b45ce76b9c5dd6923b9e524683036d3fc",185553,1,954,104,33,0,0,1308103,88857,true,"reference-only; no full text or geometry distributed"
+  "payment-1-7","支払金口座情報登録依頼書（廃止）","https://www.kaikeikanri.metro.tokyo.lg.jp/documents/d/kaikeikanri/1-7","d2bba7656af11dc57c7a7797ee97308f6e894114c940cd5b931cc6037278aa1d",185539,1,954,104,33,0,0,1308164,88899,true,"reference-only; no full text or geometry distributed"
+  "payment-106022008-01","水道局支払金振込口座登録申請書（工事用）","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106022008-01","e294e9babec7522eccdcb1f5092cc0318e50717f5408a013b3890d1692d3cf88",126651,1,631,156,174,0,0,351234,26374,true,"reference-only; no full text or geometry distributed"
+  "payment-106022008-03","水道局支払金振込口座登録申請書（物品用）","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106022008-03","88f53cf415e8dbe6079d6385f51938596fe3fdf513b3b8ab65165dbd28cf3158",125908,1,572,129,116,0,0,287885,22687,true,"reference-only; no full text or geometry distributed"
+  "payment-106022008-other-pdf","水道局支払金振込口座登録申請書（その他用）","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106022008-other-pdf","bc109ecd30d32fd4c6b5b567064a132eee84acaa44e68ba95f73818ba3193366",123085,1,552,123,115,0,0,279272,21946,true,"reference-only; no full text or geometry distributed"
+```

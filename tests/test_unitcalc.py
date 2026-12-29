@@ -702,6 +702,9 @@ def test_constants_with_pi_enclose_the_published_values(reg):
     ("hco3_meq_l", "mEq/L"), ("arterial_po2_mmhg", "mmHg"), ("peripheral_resistance_mmhg_s_ml", "mmHg*s/mL"),
     ("a_pa_m6_per_mol2", "Pa*m^6/mol^2"), ("kb_k_kg_mol", "K*kg/mol"), ("angle_deg", "deg"), ("omega_rad_s", "rad/s"),
     ("duration_min", "min"), ("age_years", "yr"), ("steam_t_h", "t/h"), ("mass1_amu", "u"), ("fmol_per_ml", "fmol/mL"),
+    ("speed_km_per_h", "km/h"), ("v_km_per_s", "km/s"), ("speed_mm_per_s", "mm/s"), ("density_g_per_cm3", "g/cm^3"),
+    ("rate_k_per_s", "1/s"), ("rate_mm_per_s", "mM/s"),
+    ("yield_g_per_l", "g/L"), ("wave_m_per_s", "m/s"), ("uptake_l_per_min", "L/min"),
 ])
 def test_name_suffix_is_read_as_unit(name, unit):
     assert u.name_unit(name)[0] == unit
@@ -711,6 +714,7 @@ def test_name_suffix_is_read_as_unit(name, unit):
     "spring_k", "carrying_capacity_k", "sigma_k", "n_k", "k_a", "mode_n", "order_n", "alpha_m", "magnitude_m",
     "reflectance_s", "yield_x_s", "mu_s", "n_min", "x_axis_min", "by_year", "team_years", "resource_value_v",
     "relative_delta_cd", "immediate_negative_v2", "n_a0", "det_j", "magnetic_quantum_ml", "m", "_m", "length", "",
+    "speed_mi_per_h", "speed_ft_per_s",                                                            # 読めない分子を落とした 1/h は答えない
 ])
 def test_names_without_a_unit_stay_unread(name):
     assert u.name_unit(name) is None                               # 係数・個数・添字の 1 文字は単位と読まない
@@ -1486,3 +1490,9 @@ def test_trigonometry_encloses_its_identities(seed):
 def test_the_same_question_can_be_handed_to_a_service_that_does_not_know_these_symbols():
     assert u.answer("R_gas * T_0 / 1 atm -> L/mol")["ask"] == "molar gas constant * 273.15 K / 1 atm to L / mol"
     assert u.answer("5 gal → L")["ask"] == "5 gal to L" and u.answer("1 $ x")["ask"] == "1 $ x"
+
+
+@pytest.mark.parametrize("text, unit, meters", [("3 inches", "in", "0.0762"), ("2 feet", "ft", "0.6096"), ("5 meters", "m", "5")])
+def test_a_plural_word_is_the_same_unit(text, unit, meters):
+    got = u.answer(text)
+    assert got["ok"] and got["unit"] == unit and F(got["si"]["mid"]) == F(meters)

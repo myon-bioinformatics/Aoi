@@ -140,3 +140,38 @@ def test_real_cycle_collect_matches_polars_when_polars_is_absent(tmp_path):
     assert proc.returncode == 0, proc.stderr + proc.stdout
     assert out.read_bytes() == run_collect.canonical(*digest.collect(CYCLE))
     assert "deps=min" in proc.stdout
+
+@pytest.mark.parametrize("report, clone_rc, test_rc", [
+    (None, 0, 0),
+    ("reports/with space.xml", 0, 0),
+    ("reports/with space.xml", 0, 7),
+    ("reports/with space.xml", 9, 0),
+])
+def test_follow_main_junit_uses_candidate_output_path(tmp_path, monkeypatch, report, clone_rc, test_rc):
+    from types import SimpleNamespace
+
+    ci = _load("nagoya_ci_checks", NAGOYA / "scripts" / "ci_checks.py")
+    monkeypatch.setattr(ci, "ROOT", tmp_path)
+    calls, overlays = [], []
+
+    def run(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return SimpleNamespace(returncode=clone_rc if len(calls) == 1 else test_rc)
+
+    monkeypatch.setattr(ci, "load_cli_args", lambda: SimpleNamespace(
+        Command=lambda argv: argv, run_command=run))
+    monkeypatch.setattr(ci.ghi, "overlay_checkout", lambda *a, **kw: overlays.append((a, kw)))
+    argv = ["follow-main-check"]
+    if report is not None:
+        argv.extend(["--junitxml", report])
+    assert ci.main(argv) == (clone_rc or test_rc)
+    if clone_rc:
+        assert len(calls) == 1 and not overlays
+        return
+    aoi = tmp_path / ".test-deps" / "aoi"
+    assert overlays == [((tmp_path, aoi, "nagoyaction"), {"committed": False, "write": True})]
+    assert len(calls) == 2
+    expected = ["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "nagoyaction/tests"]
+    if report is not None:
+        expected.append(f"--junitxml={tmp_path / report}")
+    assert calls[1] == (expected, {"cwd": aoi, "capture": False})

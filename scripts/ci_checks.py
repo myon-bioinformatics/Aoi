@@ -187,8 +187,11 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     ghi.overlay_checkout(
         ROOT, aoi_dir, "nagoyaction", committed=False, write=True,
     )
+    command = ["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "nagoyaction/tests"]
+    if args.junitxml is not None:
+        command.append(f"--junitxml={(ROOT / args.junitxml).resolve()}")
     test_res = cli_args.run_command(
-        cli_args.Command(["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "nagoyaction/tests"]),
+        cli_args.Command(command),
         cwd=aoi_dir,
         capture=False,
     )
@@ -224,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_fm = sub.add_parser("follow-main-check", help="Clone Aoi shallow, overlay nagoyaction/, and run pytest")
     p_fm.add_argument("--aoi", default=".test-deps/aoi")
+    p_fm.add_argument("--junitxml", type=Path)
     p_fm.set_defaults(func=_cmd_follow_main_check)
 
     args = parser.parse_args(argv)

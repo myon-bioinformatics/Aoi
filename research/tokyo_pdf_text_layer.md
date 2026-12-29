@@ -287,3 +287,27 @@ forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "welfare-kaigo-a3","介護給付費支給申請書兼口座振替依頼書（A3）","https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r7_kaigoa3","db05d41bc256a9ad4fa9d2e87ac2d107cfa5f874ad30e3f11ab3807dbdc979cd",5646379,1,27,6,2925,4,0,13478455,1577578,true,"reference-only; first blank page only; no full text or geometry distributed"
   "welfare-ninko","医療費助成申請書","https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/ninko_shinseisho","fcf7ca63651114846e0150f5a88be9a900a1c1d1f8f57aa5a28ad5331cb5b42f",98552,1,485,109,105,0,0,525606,36975,true,"reference-only; first blank page only; no full text or geometry distributed"
 ```
+
+## 2026-12-30 08:15 JST 産業労働局・旅行業関連の追加（7 PDF）
+
+- 公式の[旅行業登録手続案内](https://www.sangyo-rodo.metro.tokyo.lg.jp/application/tourism/ryokotsuyaku/ryokotouroku)から、記入例とは別の未記入の廃止・公告・証明・供託・納付・取戻し・取引額報告用帳票を選定。手続案内と直接PDFの出典URLは区分した。
+- [サイトポリシー](https://www.sangyo-rodo.metro.tokyo.lg.jp/policy)では無断転載・転用に制限があるため、参照・測定値のみ公開する。原PDF、全文、座標・図形の構造データ、フォント、記入済み個人情報は配布しない。
+- 原本計 589,195 B、7 頁、文字 4,990、スパン 629、描画辞書 1,466、除外画像ブロック 0、置換文字 0、AcroForm widget 0。文字層・文字座標・枠等の描画辞書を抽出した構造TOON 2,335,959 B → zlib9 163,309 B、7件全てTOONバイト列と解析済み構造の往復一致。OCR精度、原PDF再生成や画面の完全一致を表すものではない。
+- 既登録75件とURL・SHA256の重複なし。累計82件（参照・観測数であり、全てをPDF工房で編集可能とするものではない）。申請・届出は公式案内で確認する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T08:13:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.sangyo-rodo.metro.tokyo.lg.jp/application/tourism/ryokotsuyaku/ryokotouroku"
+reuse_policy: "https://www.sangyo-rodo.metro.tokyo.lg.jp/policy"
+forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "travel-closure","事業廃止等届出書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/bea1708e9a83809cb979b37d3dba5412","3da163d4b4776be313c3b8cb8763f1dd16d035bf8d9a4ba05b1a0184f9b2d70a",119918,1,996,103,199,0,0,406245,30371,true,"reference-only; no full text or geometry distributed"
+  "travel-announcement","公告済届出書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/22291666c6a0b838f9dee65ffe57a1c9_1","3969ca891121df6c5c5d29011f84828513468b803f438c5fb9791152d4aab54c",70497,1,734,32,52,0,0,220796,19221,true,"reference-only; no full text or geometry distributed"
+  "travel-certificate","証明書交付申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/9780fa0ab64c748de04b84a03ef8968a","8c49d1b8855395e3177960bd8182732dba1db34d7f559f229456eb3a00add816",112876,1,1159,100,533,0,0,618030,39880,true,"reference-only; no full text or geometry distributed"
+  "travel-deposit","旅行業者営業保証金供託済届出書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/49776aeae29f68dc4a1c705e0d05160c","6d3583d66da565f366ee8110f202730418c23e67df54bf41057c4169d2d6fcf0",39600,1,254,44,4,0,0,92412,7995,true,"reference-only; no full text or geometry distributed"
+  "travel-payment","弁済業務保証金分担金納付済届出書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/ff510247d89de04f34c678fcff111d50","baa298472d4646300255ff9d0249930eae4b5fb95e888fdfac14fdc5bcb95dbd",36479,1,251,36,8,0,0,88253,7422,true,"reference-only; no full text or geometry distributed"
+  "travel-refund","営業保証金の取戻しに係る証明書交付申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/koufushinsei","6371e944c59ee2502e78d8cf28017453aaf5b97aecaddb94b486027af50842cc",91054,1,806,173,414,0,0,504817,32089,true,"reference-only; no full text or geometry distributed"
+  "travel-trade-report","取引額報告書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/f5de8f17e3582dfaf3359164189f539a","197591c3c5c12b0527667087aa6ab6ff9e376260d8a6fb065907c7990b22329d",118771,1,790,141,256,0,0,405406,26331,true,"reference-only; no full text or geometry distributed"
+```

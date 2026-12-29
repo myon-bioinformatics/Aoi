@@ -115,3 +115,27 @@ forms[9]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "water-sonota-07","修繕対応登録内容変更","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-07","80e7ab971622293fda3ec6f4a0374f25493ebb164606f68ed4530b5905358359",58623,1,683,108,187,228,0,334308,20559,true,"reference-only; no full text or geometry distributed"
   "water-sonota-08","修繕対応登録辞退","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-08","ae949be69710d5d0f17a557b1779ab78bd9c91a53571aa38fdb3c3e7f3931ba5",27716,1,253,53,21,0,0,108287,7451,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都保健医療局（2026-12-30 01:15巡回）
+
+栄養士・調理師免許の新規・訂正書換え・再交付の記入例を除いた公式申請様式6件（6頁）。[公式ページ1](https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/eiyou_shin)・[公式ページ2](https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/a040203020240902231424372)・[公式ページ3](https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/menkyo)・[公式ページ4](https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/meibo)・[公式ページ5](https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/saikofu)。既存31件と新規6件の原本SHA256に重複なし。文字層4,935文字（rawdict文字）、387 spans、描画辞書503項目、画像ブロック0、U+FFFD 0。2026年10月改定版として掲載された様式を選択した。
+
+ページ境界、rawdict type=0、描画辞書の正規化から固定版Ironmate TOON 1,783,951 B→zlib level 9で143,755 B。6/6構造・TOONバイト完全復元、元PDF合計578,145 B。OCRや画面の一致率、元PDFの圧縮率とは区別する。
+
+[東京都保健医療局サイトポリシー](https://www.hokeniryo.metro.tokyo.lg.jp/policy)に一般的な再配布の許可は確認できないため、参照リンク・原本ハッシュ・計測値のみ公開。原PDF・フォント・文字座標の全量・入力値を配布しない。提出用の編集テンプレートには追加しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T01:17:52+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/eiyou_shin"
+reuse_policy: "https://www.hokeniryo.metro.tokyo.lg.jp/policy"
+forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "health-202610-nutritionist-new-pdf-1","栄養士免許申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/202610-nutritionist-new-pdf-1","27d71b78fb44977f18988a8df39c3f3558779d6749c3a3fd1421811a7770fd75",83708,1,941,52,99,0,0,313404,22940,true,"reference-only; no full text or geometry distributed"
+  "health-202610-nutritionist-reissue-pdf-1","栄養士免許証再交付申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/202610-nutritionist-reissue-pdf-1","cbb711c05c628c6146a4b2328351f5d217035c5eb5a7e0c8cc42bd5a62a7e04d",56475,1,492,44,99,0,0,201446,15014,true,"reference-only; no full text or geometry distributed"
+  "health-202610-nutritionist-rewriting-pdf-1","栄養士名簿訂正・免許証書換交付申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/202610-nutritionist-rewriting-pdf-1","f0f35fea65e5f36984d17b4a5e8f3ea5e74eff3d5ff9c17aed546530fca79d38",73813,1,672,55,186,0,0,299109,19785,true,"reference-only; no full text or geometry distributed"
+  "health-01r81001chourimenkyo","調理師免許申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/01r81001chourimenkyo","a95dbd26eb59c0643e4ea582a521018e3b775fa8ac7a0a8454d346b7d858f67d",156913,1,1089,78,55,0,0,405463,34697,true,"reference-only; no full text or geometry distributed"
+  "health-02r81001chouriteisei","調理師名簿訂正・免許証書換え交付申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/02r81001chouriteisei","c1ddb2ae1c8d4152a6d28f4a3f00de20166041bd955465e0cf891867a80d888b",109506,1,1021,88,38,0,0,327917,30252,true,"reference-only; no full text or geometry distributed"
+  "health-03r81001chourisaikoufu","調理師免許証再交付申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/03r81001chourisaikoufu","eb273870d48daa2d687cfe3b65b4f461b2cd0a6c660382c96ac2f6820ce0b4df",97730,1,720,70,26,0,0,236612,21067,true,"reference-only; no full text or geometry distributed"
+```

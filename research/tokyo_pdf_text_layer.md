@@ -66,3 +66,27 @@ forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   road-000051015,委任状（継続手続を含む）,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051015",9d7ee3f140d8acd5be7767966a1d814d1eea1f19247f2439610c8da73ad668ca,67628,1,435,39,0,0,0,86197,9635,true,reference-only; no full text or geometry distributed
   road-000051016,委任状・誓約書（沿道掘削協議用）,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051016",4e473b02ac6287a1ee155b341d2de562978b71b3ad53904c60011b22f107707d,92570,2,769,69,0,0,0,152906,16997,true,reference-only; no full text or geometry distributed
 ```
+
+## 追加観測：東京都労働委員会（2026-12-29 23:15巡回）
+
+東京都労働委員会の[労働争議の調整](https://www.toroui.metro.tokyo.lg.jp/teishutsuchousei)・[不当労働行為の審査](https://www.toroui.metro.tokyo.lg.jp/teishutsufutou)の参考様式から空欄の申請・取下・申立・答弁・代理人・補佐人6件（8頁）を観測した。従来16件とのSHA256重複なし。文字層2,491文字、346 spans、描画辞書430項目、U+FFFD 0。あっせん申請書では画像ブロック1,274件を検出した。画像自体は保存しないため、枠線・全文字の再現精度を意味しない。画像ブロックは表示単位数で、固有画像数や欠落文字数ではない。
+
+文字層のrawdict type=0、ページ境界、描画辞書をJSON互換値に正規化し、固定版Ironmateのdump_toon/parse_toonを使用。TOON 1,031,407 B→zlib level 9で70,171 B。6/6構造とTOONバイトが完全復元。PDF原本448,784 B；圧縮率は抽出した構造の値であり原本圧縮率ではない。OCRの精度と表示再現は未測定。原PDF・画像・フォント・全文字座標・個人の記入値を公開しない。
+
+[東京都労働委員会サイトポリシー](https://www.toroui.metro.tokyo.lg.jp/sitepolicy)は一般的な複製・改変・配布に事前許可を求め、リンクは原則自由としている。包括的な再配布許諾を確認できないため、この観測は参照リンク・ハッシュ・計測値だけ公開し、実資料の編集・印刷可能なテンプレート化は行わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-29T23:21:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toroui.metro.tokyo.lg.jp/teishutsu"
+reuse_policy: "https://www.toroui.metro.tokyo.lg.jp/sitepolicy"
+forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "labor-assen-shinsei","あっせん申請書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/assen-shinsei","47a460f63c3f9b5f9916b086f306993206b53c7e08b613c32d0652018cd27df1",129462,2,1082,149,108,1274,0,393668,25391,true,"reference-only; no full text or geometry distributed"
+  "labor-assen-torisage","あっせん申請取下書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/assen-torisage","a2afbd49fa8917dfd853275a86ca5e3744f7e3f9bb01f127a3e78f89001f44d7",46317,1,105,34,0,0,0,46538,3189,true,"reference-only; no full text or geometry distributed"
+  "labor-futou-moushitate","不当労働行為救済申立書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/futou-moushitate","0f5aebd42c314f543d50a0c0d69f5dbf4847aedb6adcf112adaa007e928fd77b",70534,2,468,41,0,0,0,138417,11485,true,"reference-only; no full text or geometry distributed"
+  "labor-futou-touben","答弁書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/futou-touben","862341c228fcc77873a93b905e27704955f64b4812efd5c863d70ef1f7b2f24a",93094,1,232,30,0,0,0,78147,5621,true,"reference-only; no full text or geometry distributed"
+  "labor-futou-dairi","代理人申請書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/futou-dairi","ea14e3b1deddc37a39cac4006677f7f4d170b6bef5f898c1ba1da5c5efd1f3b2",58310,1,334,47,154,0,0,191547,12945,true,"reference-only; no full text or geometry distributed"
+  "labor-futou-hosa","補佐人申請書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/futou-hosa","2345f51e02a6c25881c6529393a6035d03b0d6255792721e68a423be3ff10260",51067,1,270,45,168,0,0,183090,11540,true,"reference-only; no full text or geometry distributed"
+```

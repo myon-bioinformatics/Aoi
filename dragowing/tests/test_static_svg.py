@@ -324,7 +324,7 @@ def test_static_svg_stacks_heatmap_text_and_markup():
     heat.update_layout(width=400, height=300, margin=dict(l=0, r=0, t=0, b=0), xaxis=dict(tickvals=[0, 1], ticktext=["左", "右"]))
     root = _svg_tree(heat)
     texts = [(t.text, t.get("fill")) for t in root.iter(_SVG + "text")]
-    assert ("1", pm._INK) in texts and ("20", "white") in texts  # cell text in a contrasting colour
+    assert ("1", "#000000") in texts and ("20", "#ffffff") in texts  # cell text: black or white, whichever contrasts more
     assert {"左", "右"} <= {t for t, _f in texts}
     cells = [r for r in root.iter(_SVG + "rect") if r.get("fill") in ("#ffffff", "#000000")]
     assert [round(float(r.get("width")), 2) for r in cells][-2:] == [196.0, 196.0]  # 200 px cells, 2 px gap each side

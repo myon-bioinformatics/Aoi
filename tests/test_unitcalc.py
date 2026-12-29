@@ -1496,3 +1496,93 @@ def test_the_same_question_can_be_handed_to_a_service_that_does_not_know_these_s
 def test_a_plural_word_is_the_same_unit(text, unit, meters):
     got = u.answer(text)
     assert got["ok"] and got["unit"] == unit and F(got["si"]["mid"]) == F(meters)
+
+
+def test_contextual_calculation_has_distinct_stable_ids_symbols_and_roles():
+    value = {"title": "熱量", "condition": "比熱一定、相変化なし（値はモデルの前提）",
+             "symbols": [
+                 dict(id="mass", symbol="m", label="質量", role="variable", value=2, unit="kg"),
+                 dict(id="specific_heat", symbol="c", label="比熱", role="constant", value=4184, unit="J/(kg*K)"),
+                 dict(id="temperature_change", symbol="ΔT", label="温度差", role="variable", value=3, unit="K"),
+             ],
+             "results": [
+                 dict(id="heat", symbol="Q", label="熱量", expression="m * c * ΔT", unit="J"),
+                 dict(id="converted_energy", label="電力量換算", expression="Q", unit="kWh"),
+                 dict(id="with_reference", label="標準重力での計算", expression="m * g_n * (100 cm)", unit="J"),
+             ]}
+    # The quantity's ID is not a calculator alias; a Greek letter is local to this TOON.
+    # If a symbol is also a unit, the equation column is the symbol and the unit column is the unit.
+    got = u.calculate(value)
+    assert [r["role"] for r in got["symbols"]] == ["variable", "constant", "variable"]
+    assert [r["role"] for r in got["results"]] == ["result"] * 3
+    assert [r["uses"] for r in got["results"]] == [["mass", "specific_heat", "temperature_change"], ["heat"], ["mass"]]
+    assert got["results"][0]["shown"] == "= 25104 J"
+    assert got["results"][2]["shown"] == "= 19.6133 J"
+    assert got["results"][2]["constants"] == ["g_n"]
+    assert all(r["ok"] for r in got["results"])
+    assert all(row["id"] == "id" for row in got["graph"]["nodes"])
+    text = u.calculation_markdown(value)
+    for item in ("区分", "識別名", "参照定数", "固定定数", "入力変数", "計算結果", "`ΔT`", "`mass`", "`g_n`"):
+        assert item in text
+    renamed = {**value, "symbols": [value["symbols"][0], value["symbols"][1], dict(value["symbols"][2], symbol="θ")],
+               "results": [dict(value["results"][0], expression="m*c*θ"), *value["results"][1:]]}
+    second = u.calculate(renamed)
+    assert [(r["shown"], r["uses"]) for r in got["results"]] == [(r["shown"], r["uses"]) for r in second["results"]]
+    for expression in ("mass * 2", "_sym0 * 2", "m * c * ΔT -> W"):
+        row, = u.calculate({**value, "results": [dict(value["results"][0], expression=expression)]})["results"]
+        assert not row["ok"]
+
+
+def test_contextual_calculation_refuses_missing_or_ambiguous_identity_and_role():
+    a = dict(id="input_power", symbol="P", label="仕事率", role="variable", value=10, unit="W")
+    b = dict(id="energy", symbol="E", label="電力量", expression="P * 2 s", unit="J")
+    for symbols, results in (
+        ([dict(a, id="Energy")], [b]), ([dict(a, id="bad__id")], [b]),
+        ([dict(a, id="energy")], [b]), ([dict(a, role="result")], [b]),
+        ([dict(a, role="")], [b]), ([dict(a, label="")], [b]),
+        ([dict(a, symbol="g_n")], [b]), ([dict(a, symbol="π")], [b]), ([dict(a, symbol="_sym0")], [b]),
+        ([a], [dict(b, id="")]), ([{k: v for k, v in a.items() if k != "id"}], [b]),
+        ([a, dict(a, id="another_power")], [b]),
+    ):
+        with pytest.raises(ValueError):
+            u.calculate({"symbols": symbols, "results": results})
+    for symbol, pairs in {
+        "P": ("W", "Pa"), "Q": ("C", "J"), "U": ("V", "J"), "η": ("1", "Pa*s"),
+        "λ": ("m", "1/s"), "ρ": ("kg/m^3", "ohm*m"), "c": ("mol/L", "m/s"), "n": ("mol", "1"),
+    }.items():
+        got = u.answer(symbol)
+        assert not got["ok"] and "定義によって次元が異なる" in got["error"] and not got["try"]
+        for unit in pairs:
+            assert u.answer(f"{symbol} = 2" + (f" * ({unit})" if unit != "1" else "") + f"; {symbol}")["ok"]
+    assert not u.answer("P * 1 s")["ok"] and not u.answer("P * 1 s")["try"]
+
+
+def test_energy_conversions_use_explicit_definitions_and_reject_wrong_dimensions():
+    for expression, exact in (
+        ("1 kcal_th -> J", "4184"), ("1 kcal_IT -> J", "4186.8"), ("1 kcal -> J", "4184"),
+        ("1 kWh -> J", "3600000"), ("1 eV -> J", "1.602176634e-19"), ("1 atm*1 L -> J", "101.325"),
+        ("10*log10(1 W/(1 mW))", "30"), ("75 kgf*m/s -> W", "735.49875"),
+    ):
+        got = u.answer(expression)
+        assert got["ok"] and F(got["mid"]) == F(exact) and got["exact"], got
+    assert not u.answer("1 atm -> J")["ok"]
+    assert not u.answer("1 W -> J")["ok"]
+    assert not u.answer("10*log10(1 W)")["ok"]
+    assert not u.answer("10*log10(0 W/(1 mW))")["ok"]
+
+
+def test_contextual_calculation_checks_input_domain_in_the_declared_unit():
+    eta = dict(id="efficiency", symbol="η", role="variable", label="効率", unit="1", value="0.8", minimum=0, maximum=1)
+    result = dict(id="useful_energy", label="有効な仕事", expression="η*100 J", unit="J")
+    for value, expected in [("0", "= 0 J"), ("1", "= 100 J"), ("2/3", "≈ 66.6666666666666 J")]:
+        case = {"symbols": [dict(eta, value=value)], "results": [result]}
+        got, = u.calculate(case)["results"]
+        assert got["shown"] == expected, got
+        assert "定義域" in u.calculation_markdown(case)
+    for bad in (dict(value="-0.1"), dict(value="1.01"), dict(value="1/0"), dict(minimum="2"), dict(maximum="1e10000000"), dict(maximum="1 kg")):
+        with pytest.raises(ValueError):
+            u.calculate({"symbols": [dict(eta, **bad)], "results": [result]})
+    # Bounds apply to the scalar in the displayed unit, not a differently scaled SI quantity.
+    temp = dict(id="time", symbol="t", role="variable", label="時間", unit="h", value=2, minimum=1, maximum=3)
+    got, = u.calculate({"symbols": [temp], "results": [dict(id="seconds", label="秒", expression="t", unit="s")]})["results"]
+    assert got["shown"] == "= 7200 s"

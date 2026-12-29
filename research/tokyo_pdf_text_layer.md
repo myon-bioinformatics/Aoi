@@ -1,0 +1,47 @@
+# 東京都公式様式の文字層・座標・可逆保存ベンチマーク
+
+2026-12-29 JST に東京都の空欄公式様式10件を取得して観測した。原PDF・フォント・ページ画像・文字列全文・モデルはこのリポジトリに配布しない。出典は各行の公式URL。帳票の提出適否や法的効力の確認ではない。
+
+- 文字層は10/10に存在した。抽出文字6,551（抽出器が挿入した空白も含む）、484 spans。漢字2,772、ひらがな1,100、カタカナ112、英字3、数字97、U+FFFD 0。原字形・意味の正しさを保証しない。
+- rawdict のコードポイント、font、size、direction、wmode、origin、bbox、ページサイズを保持した。Ironmate TOON往復とTalkCompress JSON packet往復を全10件で照合した。原本と抽出した構造の可逆性は異なる。
+- 原本総734,852 B。CaChereCyCle の measure_binary_cache に原本と独立SHA256の受領記録を渡し、圧縮・復元を照合した。原本＋受領記録736,029→691,771 B。文字座標JSON＋受領記録1,039,076→157,267 B。TalkCompress packet経由996,525→159,116 B。この標本では直接CCZが小さい。TOONは1,269,860 B（原稿表現であり常に小さいわけではない）。
+- OCRは [kana-power-context](https://github.com/tsuyoshi-otake/kana-power-context) の固定版単字WASMと英数字処理をCPUで実行した。文字層の個別bboxを4倍で切り出し、灰度128未満を前景とした。各分類の先頭最大20種類（コードポイント単位）を対象にし、正解ラベルは別保持。英数字のみ比較時NFKC。単字の位置・分類を文字層から与えたoracle試験であり、全文OCR・手書き・未見データの精度ではない。数字はnumberモード、英字はcodeモード。数字の上位5は公開readLatinの1結果のみで比較。英字の上位5は公開候補が単一部品の場合だけ追加。
+- CPU観測: モデル初期化575ms、プロセスRSS 103,788,544 B（終了時、ピークではない）。合計69種中64件が先頭候補一致。誤りは漢字1、ひらがな1、カタカナ2、英字1。学習、GPU、推論サーバーなし。
+
+## 再現手順
+公式URLから取得したPDFをsha256sumで行のハッシュと照合する。異なる版は別の観測記録とする。PyMuPDF 1.26.6のpage.get_text("rawdict")でblock type=0のみを列挙し、行・span・charの順序を保持し、辞書中の文字と座標を連結/複製せず記録する。JSONはUTF-8、ensure_ascii=False、separators=(',', ':'), allow_nan=False。Ironmate dump_toon/parse_toonとTalkCompress RulePeerCodec.json_packet.pack_json/unpack_jsonを呼び、元と完全一致を検査する。Aoi固定版queryu/vendor/cacherecycle.pyのmeasure_binary_cacheを3経路に適用する。OCRは上記固定版web/models.js openSingle、web/vision.js loadVision/rank、web/image.js normalize、ocr/latin.js readLatin/latinAlternativesをローカル読込みで使用する。追加の依存は通常CIには導入しない。
+
+## 配布境界
+Portfolioでは原本文字を印刷層の情報とし、値入力欄は空のままplaceholderで参照する。OCRは候補のみで、確定前には入力値・印刷済文字を変更しない。共有する資産は出典・ハッシュ・検証範囲、および自作の小さい多文字種・座標回帰fixtureに限定する。実原本を参照する精度検査と合成fixtureの回帰検査は区別する。固定版の検証資産をBTKで再利用できる形式にする。
+
+## 観測値
+```toon
+schema: tokyo-pdf-benchmark-v1
+observed_at: "2026-12-29T21:11:00+09:00"
+pdf_extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+talkcompress_sha: d6edc2da1cc4f9db76a272ff461926b015522fac
+aoi_sha: ac86cc150798567f252b335968c45733516a6c32
+ocr_sha: 68e701e70dee8042fdd3ac5bb34bc07bdd3331f5
+forms[10]{id,url,sha256,pdf_bytes,pages,characters,spans,replacement_characters,text_sha256,json_bytes,toon_bytes,packet_bytes}:
+  kaiji-governor,"https://www.soumu.metro.tokyo.lg.jp/documents/d/soumu/0677_kaijiseikyuusyo_tijibukyoku",3c373ef09a46c38a506c52e549ca5d4f69fb2bb483f9ba7eec043c243097b40e,29143,1,338,29,0,937807c0b7e2c3bab004f52c6a5aeaf1d1b54885251bb0f9062b72ba0c488fd5,55078,67250,52878
+  kaiji-other,"https://www.soumu.metro.tokyo.lg.jp/documents/d/soumu/0679_kaijiseikyuusyo_tijibukyokuigai",e0f3736690682ef57ba6117e0cdac3dc33f3cafa6ba9193f0d8fcd2847dcebff,28937,1,329,29,0,c0879d74cab1573827a14561af48b447fb58f063945a9e17cd05dea185bff8fe,53787,65671,51623
+  kaiji-education,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/kaijiseikyu-1",a26e9c2e412c0c7552b9c302efea4d9b3d71f1d81ed2681ea17065e239674163,102100,1,390,79,0,db4739e39d0594216b8754c8868301a7a397bb3df09a319c5553e3588238d63c,73164,89589,68700
+  privacy-request,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/01_request_personal_information-2",c46e0a3b3555e0ce035d3486cba86a193663024b58db3060602f8f623ea14e22,87596,1,955,58,0,fa81441d0bd62895f591d60ed488fbdcc515725120f4733ba705596621f916d4,146080,179397,140296
+  privacy-attorney,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/02_attorney_request-1",b7d1fa193a742a4e95f88e6d351af99950e97b847f0b3f2d1b809a57e6dd2598,80389,1,664,39,0,e93da0fd7cefefdc20aa45dd074f81060eb4ba186b38ab6b2d898741c8704dc7,103623,126610,99734
+  privacy-revision,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/03_revised_request-2",f2b47d449d21decd2bd9eb8377dd124cfe2f5900fa5a17cb478d99f283aa7739,80323,1,943,60,0,dbb0c32936a5f5fc277f5e37f38a2b548ba09ff978df6bea6cf17acee6476d07,147246,180320,141422
+  privacy-revision-attorney,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/04_attorney_revised_request-1",43513fd98f50549f4eeca6174f520ecffc765aa8e13cfe4133913b345c78abe3,72919,1,571,34,0,d58b1c5c5cf3a684bf3b3151128dd00320f993b17503f68d055adf0153203a4f,88528,108350,85205
+  privacy-suspension,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/05_suspension_request-2",6d1fada1a1bde98e8d14ee2919923903f8d8dc0245e09ac62d77a29215593a13,83621,1,1015,60,0,59a0d5dc14904dde584d4c6208e751f19f34425b8636359e5b24614cb014abf2,157107,192440,150995
+  privacy-suspension-attorney,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/06_attorney_suspension_request-1",bfb57b7080539b071a6a1f0e1a65f64170257095490a2c2fccb3a291d3e76f8f,71988,1,559,34,0,0abda3258e5308fd9bfbd0a6d240c16af46d9db9efcfcf070b51d3e2e8e4ac0c,86787,106234,83512
+  career-certificate,"https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/rirekishoumei",e265edea490d6590a183011f5242d803120c946c999ea33aeef4a6643e4746c6,97836,1,787,62,0,dab517db3f36fddd1581248be64badf6db64848dbcb576958af6902766d8c8ed,126499,153999,120983
+scripts[5]{script,count,supported,top1,top5,milliseconds}:
+  kanji,20,20,19,20,1769
+  hiragana,20,20,19,20,1559
+  katakana,13,13,11,13,1094
+  digit,14,14,14,14,18
+  latin,2,2,1,1,1
+compression[3]{kind,logical_bytes,unique_files,ccz_bytes,receipt_bytes,total_bytes}:
+  original_pdf_cache,736029,10,690594,1177,691771
+  text_json_cache,1039076,10,156090,1177,157267
+  text_packet_cache,996525,10,157939,1177,159116
+```

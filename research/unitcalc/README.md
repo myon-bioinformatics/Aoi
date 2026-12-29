@@ -179,6 +179,47 @@ render_market.fence_renderers(markdown=md, toon=toon, kinds={"calculation": lamb
 render_market.terminal_fence_renderers(markdown=md, toon=toon, kinds={"calculation": lambda v: md.markdown_to_terminal(unitcalc.calculation_markdown(v))})
 ```
 
+### 記号と識別名を分ける
+
+物理量の記号は式の中の短い名前であり、単位やデータの識別名とは別である。同じ P でも仕事率 W と圧力 Pa、同じ Q でも熱量 J と電荷 C がある。単位を推測して違う量に置き換えない。η・λ・ρ にも量の種類に応じた意味がある。
+
+意味と命名を明示する原稿は、既存の `calculation` に次の列を足す。すべての行の `id` はその計算内で一意な英小文字 snake_case（数値は先頭不可、複数語はアンダースコア区切り）。`symbol` は式の中で使う記号、`label` は人が読む意味、`unit` は単位。変数の記号は物理・数学の慣例に従い、必要ならギリシャ文字（η、ρ、λ、ΔT など）を用いる。符号・大文字小文字は意味を保つ。単位の J や W を量の名前にしない。TOON では単位を別列に持つので識別名に単位を埋め込まない。固定単位を持つ Python/JSON のフィールドでは従来の `energy_j`、`power_w`、`duration_s` のように量名と単位接尾辞を明示する（`name_unit()` が読める形）。実行 ID や記録 ID は別の属性。
+
+```toon
+calculation:
+  title: 電力量と有効なエネルギー
+  condition: 一定の仕事率と一定の効率を仮定する。
+  symbols[3]{id,symbol,role,label,value,unit,minimum,maximum}:
+    input_power,P,variable,入力電力,100,W,0,
+    duration,t,variable,使用時間,2,h,0,
+    efficiency,η,constant,このモデルの効率,0.8,1,0,1
+  results[3]{id,symbol,label,expression,unit}:
+    input_energy,E,入力エネルギー,P*t,J
+    useful_energy,E_u,有効エネルギー,η*E,J
+    energy_loss,E_l,損失エネルギー,E-E_u,J
+```
+
+- `role: variable` は入力変数、`role: constant` は選んだ条件内で固定する値（この例の効率など、普遍的な物理定数とは限らない）。結果の区分は表から自動で決まる。
+- `symbol` は計算のスコープ内の束縛、`id` はグラフの行識別子。記号を変え、式も同時に変えれば、同じ `id` と値・依存関係を保つ。別の文書は別のスコープであり、同じ文字だけで量を同一視しない。
+- 既存の短い原稿はそのまま読める。新しい列を使うときは全行に `id`・`label` を書き、入力行に `role` を書く。必要なら `minimum`・`maximum` に同じ単位での数値の上下限（端を含む）を書き、入力を検査する。未定義・重複した名前は拒否する。`id` は式中の代入名ではない。
+- SI の定義定数（`k_B` など）や標準重力 `g_n`、円周率は既存の定数表から参照する。原稿で値をコピーせず、参照した定数を別列に出す。π は近似範囲を保つ。
+
+### エネルギー・電力の換算で分けるべき定義
+
+[keisan のエネルギー換算](https://keisan.site/ja/exec/system/1236239547)・[電力換算](https://keisan.site/ja/exec/system/1305510551)を参考に、換算値を [NIST SP 811 表 B.8](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) と [BIPM の SI 定義](https://www.bipm.org/en/measurement-units/si-defining-constants) に照合した。keisan の数式・表示をそのまま転載しない。
+
+| 式 | 照合値・条件 |
+| --- | --- |
+| `1 kcal_th -> J` | 4184 J（熱化学カロリー。従来の kcal と同じ） |
+| `1 kcal_IT -> J` | 4186.8 J（国際蒸気表カロリー） |
+| `1 kWh -> J` | 3600000 J |
+| `1 eV -> J` | SI 定義の厳密値 1.602176634×10⁻¹⁹ J |
+| `1 atm*1 L -> J` | 101.325 J（圧力×体積）。atm だけから J は求めない。 |
+| `10*log10(1 W/(1 mW))` | 30（1 mW を基準とした dBm の数値。正の電力比） |
+| `75 kgf*m/s -> W` | 735.49875 W（仏馬力）。hp を一意な単位にしない。 |
+
+表示桁は実際の厳密な値・包含範囲と区別する。単位（J と N·m は同次元）だけでは物理量の意味（例：エネルギーとトルク）は決まらない。記号と識別名・前提を明示する。
+
 ### 🕸️ 同じ原稿をグラフとして読む
 
 `calculate(value)` の答えには、どの列が何かを書いた `graph` と、行ごとの `uses`（式に出た表の記号）・`constants`（物理定数）・`shown_unit`（見せる単位）が付く。ONTO の [`knowledgegraph.table_graph`](https://github.com/myon-bioinformatics/ONTO/blob/main/ontolib/knowledgegraph.py) に渡すと、量・定数・単位がノード、「この量はこの量から求まる」（`uses`）と「この単位で見せる」（`measuredIn`）が辺になる。原稿に書き足すものはない。

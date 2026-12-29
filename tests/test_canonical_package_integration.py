@@ -204,11 +204,14 @@ power = """calculation:
 """
 # A different V (volume), a declared T that shadows a unit, and a result depending on the previous unrounded result.
 readme = (root / "research/unitcalc/README.md").read_bytes()
-gas, = re.findall(r"^```toon\n(calculation:\n.*?)^```[ \t]*$", readme.decode(), re.M | re.S)
+blocks = re.findall(r"^```toon\n(calculation:\n.*?)^```[ \t]*$", readme.decode(), re.M | re.S)
+gas, = [block for block in blocks if codec.parse_toon(block)["calculation"].get("title") == "理想気体の体積"]
+energy, = [block for block in blocks if codec.parse_toon(block)["calculation"].get("title") == "電力量と有効なエネルギー"]
 results = []
 for definition, origin in [(power, source("power-example", power.encode())),
                            (gas, source("Aoi/research/unitcalc/README.md#calculation", readme,
-                                        block_sha256=digest(gas.encode())))]:
+                                        block_sha256=digest(gas.encode()))),
+                           (energy, source("energy-example", readme, block_sha256=digest(energy.encode())))]:
     record = codec.parse_toon(definition)
     structural = kg.record_graph(record, source=origin)
     assert kg.record_from_graph(codec.parse_toon(codec.dump_toon(structural))) == record
@@ -217,7 +220,7 @@ for definition, origin in [(power, source("power-example", power.encode())),
     assert codec.parse_toon(codec.dump_toon(graph)) == graph
     nodes = {n["id"]: n for n in graph["nodes"]}
     for row in checked["results"]:
-        n = nodes[origin["id"] + "/" + row["symbol"]]
+        n = nodes[origin["id"] + "/" + row.get("id", row["symbol"])]
         assert (n["shown"], n["kind"], n["ok"]) == (row["shown"], row["kind"], row["ok"])
         assert {e["target"] for e in graph["edges"] if e["source"] == n["id"] and e["relation"] == "uses"} == {origin["id"] + "/" + x for x in row["uses"]} | {"Constant:" + x for x in row["constants"]}
     assert 'urn:onto:' in turtle(graph)
@@ -225,6 +228,11 @@ for definition, origin in [(power, source("power-example", power.encode())),
 joined = kg.join_graphs(results)
 assert len({n["id"] for n in joined["nodes"]}) == len(joined["nodes"])
 assert any(n["id"] == "power-example/I" and n["shown"] == "= 10 A" for n in joined["nodes"])
+by_id = {n["id"]: n for n in joined["nodes"]}
+assert by_id["energy-example/efficiency"]["symbol"] == "η" and by_id["energy-example/efficiency"]["role"] == "constant"
+assert by_id["energy-example/useful_energy"]["shown"] == "= 576000 J"
+assert by_id["energy-example/energy_loss"]["shown"] == "= 144000 J"
+assert any(e["source"] == "energy-example/useful_energy" and e["target"] == "energy-example/efficiency" and e["relation"] == "uses" for e in joined["edges"])
 assert any(n["id"] == "power-example/V" and n["name"] == "電圧" for n in joined["nodes"])
 assert any(n["id"] == "Aoi/research/unitcalc/README.md#calculation/V" and n["name"] == "体積" for n in joined["nodes"])
 assert any(e["relation"] == "uses" and e["source"].endswith("#calculation/m") and e["target"].endswith("#calculation/V") for e in joined["edges"])
@@ -287,7 +295,8 @@ codec = load_cli_args().load_vendored("aoi_rag_toon", root / "vendor/json_struct
 sha = lambda raw: hashlib.sha256(raw).hexdigest()
 assert sha((maki / "makimonolib/mcp_inprocess.py").read_bytes()) == "d48287919b3113225f9da9441cbbae05e61dd6acdd17e3abab8d9aecd40486da"
 readme = (root / "research/unitcalc/README.md").read_text()
-gas, = re.findall(r"^```toon\n(calculation:\n.*?)^```[ \t]*$", readme, re.M | re.S)
+gas, = [block for block in re.findall(r"^```toon\n(calculation:\n.*?)^```[ \t]*$", readme, re.M | re.S)
+        if codec.parse_toon(block)["calculation"].get("title") == "理想気体の体積"]
 sources = {"gas": gas.encode(), "maki": (maki / "makimonolib/render_sources.toon").read_bytes(),
            "fixture": b"note: QZX9_NONEXISTENT_12345"}
 entries, graphs = [], {}

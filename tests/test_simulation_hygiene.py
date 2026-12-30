@@ -99,6 +99,64 @@ class SimulationHygieneTests(unittest.TestCase):
                     result["signals"], [] if expected else ["missing_stage_touch_action"],
                 )
 
+    def test_stage_touch_action_requires_unconditional_css_context(self) -> None:
+        html = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        rule = "#stage { touch-action: none; }"
+        for css, expected in (
+            (rule, True),
+            ("@layer interaction { " + rule + " }", True),
+            ("@media print { " + rule + " }", False),
+            ("@supports (unknown: value) { " + rule + " }", False),
+            ("@container (width > 100px) { " + rule + " }", False),
+            ("@scope (.missing) { " + rule + " }", False),
+            ("@starting-style { " + rule + " }", False),
+            ("@media print { @layer interaction { " + rule + " } }", False),
+            ('#stage { content: "{"; touch-action: none; }', True),
+            ("@layer interaction { " + rule, False),
+        ):
+            with self.subTest(css=css):
+                result = audit_simulation_hygiene(html, styles=[css])
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(
+                    result["signals"], [] if expected else ["missing_stage_touch_action"],
+                )
+        # Malformed sheets cannot be completed by braces in unrelated sheets.
+        self.assertFalse(audit_simulation_hygiene(
+            html, styles=["@layer interaction { " + rule, "}"],
+        )["ok"])
+        self.assertTrue(audit_simulation_hygiene(
+            html, styles=["@media print {", rule],
+        )["ok"])
+
+    def test_stage_touch_action_requires_direct_declaration(self) -> None:
+        html = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        for body, expected in (
+            ("@media print { touch-action: none; }", False),
+            ("@supports (unknown: value) { touch-action: none; }", False),
+            ("@container (width > 100px) { touch-action: none; }", False),
+            ("@layer nested { touch-action: none; }", False),
+            ("& .child { touch-action: none; }", False),
+            ("@media print { @supports (display: grid) { touch-action: none; } }", False),
+            ('content: "touch-action: none;";', False),
+            ("--touch-action: none;", False),
+            ("--nested: { touch-action: none; };", False),
+            ("touch-action: auto; @media print { touch-action: none; }", False),
+            ("touch-action: none; @media print { touch-action: auto; }", True),
+            ("@media print { touch-action: auto; } touch-action: pan-y", True),
+            ('content: "{;touch-action: auto;}"; touch-action: none !important;', True),
+            ('background: url("data:a;{b}"); touch-action: none;', True),
+            ("touch-action: /* intentional */ pan-x pan-y;", True),
+        ):
+            for wrapped in (False, True):
+                with self.subTest(body=body, wrapped=wrapped):
+                    css = "#stage { " + body + " }"
+                    if wrapped:
+                        css = "@layer interaction { " + css + " }"
+                    result = audit_simulation_hygiene(html, styles=[css])
+                    self.assertEqual(result["ok"], expected, result)
+                    self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])

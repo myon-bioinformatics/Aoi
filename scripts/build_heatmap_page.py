@@ -64,9 +64,9 @@ HEATMAP_CSS = """@layer components{
 .hm-cells :is(td,th)[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
 .hm-shape{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:320px}
 .hm-shape .ui-button{min-width:0;padding-inline:0;white-space:nowrap}
-.hm-cells th[data-name]{cursor:text;min-width:4ch;white-space:nowrap}
+.hm-cells th[data-name]{cursor:text}
 .hm-cells th[data-name]:empty::before{content:"✏️";opacity:.35}
-.hm-cells th[data-name=name]:empty::before{content:"🏷️ 表の名前";font-weight:400}
+.hm-cells th[data-name=name]:empty::before{content:"🏷️"}
 .hm-cells td[data-formula]{font-style:italic}
 a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
 .hm-actions button,.hm-actions a.ui-button{min-height:44px}

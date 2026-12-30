@@ -28,9 +28,6 @@ _STAGE_ATTRS = frozenset(("data-sim-stage", "data-drag", "data-draggable", "data
 _STAGE_CLASS_RE = re.compile(r"(?:^|-)(?:sim|drag|magsafe)-stage$|^draggable-stage$", re.I)
 _STAGE_SVG_CLASS_RE = re.compile(r"(?:stage|magsafe|simulation)", re.I)
 _ALLOWED_TOUCH_ACTIONS = frozenset(("none", "pan-x", "pan-y", "manipulation", "pinch-zoom"))
-_TOUCH_ACTION_RE = re.compile(
-    r"\s*touch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)(?:\s*!\s*important)?\s*", re.I,
-)
 # The shared rule walker returns complete style bodies, including CSS nesting.
 # Tokens inside quotes or escaped delimiters are not structural delimiters.
 _CSS_BODY_TOKEN_RE = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[{}();\[\]]""", re.S)
@@ -176,10 +173,10 @@ def _has_touch_action_control(node: _Element, css_rules: list[tuple[str, str]]) 
     for selector, body in css_rules:
         if not _selector_targets_stage(selector, node):
             continue
-        for declaration in _direct_declarations(body):
-            match = _TOUCH_ACTION_RE.fullmatch(declaration)
-            if match and _is_touch_action_controlled(match.group(1)):
-                return True
+        # Compare the winning direct declaration in this rule, not any
+        # earlier declaration that a later one overrides.
+        if _is_touch_action_controlled(_parse_style_attr(body).get("touch-action", "")):
+            return True
     return False
 
 

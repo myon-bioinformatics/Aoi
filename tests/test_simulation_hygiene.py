@@ -199,6 +199,24 @@ class SimulationHygieneTests(unittest.TestCase):
                     self.assertEqual(result["ok"], expected, result)
                     self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
 
+    def test_stage_touch_action_respects_direct_declaration_priority(self) -> None:
+        html = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        for body, expected in (
+            ("touch-action: none; touch-action: auto", False),
+            ("touch-action: auto; touch-action: none", True),
+            ("touch-action: none !important; touch-action: auto", True),
+            ("touch-action: none; touch-action: auto !important", False),
+            ("touch-action: auto !important; touch-action: pan-y", False),
+            ("touch-action: auto !important; touch-action: pan-y !important", True),
+            ("touch-action: none !important; touch-action: auto !important", False),
+            ("touch-action: auto; @media print { touch-action: none; }", False),
+        ):
+            with self.subTest(body=body):
+                result = audit_simulation_hygiene(html, styles=["#stage { " + body + " }"])
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])

@@ -148,11 +148,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "91c192478d5e983b4c598bc5b528f74d925b3404",
+      "commit": "171e2e97c4bcd61d34f9e965b4934966b1a606fa",
       "source": "ironlib/xlsx_spec.py",
       "destination": "vendor/ironmate/ironlib/xlsx_spec.py",
-      "blob_sha": "3104521c487c3d47d2782173188147670e31a4a4",
-      "sha256": "8b2b6056c16bb4df5555251e04ff7bee48d4784ebf74475c85ce9b15c68ec00e"
+      "blob_sha": "18d39f037b73db15ebe3948a90af0187a8484910",
+      "sha256": "7eded745ee574cf97459cc7428aec0be9c3ce5f21d009a05702ea371880d5672"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",

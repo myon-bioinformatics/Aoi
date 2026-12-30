@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -65,3 +66,31 @@ def test_a_grid_that_is_not_one_is_refused(bad, scale, message):
 def test_an_icon_that_is_not_one_is_refused(bad, size, message):
     with pytest.raises(ValueError, match=message):
         static_svg().icon_svg(bad, size)
+
+
+def test_a_qr_code_is_drawn_from_its_modules_alike_in_python_and_the_browser():
+    """🔳 Every module is where the rows say, 4 light ones around; the page's qrSvg writes the same characters; what is no code is refused."""
+    import json, shutil, subprocess
+    rng, draw = random.Random(), static_svg()
+    codes = [[''.join(rng.choice('01') for _ in range(count)) for _ in range(count)] for count in (21, 17 + 4 * rng.randint(2, 39), 177)]
+    for rows in codes:
+        svg, side = draw.qr_svg(rows), len(rows) + 8
+        assert f'viewBox="0 0 {side} {side}"' in svg and svg.count('<path') == 2
+        cells = [[0] * side for _ in range(side)]
+        for x, y, wide, back in re.findall(r'M(\d+) (\d+)h(\d+)v1h-(\d+)z', svg):
+            assert wide == back
+            for at in range(int(x), int(x) + int(wide)):
+                cells[int(y)][at] += 1
+        assert [''.join(map(str, row[4:-4])) for row in cells[4:-4]] == rows
+        assert not any(map(any, cells[:4] + cells[-4:])) and not any(any(row[:4] + row[-4:]) for row in cells)
+    wrong = [[], ['1' * 21] * 20, ['1' * 22] * 22, ['1' * 21] * 20 + ['1' * 20], ['2' * 21] * 21, ['1' * 181] * 181]
+    for rows in (*wrong, None, '1' * 21):
+        with pytest.raises(ValueError, match='QR code'):
+            draw.qr_svg(rows)
+    if not (node := shutil.which('node')):
+        pytest.skip('the browser twin needs Node')
+    script = draw.QR_SVG_JS + ('const {codes, wrong} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));'
+                               'const refused = wrong.filter(rows => {try {qrSvg(rows); return false} catch {return true}}).length;'
+                               'process.stdout.write(JSON.stringify([codes.map(qrSvg), refused]))')
+    done = subprocess.run([node, '-e', script], input=json.dumps({'codes': codes, 'wrong': wrong}), capture_output=True, text=True, timeout=60, check=True)
+    assert json.loads(done.stdout) == [[draw.qr_svg(rows) for rows in codes], len(wrong)]

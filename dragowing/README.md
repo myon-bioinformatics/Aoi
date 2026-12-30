@@ -318,6 +318,7 @@ static HTML fence renderer continues to reject 3D instead of rasterizing it.
 
 行列・CSV/TSV または Plotly heatmap を貼り付けるか、ファイルを開く（サンプルデータ切替・ブラウザ内下書き保存対応）。
 配色パレット・段階数・`zmin`/`zmax`・値の表示・転置/上下反転・軸ラベル/凡例を調整し、統計サマリー・セル詳細を確認し、🧮 セルに数値や `=A1+B1`・`=SUM(A1:C2)` のような式を直接書いて（入力欄の行列にそのまま書き戻る。➕ で行・列を足せる。計算は `sheet_values()`、十進数なので `=0.1+0.2` は 0.3）、SVG / CSV / Markdown 表 / PNG / PNG Base64 または Image Studio で編集できるシーン JSON を保存・コピーする。欠測セルは透明のまま書き出す（見た目は PySaiyanWeBoo のテーマ切替に対応）。
+🏷️ 表の名前（左上の角）・列の名前・行の名前は、その場で書き換えられる。名前はセルではないので、`A1` は最初の数値のまま。➕ 行 / ➕ 列 は 🎯 のセルの次（🎯 がなければ最後）に名前のない空の行・列を足し、➖ 行 / ➖ 列 は 🎯 の行・列を消す。式は動いたセルを追い、消えたセルを指していた式は `#REF!` になる。表の文字（CSV/TSV）が持てない名前（数字だけの列名など）を付けたときは、入力欄が `name`・`x`・`y`・`z` の JSON に切り替わる。
 🎨 セルの塗りは値の配色（🌈 パレット・段階・`zmin`/`zmax`）とは別の操作で、🧮 セルを選んで 🎨 塗る / 🧽 消す。塗りは Ironmate の行列 `colors`（`z` と同じ形の `#RRGGBB` か `null`）として `matrix.json`・`matrix.toon`・Excel のセル背景に入り、値・式・CSV・Markdown 表は変わらない。図では値の色の内側の枠、表ではセルの背景になり、転置・上下反転しても元のセルについて行く。
 Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力（1シート・最大4096データセル・2 MB）。式の計算と同じ PSWB/MAKIMONO Python room（HTTP(S) 上で、自分の式を書いたときか Excel 操作のときに起動。数字だけの表と 📚 の見本は起動しない）で、固定SHAの[Ironmate](https://github.com/myon-bioinformatics/Ironmate/blob/main/docs/xlsx-exceljs.md#labelled-matrix-interchange)で読み書きする。CSV・Markdown表は従来どおり計算結果/表示順、Excel・`matrix.json` は転置や上下反転の前の編集原本 `{z,x,y}`（TOONにも変換できる通常の構造）である。ExcelのA1は空欄、行・列ラベルはA列と1行目、数値部分のA1はExcelのB2へ変換される。セルの式は範囲参照も相対座標で往復する。循環参照、表外参照・未対応式は拒否する。欠測セルを直接参照した場合のヒートマップのnull伝播はExcelの空白=0とは異なる。Excelで計算されたキャッシュ値は取り込まず、原本の式を評価し直す。絶対参照・他シート・共有/配列式は非対応。
 

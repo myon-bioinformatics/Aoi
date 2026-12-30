@@ -56,6 +56,7 @@ Drawing an SVG is DRAgoWing's, also for a picture that is not a chart. Two funct
 |---|---|---|
 | `pixel_grid_svg(grid, scale=1)` | Ironmate's pixel grid (`ironmate-pixel-grid/1`: `width`, `height`, `colors` as `#RRGGBBAA`, `pixels`) | one 1 x 1 `<rect>` a cell, `viewBox` in cells, `scale` (1 to 16) times as large; what Ironmate's browser tools write for the same grid |
 | `icon_svg(icon, size=24)` | an outline (`taxontoy-icon-path/1`: `size` of its view box, `fill`, path data `d`) or a square pixel grid | the icon `size` px square (8 to 512) |
+| `qr_svg(rows)` | a QR code's modules as its encoder gives them (a string of `0` and `1` a row, 21 to 177 a side) | black on white with the 4 light modules around it, `viewBox` in modules; `QR_SVG_JS` is the same drawing (`qrSvg(rows)`) for a page that makes the code in the browser |
 
 ```python
 import dragowing

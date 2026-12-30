@@ -894,3 +894,41 @@ forms[12]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
   nishitama-disability-idou_1,西多摩 障害児福祉手当・特別障害者手当等受給資格者異動届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/idou_1",01c26816654e41bb5d5712e7261fea366c9bbca20eade91c1e51cb84312c9c1c,73328,1,395,58,217,0,0,246573,15795,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
   nishitama-disability-koufuri,西多摩 支払金口座振替依頼書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/koufuri",f2edc7306866df0eca719805125c4116f7bcad1fd4206e5877117b9f3afeab10,77574,1,747,98,293,0,0,399300,28192,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
 ```
+
+## 2026-12-31 05:15 JST — 東京都西多摩福祉事務所・保護費追加給付の申出
+
+[東京都西多摩福祉事務所の最高裁判決を踏まえた生活保護費の追加給付](https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/saikousai) が掲載する申出書1原本7頁。申出書4頁、同意書、口座振替依頼書、提出前チェックリストを同一原本として全頁目視確認。未記入の提出欄と印刷済み注意を区別し、全頁抽出対象とした。この様式は西多摩福祉事務所の対象者向けで、他自治体の様式として流用しない。[東京都福祉局の追加給付案内](https://www.fukushi.metro.tokyo.lg.jp/ja/tsuikakyufu) にある申出期限（2027年7月31日）を確認したが、対象判定・受理可否は担当窓口への確認が必要。
+
+原PDF 277,452 B（全7頁）、対象頁の文字 4,981、スパン 442、描画辞書 481、画像ブロック 1 除外、置換文字 0。固定Ironmate TOON 1,724,815 B → zlib9 134,445 B、1/1抽出構造とTOONバイト完全往復。 文字・注意の網羅性、公式提出可否は未確認。[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) に従い公式出典・SHA256・実測値のみを登録。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T05:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/saikousai"
+reuse_policy: "https://www.fukushi.metro.tokyo.lg.jp/policy"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  welfare-additional-2026-08-24-163309-226,西多摩・生活扶助基準改定に関する最高裁判決を踏まえた保護費追加給付申出書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/2026-08-24-163309-226",63e57379b57480215ca6fe26b1ec474e98dc631f23f619a8e403f6c6a5a5eb1f,277452,7,4981,442,481,1,0,1724815,134445,true,reference-only; all 7 pages blank including integral instructions/checklist; no full text or geometry distributed; images excluded; OCR and visual review required
+```
+
+## 2026-12-31 05:15 JST — 東京都福祉局・難病等の医療費支給申請
+
+[医療費支給申請書兼口座振替依頼書一覧](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata) から、[難病](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_nanbyo)、[小児慢性特定疾病](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_5452)、[難病・生活保護受給者](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_nanbyo_seiho)、[難病（国疾病）・特殊医療](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_jusyo)、[肝がん・重度肝硬変](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_kangan) のA3版5原本10頁を目視確認。未記入提出面の第1頁5頁だけを抽出し、裏面記載例（5頁）と同手続A4版は除外。裏面の注意は公式原本で確認できるよう参照を残した。
+
+原PDF 18,040,625 B（全10頁）、対象頁の文字 8,520、スパン 918、描画辞書 10,991、画像ブロック 102 除外、置換文字 0。固定Ironmate TOON 44,160,273 B → zlib9 5,082,537 B、5/5抽出構造とTOONバイト完全往復。 抽出構造の往復であって原PDF・画像・全項目の再現ではない。特に難病用179文字・小児慢性特定疾病141文字と文字層が薄い2原本は描画文字・画像に依存するためOCRと目視補完が必須。画像領域と描画文字はOCR/目視補完対象、文字網羅性・受理可否は未確認。[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) に従い公式出典・SHA256・実測値のみを登録。今回2分類計6原本、既存248原本とURL/SHA重複なし、累計254原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T05:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata"
+reuse_policy: "https://www.fukushi.metro.tokyo.lg.jp/policy"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  welfare-medical-r7_nanbyoa3,医療費支給申請書兼口座振替依頼書（難病用・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r7_nanbyoa3",38fd87ac0c181774cfa266d5c94a0612bf5d6f2a7e5b25d61764530bab93de77,8248536,2,179,21,4821,4,0,19972193,2351069,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
+  welfare-medical-r7_syoumana3,医療費支給申請書兼口座振替依頼書（小児慢性特定疾病・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r7_syoumana3",4a115a7331b79c274a6bae84630dd3a9bd0023936bb6ad990acdf7f20ee27f47,8530464,2,141,20,5256,4,0,21179386,2484110,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
+  welfare-medical-r6_nanbyoseihoa3,医療費支給申請書兼口座振替依頼書（難病／生活保護受給者用・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r6_nanbyoseihoa3",11dc789d933e993e81ae513dde702799b3b25b95cc0d1b01418467da4adea62c,431630,2,2970,320,334,40,0,1090992,88159,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
+  welfare-medical-r6_nanbyoukunisippeitokusyuiryoua3,医療費支給申請書兼口座振替依頼書（難病（国疾病）、特殊医療・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r6_nanbyoukunisippeitokusyuiryoua3",9e51596a4fe956c965050d56b9c71239a76a67e55b2f791a7fd7d34c2e02aada,430936,2,2996,306,333,40,0,1088136,91039,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
+  welfare-medical-R6_kanganA3_v2_pdf,医療費支給申請書兼口座振替依頼書（肝がん・重度肝硬変用・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/R6_kanganA3_v2_pdf",3c8cf7feb14e8d263327a467024b58d7d2ec537d3108019d6c454e0a6d4beecb,399059,2,2234,251,247,14,0,829566,68160,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
+```

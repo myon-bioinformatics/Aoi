@@ -109,6 +109,26 @@ No guaranteed halving or globally minimal interrogation depth is claimed.
 No recommendation means no single bit guarantees progress for both outcomes;
 overlapping classes may remain indistinguishable even after full observation.
 
+Three opt-in keywords of `query` / `next_probe` cover candidates that do not
+exclude one another (several may hold at once), where an observation usually
+decides on one side only and the default therefore abstains:
+
+- `settle=True` counts candidates left `unknown` instead of survivors and admits
+  a bit once one of its values decides a candidate (true or false). The probe
+  also reports `zero_unknown` / `one_unknown`. A single undecided candidate is
+  still worth an observation.
+- `skip=<mask>` names unobserved bits not to propose: asked, without an answer.
+  Their candidates stay `unknown`; nothing is assumed false.
+- `costs={bit: units}` subtracts explicit nonnegative integer score units from
+  the gain, as `BoundedErrorChoice.next_probe` does: eight units per candidate
+  dropped under both values, or with `settle` four per candidate decided under
+  one value. The probe then reports `score` and `acquisition_cost`.
+
+Without these keywords the result is unchanged, key for key. The scoring stays
+exact one-step integer counting without multiplication: no probabilities, no
+expected value of an answer, and no claim about the total number of questions.
+The meaning of a cost unit, and what to ask in words, belong to the caller.
+
 Local synthetic check (Python 3.12, 2026-11-01, one 256-query batch per mask,
 including candidate evaluation and next-probe calculation; not a speedup claim):
 

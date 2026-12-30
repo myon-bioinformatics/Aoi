@@ -684,3 +684,29 @@ forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "employment-start-hours","障害者雇用スタート支援奨励金 週平均所定内実労働時間確認表","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E9%80%B1%E5%B9%B3%E5%9D%87%E6%89%80%E5%AE%9A%E5%86%85%E5%AE%9F%E5%8A%B4%E5%83%8D%E6%99%82%E9%96%93%E7%A2%BA%E8%AA%8D%E8%A1%A8.pdf","7c93b0de35dda141b0480baca9e7854a8389dfe50142112123b25a8d90879f3d",62020,1,428,48,10,0,0,145729,12847,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
   "employment-start-payment","障害者雇用スタート支援奨励金 支払金口座振替依頼書","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E6%94%AF%E6%89%95%E9%87%91%E5%8F%A3%E5%BA%A7%E6%8C%AF%E6%9B%BF%E4%BE%9D%E9%A0%BC%E6%9B%B8%EF%BC%88PDF%E5%BD%A2%E5%BC%8F%EF%BC%89.pdf","1da4bdec27adaf61ce1ec0a625cc25fd38f998b9cabeb678611337ffd7f7cacd",86976,1,755,94,146,135,0,365790,28735,true,"reference-only; visually checked blank source pages; image blocks excluded; no full text or geometry distributed"
 ```
+
+## 2026-12-30 21:15 JST — 東京都主税局・自動車税の減免・免除・届出
+
+[東京都主税局ホームページの申請様式一覧](https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z4) に掲載された提出用8原本（8頁）を取得し目視確認した。記入例を含む還付金受領委任状は除外し、相続人代表者届出書（10-b）は未記入の画像頁として区別する。住所変更届は提出欄付き説明頁であり、画像化された提出欄は抽出構造に含まれない。申請の条件・窓口は公式案内に従う。
+
+原PDF 1,250,343 B、8頁、文字 3,935、スパン 763、描画辞書 3,578、画像ブロック 2 除外、置換文字 0。固定版Ironmate TOON 3,793,335 B → zlib9 248,332 B。8/8抽出構造およびTOONバイト列完全往復一致。画像のみ1頁の圧縮値はページ境界などの空に近い構造であり、帳票や枠の復元成功を意味しない。2原本の画像領域はOCR・目視照合を要し、必須項目・注意書きの網羅性、読み順、最終表示、受理可否は未判定。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) は著作権法上の例外以外の無断複製・転用を制限し、情報発信元を明記したリンクを原則自由（設定後にリンク元URLの連絡を案内）としている。今回は公式出典・原本SHA256・実測値のみを記録し、原本・画像・全文・座標の再配布はしない。既登録182原本とのURL/SHA256の重複なし、累計190原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T21:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z4"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "car-tax-11-a","自動車税 住所変更届","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/11-a","a78f9b9fb45455530a52481cde95a5a38eb3720584b3c6713113c32f88b3da75",304848,1,540,55,4,1,0,216931,18390,true,"reference-only; visually checked blank detachable form with instructions; embedded image excluded; no full text or geometry distributed"
+  "car-tax-10-b","自動車税 相続人代表者届出書（還付金受領委任用）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/10-b","8363775d5dd7d87a819d5260cf6a0f378fffae54a390f6af587381292e5a168d",15368,1,0,0,0,1,0,106,92,true,"reference-only; visually checked blank scanned page; no native text or frame extracted; OCR required; no full text or geometry distributed"
+  "car-tax-z4-1","自動車税 納税管理人申告書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/z4-1","ba37d36a0cf7d8a89ae1cddc4c8e0fcfc5f63d09ac63c88e1939f4a953ea4c9f",106310,1,625,69,21,0,0,205595,15794,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "car-tax-200229a","自動車税 事故車申立書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/200229a","9e915a077c1f2c426aa1b1862bedf23291707fb329bed55abc0475f7572d22c8",189808,1,529,100,203,0,0,305333,23908,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "car-tax-a1-2019_1","自動車税 障害者減免申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/a1-2019_1","8f145e88a6e24c7d82ee44bf96955a425f93141ee8fdc64ff6482462e0ab5f76",181376,1,990,235,59,0,0,773589,61225,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "car-tax-b1-2019","自動車税 公益減免申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/b1-2019","e6131d1a2d117bf7cccd35aa74518ce6496d5f2257fde2173407cb426a001f60",173370,1,400,100,1587,0,0,1027281,56029,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "car-tax-c1-2019","自動車税 構造減免申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/c1-2019","7c6794bcf8601d86a65b2489d925b6221d13956d49d8a6798de1307c7d2f366d",204504,1,509,126,1659,0,0,1106620,61088,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "car-tax-p1-2021","自動車税環境性能割 納税義務免除申請書（1か月以内の返還車）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/p1-2021","8201987856b6ed090a655c98b922dc004fe37c00ab5684f5bf13eb99ed14d018",74759,1,342,78,45,0,0,157880,11806,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+```

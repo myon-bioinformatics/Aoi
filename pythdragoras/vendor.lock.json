@@ -49,11 +49,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/PythDRagoras.md",
       "destination": "AGENTS.md",
-      "blob_sha": "aab26579dc7a36086f2ab5b7fcba02cdba9dc87f",
-      "sha256": "5a59705ff7edc4338cdabfeab23eb27abfab44515c0597d2cdf5f9d56ae69830"
+      "blob_sha": "d9e9b68513b8d9e954853425b81146d2700a6506",
+      "sha256": "1d552f9b8c4825a7218bea5113a4a7f5ef160f92609aae2858872c0c58fa64e3"
     },
     {
       "repository": "myon-bioinformatics/SakAnalytics",

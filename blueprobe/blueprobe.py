@@ -3849,6 +3849,10 @@ def _inline_script_kind(node: _Element) -> str | None:
     attrs = node.attributes
     if node.tag != "script" or "src" in attrs:
         return None
+    # Match the existing saved light-tree scope; keep source-order indexes
+    # in callers that enumerate all inline script declarations.
+    if any(ancestor.tag in _REFERENCE_INERT for ancestor in _ancestors(node)):
+        return None
     if "type" in attrs:
         value = attrs["type"] or ""
         if value == "":
@@ -3869,7 +3873,9 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
 
     ``duplicate_helpers``: names declared at line start by ``function``, or ``const/let/var`` bound to a
     function or arrow, in two or more inline ``<script type="module">`` elements (source order indexes).
-    ``set_property``: each ``.setProperty('--name', value)`` call in any inline script, with
+    Inert descendants are excluded using the static light-tree scope; indexes retain their original
+    positions among inline script declarations, including skipped declarations.
+    ``set_property``: each ``.setProperty('--name', value)`` call in live inline JavaScript, with
     ``rounded`` true when its value expression contains ``.toFixed(`` or ``Math.round(``. Regex reading of
     comment-stripped source, so string contents can match; the code is not executed or parsed as JS.
     """

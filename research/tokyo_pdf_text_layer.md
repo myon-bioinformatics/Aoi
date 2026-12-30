@@ -381,3 +381,28 @@ forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "construction-change-second","変更届出書（第二面）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_2024_R06_27yousiki22-2-2","f59f1de4b2dc5ffab9f586607c648764c3ce70e3b6619a44a215adab18c63c8b",127384,1,841,344,2988,0,0,2010732,91086,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
   "construction-closure","廃業届","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_2024_R06_29yousiki22-4","5ab39b4336da3a0f0c7e5bbde375b7df2d8fb3484ff6767a36560e94a5b04b2e",110052,1,448,101,660,0,0,526427,28476,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
 ```
+
+## 2026-12-30 12:15 JST 港湾局・水域占用等の追加（8 PDF）
+
+- [東京都港湾局の水域等の許認可事務に関する申請書一覧](https://www.kouwan.metro.tokyo.lg.jp/application/download/g)から、水域占用、土砂採取、水域施設建設・改良、構築物建設、返還、変更、住所・氏名等変更、権利承継の未記入PDFを選定し、全頁を目視した。
+- [サイトポリシー](https://www.kouwan.metro.tokyo.lg.jp/policy)による再配布許諾は確認できないため、出典・ハッシュ・測定値のみ公開する。原PDF・全文・座標・枠・画像・個人情報は公開しない。申請方法は公式案内を参照する。
+- 8原本 212,371 B、対象 8 頁、文字 5,287、スパン 1,258、描画辞書 1,409、除外画像ブロック 14、置換文字 0、AcroForm widget 0。抽出構造 TOON 2,454,702 B → zlib9 159,447 B。8/8 バイト列・解析構造の往復一致であり、原本PDF・OCR・表示再現性の一致ではない。
+- 既登録101原本とのURL・SHA256の重複なし、累計109原本。市場見学様式は別の公式ページで11件を取得確認したが、いずれもPDFではないZIP形式の文書だったため本集計から除外した。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T12:16:45+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.kouwan.metro.tokyo.lg.jp/application/download/g"
+reuse_policy: "https://www.kouwan.metro.tokyo.lg.jp/policy"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "harbor-earth","水域（公共空地）内土砂採取許可申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5193_g011","d9e34da9bc7c969375546c2e9bfc42511998930611f675594f6ba7612fbc766b",9262,1,666,105,216,0,0,285923,18511,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-facility","水域施設等建設（改良）許可申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5194_g021","9d7df541a76a7932abfe3d713c6ff37abb647a834cba15631467ff995b0edc3c",9033,1,700,105,195,0,0,282094,18211,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-structure","構築物建設許可申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5195_g031","546e60c7aa7ed60002e807d9ae8ab1ae076d2b51d55cd09664d1072cce3e12a5",9117,1,705,109,203,0,0,289021,18526,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-return","水域占用返還届","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5197_g051","260ccbb0761bffcb4c56ec3ca007de1867e1d91edeb7c39dfbdf5747a66d7425",6642,1,1002,332,157,0,0,426490,26342,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-change-permit","水域占用許可事項変更許可申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5198_g061","f1efeb4c320bb8ca67e72a5d97dde6f96c5162c96cd5733632cedeb1200b43f7",4932,1,493,166,66,0,0,214181,13966,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-address","住所・氏名等変更届","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5199_g071","a96ddeeef77b81b166395dedf93e8b034076d11a0f9f9c05374b8cfb8d361113",4180,1,213,59,0,0,0,76559,5603,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-succession","権利承継届","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5200_g081","c02adeec1c69ba542c62ef4191ec58e18eaa8cb341d0ccf53efe777d55125eff",4155,1,211,66,0,0,0,78888,5611,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "harbor-occupancy","水域（公共空地）占用許可申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5379_g091","0b6462662320448cdb6820884a24628dfe8a11862949a166dcddb5220a40efb7",165050,1,1297,316,572,14,0,801546,52677,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+```

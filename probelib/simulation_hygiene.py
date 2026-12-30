@@ -216,12 +216,14 @@ def _is_hollow_shape_missing_fill_none(node: _Element) -> bool:
     if node.tag not in _HOLLOW_TAGS:
         return False
     inline = _parse_style_attr(node.attributes.get("style") or "")
-    stroke_val = (node.attributes.get("stroke") or inline.get("stroke") or "").strip().lower()
+    # Direct inline declarations take precedence over presentation attributes.
+    # This remains a local declaration check, not a computed cascade.
+    stroke_val = (inline.get("stroke") or node.attributes.get("stroke") or "").strip().lower()
     if not stroke_val or stroke_val == "none":
         return False
     has_fill_attr = "fill" in node.attributes
     has_fill_style = "fill" in inline
-    fill_val = (node.attributes.get("fill") or inline.get("fill") or "").strip().lower()
+    fill_val = (inline.get("fill") or node.attributes.get("fill") or "").strip().lower()
     if fill_val == "none":
         return False
     classes = (node.attributes.get("class") or "").split()

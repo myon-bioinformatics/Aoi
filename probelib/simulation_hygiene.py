@@ -1,6 +1,6 @@
 """Static hygiene checks for interactive simulation workshops (stdlib only).
 
-Inspects saved HTML plus optional external CSS/JS sources via ``blueprobe.HtmlTree``
+Inspects saved HTML plus optional external CSS/JS sources in BlueProbe's static light-tree scope
 for mobile gesture safety, animation-loop cleanup/reduced-motion handling, stage SVG
 accessibility and hollow-shape fill declarations, and math/integration boundary
 violations across ``portfolio`` / ``ui`` / ``provider`` layers.
@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Dict, List
 
 from blueprobe import (
-    HtmlTree, _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
-    _selector_matches, _walk_elements,
+    _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
+    _selector_matches, _static_reference_scope, _walk_elements,
 )
 
 SIMULATION_HYGIENE_SCHEMA = "blueprobe-simulation-hygiene/1"
@@ -266,21 +266,31 @@ def audit_simulation_hygiene(
     if layer is not None and layer not in VALID_LAYERS:
         raise ValueError(f"layer must be None or one of {sorted(VALID_LAYERS)}")
 
-    tree = HtmlTree(html)
-    elements = list(_walk_elements(tree.root))
+    # Share the static light-tree scope with ID/asset reference observations.
+    # Inert template descendants are not evidence of live stages or styles.
+    nodes, _, _, _, _ = _static_reference_scope(html)
+    elements = [el for _, el in nodes]
+    live_elements = set(elements)
     existing_ids = {
         el.attributes["id"].strip()
         for el in elements
         if (el.attributes.get("id") or "").strip()
     }
 
-    all_styles = [_raw_text(el) for el in elements if el.tag == "style"] + extra_styles
+    style_elements = [el for el in elements if el.tag == "style"]
+    # Keep conditional live sheets as reduced-motion hints, but not as
+    # unconditional touch-action evidence. An empty media list means all.
+    all_styles = [_raw_text(el) for el in style_elements] + extra_styles
+    unconditional_styles = [
+        _raw_text(el) for el in style_elements
+        if (el.attributes.get("media") or "").strip().lower() in ("", "all")
+    ] + extra_styles
     stripped_styles = _strip_css_comments("\n".join(all_styles))
     # A conditional rule or keyframe is not evidence of a stage declaration
     # outside that context. Reuse the existing CSS rule walker, keeping sheets
     # separate so a malformed sheet cannot borrow braces from another sheet.
     css_rules: list[tuple[str, str]] = []
-    for sheet in all_styles:
+    for sheet in unconditional_styles:
         rules = list(_css_rules(sheet))
         if any(kind == "unbalanced" for kind, _, _, _ in rules):
             continue
@@ -339,7 +349,7 @@ def audit_simulation_hygiene(
                 }
             )
         for child in _walk_elements(svg):
-            if _is_hollow_shape_missing_fill_none(child):
+            if child in live_elements and _is_hollow_shape_missing_fill_none(child):
                 findings.append(
                     {
                         "signal": "missing_hollow_shape_fill_none",

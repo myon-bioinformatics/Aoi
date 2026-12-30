@@ -17,7 +17,7 @@ from typing import Dict, List
 
 from blueprobe import (
     _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
-    _selector_matches, _static_reference_scope, _walk_elements,
+    _selector_matches, _static_reference_scope, _walk_elements, _inline_script_kind,
 )
 
 SIMULATION_HYGIENE_SCHEMA = "blueprobe-simulation-hygiene/1"
@@ -301,7 +301,8 @@ def audit_simulation_hygiene(
             ):
                 css_rules.append((selector, body))
 
-    all_scripts = [_raw_text(el) for el in elements if el.tag == "script"] + extra_scripts
+    # Data blocks and inline documentation of external scripts are not JS evidence.
+    all_scripts = [_raw_text(el) for el in elements if _inline_script_kind(el) is not None] + extra_scripts
     stripped_scripts = _strip_js_comments("\n".join(all_scripts))
 
     findings: List[Dict[str, str]] = []

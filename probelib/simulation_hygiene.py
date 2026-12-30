@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from blueprobe import (
-    HtmlTree, _Element, _TextNode, _parse_selector, _selector_list,
+    HtmlTree, _Element, _TextNode, _css_rules, _parse_selector, _selector_list,
     _selector_matches, _walk_elements,
 )
 
@@ -31,7 +31,6 @@ _ALLOWED_TOUCH_ACTIONS = frozenset(("none", "pan-x", "pan-y", "manipulation", "p
 _TOUCH_ACTION_RE = re.compile(r"\btouch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)", re.I)
 _CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 _JS_COMMENT_RE = re.compile(r"/\*.*?\*/|(?<!:)//[^\n]*", re.S)
-_CSS_RULE_RE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _RAF_RE = re.compile(r"\brequestAnimationFrame\b")
 _CANCEL_RAF_RE = re.compile(r"\bcancelAnimationFrame\b")
 _REDUCED_MOTION_RE = re.compile(r"prefers-reduced-motion", re.I)
@@ -238,7 +237,20 @@ def audit_simulation_hygiene(
 
     all_styles = [_raw_text(el) for el in elements if el.tag == "style"] + extra_styles
     stripped_styles = _strip_css_comments("\n".join(all_styles))
-    css_rules = _CSS_RULE_RE.findall(stripped_styles)
+    # A conditional rule or keyframe is not evidence of a stage declaration
+    # outside that context. Reuse the existing CSS rule walker, keeping sheets
+    # separate so a malformed sheet cannot borrow braces from another sheet.
+    css_rules: list[tuple[str, str]] = []
+    for sheet in all_styles:
+        rules = list(_css_rules(sheet))
+        if any(kind == "unbalanced" for kind, _, _, _ in rules):
+            continue
+        for kind, selector, body, context in rules:
+            if kind == "style" and all(
+                item.lower() == "@layer" or item.lower().startswith("@layer ")
+                for item in context
+            ):
+                css_rules.append((selector, body))
 
     all_scripts = [_raw_text(el) for el in elements if el.tag == "script"] + extra_scripts
     stripped_scripts = _strip_js_comments("\n".join(all_scripts))

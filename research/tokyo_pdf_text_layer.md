@@ -838,3 +838,29 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   tax-deferment-kanka-no-yuyo-encho-shinseisho_001,換価の猶予期間延長申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kanka-no-yuyo-encho-shinseisho_001",e11085041a216ae6ca474c0283dd529cdcc89db0f2116634fad577cf09297783,162091,1,698,173,133,8,0,352772,23697,true,reference-only; original PDF 1 pages; measured only visually checked blank page 1-1; 0 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
   tax-deferment-kanka-no-yuyo-sonotanozaisanshushizyokyosho,その他の財産収支状況書（換価の猶予）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kanka-no-yuyo-sonotanozaisanshushizyokyosho",a68539632bbd8ba3260ccf97fe048ff75123839f4d275b38839b79d9cb2f6061,213814,2,524,149,204,0,0,334397,22368,true,reference-only; original PDF 2 pages; measured only visually checked blank page 1-1; 1 example pages excluded; no full text or geometry distributed
 ```
+
+## 2026-12-31 03:15 JST — 東京都住宅政策本部・JKK東京の都営住宅収入再認定と変更届
+
+[東京都住宅政策本部の都営住宅居住者関係](https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-03-0-0sinseiyousiki) が案内する東京都住宅供給公社（JKK東京）公式サイトの[収入再認定請求](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_shunyu_sainintei.html) 本体及び転職・転業・退職・税務署提出書類に応じた添付4様式、一般都営住宅用の[世帯員変更届](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_sehen.html)、[氏名変更届](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_simeihenkou.html)、[連絡先変更届](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_renrakusakiHenkou.html) の8原本。全8頁が未記入の提出用であることを目視確認し、記入例・説明書・Excel別版・他住宅種別の別様式は除外した。個々の必要添付や手続要件は公式案内で確認する。
+
+原PDF 2,522,686 B、文字 4,124、スパン 919、描画辞書 1,385、画像ブロック 325 除外、置換文字 0。固定Ironmate TOON 2,506,093 B → zlib9 190,334 B、8/8抽出構造とTOONバイト完全往復。画像領域のOCR、公式必要情報の網羅性、提出可否は未確認。退職証明書1原本は文字層・描画辞書とも0で画像1ブロックのみ、世帯員変更届は画像324ブロックを含む。その2原本はOCRと目視照合が別途必要。退職証明書の101→95 Bは空の抽出構造の値であり、様式再現ではない。
+
+[東京都住宅供給公社サイトポリシー](https://www.to-kousya.or.jp/site_p.html) に従い、原本・全文・画像・座標・ロゴを再配布せず、東京都住宅供給公社の公式出典・SHA256・実測値のみを登録する。既登録228原本とのURL/SHA重複なし、累計236原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T03:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-03-0-0sinseiyousiki"
+reuse_policy: "https://www.to-kousya.or.jp/site_p.html"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  jkk-housing-000007911,JKK東京 都営住宅・収入再認定請求書,"https://www.to-kousya.or.jp/content/000007911.pdf",a1c12326850fd03cc1ba2297aa0b3b0b1f35bcbaf9667e8db2464a27d5018ff7,133069,1,847,80,258,0,0,391607,25434,true,reference-only; blank one-page source; no full text or geometry distributed
+  jkk-housing-000007912,JKK東京 都営住宅・給与支払証明書,"https://www.to-kousya.or.jp/content/000007912.pdf",b79531ef3152186cab8a501127778dba14de187a40c856f8108fbef0c2efc9e0,287657,1,379,115,375,0,0,595160,52531,true,reference-only; blank one-page source; no full text or geometry distributed
+  jkk-housing-000007914,JKK東京 都営住宅・収支明細書,"https://www.to-kousya.or.jp/content/000007914.pdf",8f0082accc328ddc9dc59c515b8b9d6b014eba0afa2a7f7d35db2595bd4e9a7a,77792,1,373,85,56,0,0,181534,13338,true,reference-only; blank one-page source; no full text or geometry distributed
+  jkk-housing-000007915,JKK東京 都営住宅・退職証明書,"https://www.to-kousya.or.jp/content/000007915.pdf",04a1b325e3131873c6d9ab2f3b6a7da19602528c41d07af71aa334af442e440c,1552995,1,0,0,0,1,0,101,95,true,reference-only; blank one-page source; no full text or geometry distributed; image regions excluded; OCR and visual review required
+  jkk-housing-000047336,JKK東京 都営住宅・税務署提出書類についての申立書,"https://www.to-kousya.or.jp/content/000047336.pdf",e864bad18c90a239882596b091fd43aba363893e5099914b3426880f3e023a3d,147920,1,298,34,6,0,0,93325,6162,true,reference-only; blank one-page source; no full text or geometry distributed
+  jkk-housing-000007902,JKK東京 一般都営住宅・世帯員変更届,"https://www.to-kousya.or.jp/content/000007902.pdf",47c5b257d6ae088968a0d85fe5bbb4d931835020108f44d41c64ba82b019b081,61197,1,927,293,354,324,0,575409,41661,true,reference-only; blank one-page source; no full text or geometry distributed; image regions excluded; OCR and visual review required
+  jkk-housing-000007925,JKK東京 一般都営住宅・氏名変更届,"https://www.to-kousya.or.jp/content/000007925.pdf",f7400f0027380c17639e5ae8d1fc2a1dbee8427d27cc4d2efbe345bec5dae175,128094,1,549,128,164,0,0,292774,22121,true,reference-only; blank one-page source; no full text or geometry distributed
+  jkk-housing-000007882,JKK東京 一般都営住宅・連絡先変更届,"https://www.to-kousya.or.jp/content/000007882.pdf",fc121738daafa5dd429d4a6cb8bb1701491864bf4474d50e1bb2e996ed154abe,133962,1,751,184,172,0,0,376183,28992,true,reference-only; blank one-page source; no full text or geometry distributed
+```

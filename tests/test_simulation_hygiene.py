@@ -99,6 +99,36 @@ class SimulationHygieneTests(unittest.TestCase):
                     result["signals"], [] if expected else ["missing_stage_touch_action"],
                 )
 
+    def test_stage_touch_action_requires_unconditional_css_context(self) -> None:
+        html = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        rule = "#stage { touch-action: none; }"
+        for css, expected in (
+            (rule, True),
+            ("@layer interaction { " + rule + " }", True),
+            ("@media print { " + rule + " }", False),
+            ("@supports (unknown: value) { " + rule + " }", False),
+            ("@container (width > 100px) { " + rule + " }", False),
+            ("@scope (.missing) { " + rule + " }", False),
+            ("@starting-style { " + rule + " }", False),
+            ("@media print { @layer interaction { " + rule + " } }", False),
+            ('#stage { content: "{"; touch-action: none; }', True),
+            ("@layer interaction { " + rule, False),
+        ):
+            with self.subTest(css=css):
+                result = audit_simulation_hygiene(html, styles=[css])
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(
+                    result["signals"], [] if expected else ["missing_stage_touch_action"],
+                )
+        # Malformed sheets cannot be completed by braces in unrelated sheets.
+        self.assertFalse(audit_simulation_hygiene(
+            html, styles=["@layer interaction { " + rule, "}"],
+        )["ok"])
+        self.assertTrue(audit_simulation_hygiene(
+            html, styles=["@media print {", rule],
+        )["ok"])
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])

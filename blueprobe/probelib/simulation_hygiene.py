@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from blueprobe import (
-    HtmlTree, _Element, _TextNode, _parse_selector, _selector_list,
+    HtmlTree, _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
     _selector_matches, _walk_elements,
 )
 
@@ -28,10 +28,13 @@ _STAGE_ATTRS = frozenset(("data-sim-stage", "data-drag", "data-draggable", "data
 _STAGE_CLASS_RE = re.compile(r"(?:^|-)(?:sim|drag|magsafe)-stage$|^draggable-stage$", re.I)
 _STAGE_SVG_CLASS_RE = re.compile(r"(?:stage|magsafe|simulation)", re.I)
 _ALLOWED_TOUCH_ACTIONS = frozenset(("none", "pan-x", "pan-y", "manipulation", "pinch-zoom"))
-_TOUCH_ACTION_RE = re.compile(r"\btouch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)", re.I)
-_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_TOUCH_ACTION_RE = re.compile(
+    r"\s*touch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)(?:\s*!\s*important)?\s*", re.I,
+)
+# The shared rule walker returns complete style bodies, including CSS nesting.
+# Tokens inside quotes or escaped delimiters are not structural delimiters.
+_CSS_BODY_TOKEN_RE = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[{}();\[\]]""", re.S)
 _JS_COMMENT_RE = re.compile(r"/\*.*?\*/|(?<!:)//[^\n]*", re.S)
-_CSS_RULE_RE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _RAF_RE = re.compile(r"\brequestAnimationFrame\b")
 _CANCEL_RAF_RE = re.compile(r"\bcancelAnimationFrame\b")
 _REDUCED_MOTION_RE = re.compile(r"prefers-reduced-motion", re.I)
@@ -44,7 +47,7 @@ _HOLLOW_ATTRS = frozenset(
     ("data-hollow", "data-ring", "data-contour", "data-trajectory", "data-arc", "data-orbit", "data-ripple", "data-vector")
 )
 _HOLLOW_CLASS_RE = re.compile(r"(?:ring|contour|zone|capture|arc|trajectory|ripple|vector|hollow)", re.I)
-_STYLE_PROP_RE = re.compile(r"([a-z-]+)\s*:\s*([^;]+)", re.I)
+_STYLE_PROP_RE = re.compile(r"\s*([a-z-]+)\s*:\s*(.+?)\s*(!\s*important)?\s*", re.I | re.S)
 
 _POTENTIAL_FN_RE = re.compile(
     r"\b(?:def|function)\s+(?:magsafe_|compute_?)?"
@@ -87,7 +90,7 @@ def _raw_text(node: _Element) -> str:
 
 
 def _strip_css_comments(text: str) -> str:
-    return _CSS_COMMENT_RE.sub(" ", text)
+    return _CSS_COMMENT.sub(lambda match: " " if match["comment"] else match[0], text)
 
 
 def _strip_js_comments(text: str) -> str:
@@ -96,8 +99,18 @@ def _strip_js_comments(text: str) -> str:
 
 def _parse_style_attr(style: str) -> dict[str, str]:
     props: dict[str, str] = {}
-    for key, val in _STYLE_PROP_RE.findall(_strip_css_comments(style)):
-        props[key.strip().lower()] = val.strip().lower()
+    important: set[str] = set()
+    for declaration in _direct_declarations(_strip_css_comments(style)):
+        match = _STYLE_PROP_RE.fullmatch(declaration)
+        if match is None:
+            continue
+        key, val, priority = match.groups()
+        key = key.lower()
+        if key in important and not priority:
+            continue
+        props[key] = val.strip().lower()
+        if priority:
+            important.add(key)
     return props
 
 
@@ -131,6 +144,31 @@ def _selector_targets_stage(selector: str, node: _Element) -> bool:
     return False
 
 
+def _direct_declarations(body: str):
+    """Yield only declarations outside nested blocks in a style body.
+
+    _css_rules already removes comments and checks block structure. This is
+    only a declaration boundary scan, not a nested-selector/cascade evaluator.
+    Nested blocks are skipped as units, including their selector/at-rule prelude.
+    """
+    start = 0
+    stack: list[str] = []
+    closing = {"{": "}", "(": ")", "[": "]"}
+    for token in _CSS_BODY_TOKEN_RE.finditer(body):
+        ch = token[0]
+        if ch in closing:
+            stack.append(closing[ch])
+        elif stack and ch == stack[-1]:
+            stack.pop()
+            if not stack and ch == "}":
+                start = token.end()
+        elif not stack and ch == ";":
+            yield body[start:token.start()]
+            start = token.end()
+    if not stack:
+        yield body[start:]
+
+
 def _has_touch_action_control(node: _Element, css_rules: list[tuple[str, str]]) -> bool:
     inline = _parse_style_attr(node.attributes.get("style") or "")
     if "touch-action" in inline:
@@ -138,9 +176,10 @@ def _has_touch_action_control(node: _Element, css_rules: list[tuple[str, str]]) 
     for selector, body in css_rules:
         if not _selector_targets_stage(selector, node):
             continue
-        match = _TOUCH_ACTION_RE.search(body)
-        if match and _is_touch_action_controlled(match.group(1)):
-            return True
+        for declaration in _direct_declarations(body):
+            match = _TOUCH_ACTION_RE.fullmatch(declaration)
+            if match and _is_touch_action_controlled(match.group(1)):
+                return True
     return False
 
 
@@ -238,7 +277,20 @@ def audit_simulation_hygiene(
 
     all_styles = [_raw_text(el) for el in elements if el.tag == "style"] + extra_styles
     stripped_styles = _strip_css_comments("\n".join(all_styles))
-    css_rules = _CSS_RULE_RE.findall(stripped_styles)
+    # A conditional rule or keyframe is not evidence of a stage declaration
+    # outside that context. Reuse the existing CSS rule walker, keeping sheets
+    # separate so a malformed sheet cannot borrow braces from another sheet.
+    css_rules: list[tuple[str, str]] = []
+    for sheet in all_styles:
+        rules = list(_css_rules(sheet))
+        if any(kind == "unbalanced" for kind, _, _, _ in rules):
+            continue
+        for kind, selector, body, context in rules:
+            if kind == "style" and all(
+                item.lower() == "@layer" or item.lower().startswith("@layer ")
+                for item in context
+            ):
+                css_rules.append((selector, body))
 
     all_scripts = [_raw_text(el) for el in elements if el.tag == "script"] + extra_scripts
     stripped_scripts = _strip_js_comments("\n".join(all_scripts))

@@ -7,7 +7,7 @@
                 ``ID@16,32,48`` (one .ico holding those sizes).
 ⚡ sync(items)  writes ``ID`` / ``ID@…`` or ``NAME=ID@…`` into a git-ignored cache and removes the files it wrote
                 earlier that are no longer wanted (files it did not write are never touched).
-📜 spell(data)  bytes as text in a chosen alphabet (ふっかつのじゅもん: 64 hiragana, 128 kana + A–Z, 4096 with kanji, or your
+📜 spell(data)  bytes as text in a chosen alphabet (ふっかつのじゅもん: 64 hiragana, 128 kana + A–Z, 4096 with kanji, 10 digits for a QR code, or your
                 own) with a check; unspell(text) reads it back. To paste a file or an asset where only text goes.
 
 Python: put / get / entry / ls / drop / derive / png_decode / png_encode / resize / resize_pixels / ico / sync / spell / unspell / spell_alphabet, callable by name
@@ -470,6 +470,10 @@ def temporary_cache(items: Iterable[str], *, store: str | os.PathLike[str] = STO
         yield cache
 
 
+# 🔳 A spell in digits: 7 bytes are 17 digits, and 1 to 6 bytes the fewest digits that hold them (each count its own length).
+_DIGITS = (0, 3, 5, 8, 10, 13, 15, 17)
+
+
 def spell_alphabet(kinds: int = 64) -> str:
     """📜 The characters of a spell of ``kinds``, each kind holding the one before: 64 (hiragana: to write down and type back),
     128 (with を ん, the katakana no hiragana looks like and A–Z) or 4096 (with the first 3968 JIS X 0208 kanji in their EUC-JP
@@ -500,7 +504,11 @@ def spell(data: bytes, alphabet: int | str = 64, *, wrap: bool = True) -> str:
     power of two of them (each is that many bits). A CRC-16 check goes with the bytes: in a spell of 64 or 128, one wrong character
     or two swapped neighbours never pass, any other change once in 65,536. ``wrap``: lines of 5 7 5 (to read and copy), else one
     line; spaces and line breaks never count. ``unspell`` reads it back. The same bytes and kinds give the same text as
-    PySaiyanWeBoo's ``spell_text`` (its page saves). Not compression (deflate first when the bytes shrink) and not a secret."""
+    PySaiyanWeBoo's ``spell_text`` (its page saves). Not compression (deflate first when the bytes shrink) and not a secret.
+    10 writes digits alone, for a QR code: its digit mode holds 98.8% as many bytes as its byte mode, in characters any address takes."""
+    if alphabet == 10:
+        raw = bytes(data) + binascii.crc_hqx(bytes(data), 0xFFFF).to_bytes(2, "big")
+        return "".join(f"{int.from_bytes(raw[i:i + 7], 'big'):0{_DIGITS[len(raw[i:i + 7])]}d}" for i in range(0, len(raw), 7))
     chars, data = _alphabet(alphabet), bytes(data)
     width, check = len(chars).bit_length() - 1, binascii.crc_hqx(data, 0xFFFF).to_bytes(2, "big")
     first = len(chars) == 64                                          # 🔤 64: the check first, whole bytes; else an end 1
@@ -515,6 +523,17 @@ def unspell(text: str, alphabet: int | str = 64) -> bytes:
     """📜 The bytes ``spell`` (or PySaiyanWeBoo's ``spell_text``) wrote in the same ``alphabet``. Spaces and line breaks are
     ignored, and in the spell of 64 katakana reads as hiragana. A spell that is not one (a character off, two swapped, one missing,
     another alphabet) is ValueError("じゅもんが ちがいます")."""
+    if alphabet == 10:
+        try:
+            line = "".join(str(text).split())
+            if not re.fullmatch("[0-9]*", line):
+                raise ValueError
+            raw = b"".join(int(part).to_bytes(_DIGITS.index(len(part)), "big") for part in re.findall(".{1,17}", line))
+        except (ValueError, OverflowError):
+            raw = b""
+        if len(raw) < 2 or binascii.crc_hqx(raw[:-2], 0xFFFF) != int.from_bytes(raw[-2:], "big"):
+            raise ValueError("じゅもんが ちがいます")
+        return raw[:-2]
     chars = _alphabet(alphabet)
     width, fold = len(chars).bit_length() - 1, alphabet == 64
     at = {char: f"{index:0{width}b}" for index, char in enumerate(chars)}
@@ -1245,7 +1264,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cache", default=CACHE, help="⚡ cache folder (default: .cache/assets)")
     letters = argparse.ArgumentParser(add_help=False)                     # 🔤 what spell and unspell share
     kinds = letters.add_mutually_exclusive_group()
-    kinds.add_argument("--kinds", type=int, choices=(64, 128, 4096), default=64,
+    kinds.add_argument("--kinds", type=int, choices=(10, 64, 128, 4096), default=64,
                          help="🔤 64 hiragana (to type back), 128 kana + A–Z, 4096 with kanji (to paste; the fewest characters)")
     kinds.add_argument("--alphabet", help="🔤 your own characters instead, a power of two of them (2, 4 … 65536)")
     p = sub.add_parser("spell", parents=[letters], help="📜 a file or an asset as a spell (ふっかつのじゅもん)")

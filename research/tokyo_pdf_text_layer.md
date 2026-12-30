@@ -788,3 +788,27 @@ forms[11]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
   business-office-tax-30-a,事業所用家屋貸付等申告書（継続紙）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/30-a",28954e77144b7b10dfdbec8120e958af3f2ae11f00be5e277c65240ae75384cb,96402,1,541,217,152,1,0,358483,23050,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
   business-office-tax-kouseiseikyu-1,事業所税更正請求書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kouseiseikyu-1",8fd2fa855633b78d4f97d1273442cdab533a333f29919494b69749a9af570804,107644,1,728,85,73,0,0,269366,22526,true,reference-only; visually checked blank source page; no full text or geometry distributed
 ```
+
+## 2026-12-31 01:15 JST — 東京都主税局・不動産取得税の申告・減免・免除
+
+[東京都主税局の申請様式一覧](https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z11) の提出用6原本（14頁）。取得・減額・非課税・減免・免除予定・調査申請を含む。全頁を目視し、未記入の提出用・控用・原本内の記載要領と裏面であることを確認。別冊の記載例、説明資料、Excel版は除外した。納税管理人申告書は既登録の car-tax-z4-1 とSHA256一致のため再加算しない。
+
+原PDF 6,550,490 B、文字 0、スパン 0、描画辞書 9,341、画像 8 除外、置換文字 0。固定Ironmate TOON 92,410,388 B → zlib9 9,965,073 B。6/6抽出構造とTOONバイト列の完全往復。ただし全6原本で文字層抽出が0で、文字を描画として含む可能性がある。圧縮後も原PDFを超えるため描画全量保存は軽量化にならない。文字・注意書きの網羅、OCR訂正、読み順、受理可否は未確認。日本語OCRモデルは今回の環境で未取得のため、画像・輪郭文字の読み取りは別途行う必要がある。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) により原本・全文・画像・座標を再配布せず、出典・SHA256・実測値のみを登録する。既登録214原本とのURL/SHA256重複なし、累計220原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T01:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z11"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  real-estate-tax-13-c,不動産取得税申告書（取得・減額・課税標準の特例適用申告）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/13-c?ver=20230720",cf20912b72e07b598cf51eee14d029b1a68fe2cb59f44af65f4c9466b385ec32,899724,3,0,0,2055,8,0,23726814,1657451,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; embedded images excluded; no full text or geometry distributed
+  real-estate-tax-59-a,不動産取得税非課税申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/59-a",7e27d04098c2182904a743eee0681cc9c3c1c4b2d7cc459273768b37552b2fa4,1128020,2,0,0,778,0,0,7223234,906956,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
+  real-estate-tax-05-a,不動産取得税減免申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/05-a",31af9b492e4b1e28adffa71499d7123465f1ea170be3e8f9ac18ceb8c693d5c5,319116,2,0,0,746,0,0,6950471,860444,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
+  real-estate-tax-68_02,不動産取得税納税義務免除・免除予定申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/68_02",821e03cf7e395d0e938098e6bd5d9c85fafedb09e7622dd935141769081eefb7,1834995,2,0,0,2630,0,0,25611057,3103596,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
+  real-estate-tax-69_02,不動産取得税減額予定の申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/69_02",a93ad5980fae40f5163d60b0d203f35e762309801585881f1627adf4525ddd48,1774282,2,0,0,2618,0,0,24445019,2878912,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
+  real-estate-tax-74,不動産取得税調査申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/74",de06abc866b9f5f1e76ea3851bbd1abc2adabf19980d65950f04baa5fe1f0428,594353,3,0,0,514,0,0,4453793,557714,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
+```

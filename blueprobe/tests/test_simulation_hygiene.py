@@ -199,6 +199,24 @@ class SimulationHygieneTests(unittest.TestCase):
                     self.assertEqual(result["ok"], expected, result)
                     self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
 
+    def test_stage_touch_action_respects_direct_declaration_priority(self) -> None:
+        html = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        for body, expected in (
+            ("touch-action: none; touch-action: auto", False),
+            ("touch-action: auto; touch-action: none", True),
+            ("touch-action: none !important; touch-action: auto", True),
+            ("touch-action: none; touch-action: auto !important", False),
+            ("touch-action: auto !important; touch-action: pan-y", False),
+            ("touch-action: auto !important; touch-action: pan-y !important", True),
+            ("touch-action: none !important; touch-action: auto !important", False),
+            ("touch-action: auto; @media print { touch-action: none; }", False),
+        ):
+            with self.subTest(body=body):
+                result = audit_simulation_hygiene(html, styles=["#stage { " + body + " }"])
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])
@@ -244,6 +262,32 @@ class SimulationHygieneTests(unittest.TestCase):
         result = audit_simulation_hygiene(html)
         self.assertEqual(result["signals"], ["missing_hollow_shape_fill_none"])
         self.assertEqual(result["counts"]["findings"], 2)
+
+    def test_hollow_shape_inline_paint_precedes_presentation_attributes(self) -> None:
+        for stroke, fill, style, missing in (
+            ("black", "none", "fill: red", True),
+            ("black", "red", "fill: none", False),
+            ("none", "red", "stroke: black", True),
+            ("black", "red", "stroke: none", False),
+            ("black", "none", "fill: red; fill: none !important; fill: red", False),
+            ("black", "red", "fill: none; fill: red !important", True),
+            ("black", "none", "", False),
+            ("black", "red", "", True),
+        ):
+            with self.subTest(stroke=stroke, fill=fill, style=style):
+                html = (
+                    '<div data-sim-stage style="touch-action: none">'
+                    '<svg role="img" aria-label="ok">'
+                    f'<circle data-ring stroke="{stroke}" fill="{fill}" style="{style}"/>'
+                    '</svg></div>'
+                )
+                result = audit_simulation_hygiene(html)
+                self.assertEqual(result["counts"]["stage_svgs"], 1)
+                self.assertEqual(result["ok"], not missing, result)
+                self.assertEqual(
+                    result["signals"],
+                    ["missing_hollow_shape_fill_none"] if missing else [],
+                )
 
     def test_math_boundary_enforced_only_on_portfolio_and_ui_layers(self) -> None:
         potential_js = "function compute_effective_potential(r, theta) { return -Math.exp(-r*r) * Math.cos(theta); }"

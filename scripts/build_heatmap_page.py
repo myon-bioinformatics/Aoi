@@ -61,7 +61,10 @@ HEATMAP_CSS = """@layer components{
 .hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center;width:48px}
 .hm-cells td{width:80px;white-space:nowrap}
 .hm-cells td[contenteditable]{cursor:text;min-width:4ch}
-.hm-cells td[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
+.hm-cells :is(td,th)[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
+.hm-cells th[data-name]{cursor:text;min-width:4ch;white-space:nowrap}
+.hm-cells th[data-name]:empty::before{content:"✏️";opacity:.35}
+.hm-cells th[data-name=name]:empty::before{content:"🏷️ 表の名前";font-weight:400}
 .hm-cells td[data-formula]{font-style:italic}
 a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
 .hm-actions button,.hm-actions a.ui-button{min-height:44px}
@@ -115,8 +118,10 @@ PAGE = r"""<!doctype html>
     <table class="ui-table hm-cells" id="data-table"></table>
   </div>
   <div class="ui-studio-row hm-actions">
-    <button type="button" class="ui-button" id="add-row">➕ 行</button>
-    <button type="button" class="ui-button" id="add-col">➕ 列</button>
+    <button type="button" class="ui-button" id="add-row" title="🎯 のセルの次に行を足す（🎯 がなければ最後）">➕ 行</button>
+    <button type="button" class="ui-button" id="del-row" title="🎯 のセルの行を消す" disabled>➖ 行</button>
+    <button type="button" class="ui-button" id="add-col" title="🎯 のセルの次に列を足す（🎯 がなければ最後）">➕ 列</button>
+    <button type="button" class="ui-button" id="del-col" title="🎯 のセルの列を消す" disabled>➖ 列</button>
   </div>
   <div class="ui-studio-row hm-actions" role="group" aria-label="🎨 セルの塗り（値の配色とは別）">
     <input type="hidden" id="cell-paint-draft" data-ui-draft="cell-paint" value="null">
@@ -433,7 +438,7 @@ SCRIPT = r"""(() => {
       return cell.value;
     }));
     // how it was written (kept out of the scene's source): the cells go back into the text in the same shape
-    return Object.defineProperty({ z, x: xlabels, y: ylabels }, "text", { value: { rows, r0, c0, sep, opts } });
+    return Object.defineProperty({ z, x: xlabels, y: ylabels }, "text", { value: { rows, r0, c0, sep, opts, mode } });
   }
 
   function parseInputSource(rawText, mode, traceIdx) {
@@ -493,8 +498,6 @@ SCRIPT = r"""(() => {
     if (parsed.source.text) {
       const { rows, r0, c0, sep, opts } = parsed.source.text;
       raw.forEach((row, r) => {
-        // Keep the first column recognizable as labels when the text is parsed again.
-        rows[r + r0] ??= c0 ? [`行 ${r + 1}`] : [];
         row.forEach((v, c) => { rows[r + r0][c + c0] = v === null ? "" : String(v); });
       });
       // A single missing cell would serialize as a blank line and lose its row.
@@ -517,23 +520,89 @@ SCRIPT = r"""(() => {
     writeSheet();
   }
 
-  function growSheet(rows, cols) {                           // ➕ an empty row or column (its label is its number)
-    const { parsed, raw } = sheet, width = raw[0] ? raw[0].length : 0, text = parsed.source.text;
-    if (rows) raw.push(Array(width).fill(null));
-    if (cols) raw.forEach(row => row.push(null));
-    if (text) {
-      if (cols && text.r0) text.rows[0].push(String(width));
-    } else if (!Array.isArray(parsed.matrixSource)) {
-      const m = parsed.matrixSource;
-      if (rows && Array.isArray(m.y)) m.y.push(String(m.y.length));
-      if (cols && Array.isArray(m.x)) m.x.push(String(m.x.length));
-    }
-    writeSheet();
+  // 🏷️ The names beside the cells — the table's, each column's and each row's ("" = not named) — are never cells: A1 stays
+  // the first number. They stay where the text already keeps them: the first row and column of a table text (its corner is
+  // the table's name), or name / x / y of JSON.
+  function tableNames(source) {                              // of a parsed table text
+    const { rows, r0, c0 } = source.text, blank = size => Array(size).fill("");
+    return { name: r0 && c0 ? rows[0][0] : "", x: r0 ? rows[0].slice(c0) : blank(source.z[0].length),
+             y: c0 ? rows.slice(r0).map(row => row[0]) : blank(source.z.length) };
+  }
+  function sheetNames() {
+    const { parsed, raw } = sheet, m = parsed.matrixSource;
+    if (parsed.source.text) return tableNames(parsed.source);
+    const list = (value, size) => Array.isArray(value) && value.length === size ? value.map(v => v === null ? "" : String(v)) : Array(size).fill("");
+    return Array.isArray(m) ? { name: "", x: list(null, raw[0].length), y: list(null, raw.length) }
+      : { name: typeof m.name === "string" ? m.name : "", x: list(m.x, raw[0].length), y: list(m.y, raw.length) };
   }
 
-  function toMarkdown(data) {
+  function writeNamed(names, raw) {                          // the names and the raw cells back into the input text
+    const { parsed } = sheet, m = parsed.matrixSource, before = el("source").value;
+    const head = !!names.name || names.x.some(Boolean), side = names.y.some(Boolean);
+    const explicit = () => JSON.stringify({ ...(names.name ? { name: names.name } : {}), ...(names.x.some(Boolean) ? { x: names.x } : {}),
+                                            ...(side ? { y: names.y } : {}), z: raw }, null, 2);
+    let text = null;
+    if (parsed.source.text) {                                // a table text stays one while reading it again gives the same table
+      const { sep, opts, mode } = parsed.source.text;
+      const rows = [...(head ? [[...(side ? [names.name] : []), ...names.x]] : []),
+                    ...raw.map((row, r) => [...(side ? [names.y[r]] : []), ...row.map(v => v === null ? "" : String(v))])];
+      // A single missing cell would serialize as a blank line and lose its row; an entirely missing TSV needs a nonblank token.
+      const made = rows.map(row => row.length === 1 && row[0] === "" ? "null" : formatDelimitedRecord(row, sep, opts)).join("\n");
+      const candidate = made.trim() ? made : "null" + made;
+      try {
+        const again = parseTableText(candidate, mode);
+        if (JSON.stringify([tableNames(again), again.z]) === JSON.stringify([names, raw])) text = candidate;
+      } catch { /* no longer a table text */ }
+      if (text === null) {                                   // a name it cannot hold (a number, a corner with no row names): JSON holds it
+        const format = el("format");
+        if (format.value !== "auto" && format.value !== "json") format.value = "auto";
+        text = explicit();
+      }
+    } else if (Array.isArray(m)) {
+      text = head || side ? explicit()
+        : before.includes("\n") ? "[\n" + raw.map(row => "  " + JSON.stringify(row)).join(",\n") + "\n]" : JSON.stringify(raw);
+    } else {
+      for (const [key, value, kept] of [["name", names.name, !!names.name], ["x", names.x, names.x.some(Boolean)], ["y", names.y, side]])
+        if (kept) m[key] = value; else delete m[key];
+      m.z = raw;
+      text = before.includes("\n") ? JSON.stringify(parsed.source, null, 2) : JSON.stringify(parsed.source);
+    }
+    el("source").value = text;
+    draw();
+  }
+
+  function renameSheet(kind, index, written) {               // ✏️ the table's name ("name"), a column's ("x") or a row's ("y")
+    const names = sheetNames();
+    if (kind === "name") names.name = written.trim(); else names[kind][index] = written.trim();
+    writeNamed(names, sheet.raw);
+  }
+
+  // a formula follows its cells when a row or column comes or goes; what pointed at a removed one says so (#REF!)
+  const refShift = (written, rows, at, delta) => !isFormula(written) ? written
+    : written.replace(/(?<![A-Za-z0-9.])([A-Za-z]{1,3})([0-9]+)(?![A-Za-z0-9(])/g, (all, letters, digits) => {
+      const col = [...letters.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1, here = rows ? digits - 1 : col;
+      if (delta < 0 && here === at) return "#REF!";
+      if (here < at || delta < 0 && here === at) return all;
+      return rows ? letters + (Number(digits) + delta) : colName(col + delta) + digits;
+    });
+
+  function reshapeSheet(rows, at, delta) {                   // ➕ (delta 1) an empty, unnamed row or column at `at`, or ➖ (-1) that one
+    const names = sheetNames(), width = sheet.raw[0].length, size = rows ? sheet.raw.length : width;
+    if (delta < 0 && size < 2) return setStatus(rows ? "最後の1行は消せません" : "最後の1列は消せません", true);
+    if (delta > 0 && (rows ? (size + 1) * width : sheet.raw.length * (size + 1)) > 4096) return setStatus("表は 4096 セルまでです", true);
+    const edit = (line, blank) => { delta > 0 ? line.splice(at, 0, blank) : line.splice(at, 1); return line; };
+    const reshaped = matrix => rows ? edit(matrix, Array(width).fill(null)) : matrix.map(row => edit(row, null));
+    const raw = reshaped(sheet.raw.map(row => row.map(v => refShift(v, rows, at, delta))));
+    edit(rows ? names.y : names.x, "");
+    if (paint) paint = reshaped(paint.map(row => [...row]));
+    if (delta < 0) pick = null;
+    writeNamed(names, raw);
+  }
+  const growSheet = (rows, cols) => reshapeSheet(!!rows, rows ? sheet.raw.length : sheet.raw[0].length, 1);
+
+  function toMarkdown(data, name = "") {
     const cell = v => String(v ?? "").replaceAll("|", "\\|");
-    const lines = [["", ...data.xlabels].map(cell), ["", ...data.xlabels].map(() => "---")];
+    const lines = [[name, ...data.xlabels].map(cell), ["", ...data.xlabels].map(() => "---")];
     data.z.forEach((row, y) => lines.push([data.ylabels[y], ...row.map(v => v === null ? "" : fmtNum(v))].map(cell)));
     return lines.map(row => "| " + row.join(" | ") + " |").join("\n") + "\n";
   }
@@ -600,7 +669,7 @@ SCRIPT = r"""(() => {
     pick = place;
     const color = pick && paint?.[pick[0]]?.[pick[1]];
     el("paint-target").textContent = pick ? `🎯 ${colName(pick[1])}${pick[0] + 1}${color ? " 🎨 " + color : ""}` : "🎯 —";
-    el("paint-cell").disabled = el("unpaint-cell").disabled = !(sheet && pick);
+    el("paint-cell").disabled = el("unpaint-cell").disabled = el("del-row").disabled = el("del-col").disabled = !(sheet && pick);
     el("unpaint-all").disabled = !paint;
   }
 
@@ -848,13 +917,34 @@ SCRIPT = r"""(() => {
   function renderTable(data, colors, held) {   // held: what a formula's cell shows while it has no value (⏳, or — after an error)
     const table = el("data-table"), { transpose } = view, original = authored;
     const th = (text, attrs = {}) => { const cell = document.createElement("th"); cell.textContent = text; Object.assign(cell, attrs); return cell; };
+    // 🏷️ a name is typed where it stands (the corner is the table's): Enter or leaving keeps it, Esc puts it back
+    const names = sheetNames();
+    const named = (kind, index, label, attrs) => {
+      const now = kind === "name" ? names.name : names[kind][index], cell = th(now, attrs);
+      cell.contentEditable = "plaintext-only";
+      cell.dataset.name = kind;
+      cell.setAttribute("aria-label", label);
+      cell.onkeydown = event => {
+        if (event.isComposing || event.key !== "Enter" && event.key !== "Escape") return;
+        event.preventDefault();
+        if (event.key === "Escape") cell.textContent = now;
+        cell.blur();
+      };
+      cell.onblur = () => {
+        const typed = cell.textContent.trim();
+        cell.textContent = now;
+        if (typed !== now) renameSheet(kind, index, typed);
+      };
+      return cell;
+    };
     const letters = document.createElement("tr"), labels = document.createElement("tr");
     letters.append(th(""), th(""));
-    labels.append(th(""), th("y \\ x", { scope: "col" }));
-    data.xlabels.forEach((xl, x) => {
-      const ref = th(transpose ? String(original(0, x)[0] + 1) : colName(x)); ref.dataset.ref = "";
+    labels.append(th(""), named("name", 0, "表の名前", { scope: "col" }));
+    data.xlabels.forEach((_, x) => {
+      const [r, c] = original(0, x), mark = transpose ? String(r + 1) : colName(c);
+      const ref = th(mark); ref.dataset.ref = "";
       letters.append(ref);
-      labels.append(th(String(xl), { scope: "col" }));
+      labels.append(named(transpose ? "y" : "x", transpose ? r : c, mark + " の名前", { scope: "col" }));
     });
     const thead = document.createElement("thead");
     thead.append(letters, labels);
@@ -862,8 +952,9 @@ SCRIPT = r"""(() => {
     const tbody = document.createElement("tbody");
     data.z.forEach((row, y) => {
       const tr = document.createElement("tr");
-      const ref = th(transpose ? colName(original(y, 0)[1]) : String(original(y, 0)[0] + 1)); ref.dataset.ref = "";
-      tr.append(ref, th(String(data.ylabels[y]), { scope: "row" }));
+      const [r0, c0] = original(y, 0), mark = transpose ? colName(c0) : String(r0 + 1);
+      const ref = th(mark); ref.dataset.ref = "";
+      tr.append(ref, named(transpose ? "x" : "y", transpose ? c0 : r0, mark + " の名前", { scope: "row" }));
       row.forEach((val, x) => {
         const [r, c] = original(y, x), written = sheet.raw[r][c];
         const shown = held && isFormula(written) ? held : val === null ? "欠測" : String(val);
@@ -915,8 +1006,8 @@ SCRIPT = r"""(() => {
     el("table-details").hidden = false;
   }
 
-  function toCSV(data) {
-    return [["", ...data.xlabels], ...data.z.map((row, y) => [data.ylabels[y], ...row])]
+  function toCSV(data, name = "") {
+    return [[name, ...data.xlabels], ...data.z.map((row, y) => [data.ylabels[y], ...row])]
       .map(row => formatDelimitedRecord(row) + "\n").join("");
   }
 
@@ -946,8 +1037,18 @@ SCRIPT = r"""(() => {
   }
   el("copy-csv").onclick = () => lastState && doCopy(lastState.csvText, "CSV");
   el("copy-md").onclick = () => lastState && doCopy(lastState.mdText, "Markdown 表");
-  el("add-row").onclick = () => sheet && growSheet(1, 0);
-  el("add-col").onclick = () => sheet && growSheet(0, 1);
+  // ➕ after the 🎯 cell's row or column (at the end with no 🎯), ➖ that row or column; a turned table (転置) turns these too
+  const reshape = (shownRows, delta) => {
+    if (!sheet) return;
+    const rows = view.transpose ? !shownRows : shownRows, size = rows ? sheet.raw.length : sheet.raw[0].length;
+    const at = pick ? pick[rows ? 0 : 1] : size - 1;
+    if (delta < 0 && !pick) return;
+    reshapeSheet(rows, delta > 0 ? at + (rows && view.flipY && pick ? 0 : 1) : at, delta);
+  };
+  el("add-row").onclick = () => reshape(true, 1);
+  el("add-col").onclick = () => reshape(false, 1);
+  el("del-row").onclick = () => reshape(true, -1);
+  el("del-col").onclick = () => reshape(false, -1);
   el("paint-cell").onclick = () => setPaint(el("paint-color").value.toUpperCase());
   el("unpaint-cell").onclick = () => setPaint(null);
   el("unpaint-all").onclick = () => { paint = null; draw(); };
@@ -1024,14 +1125,16 @@ SCRIPT = r"""(() => {
       }
       buildSVG(data, includeAxes, colors);
 
-      const csvText = toCSV(data);
+      const tableName = sheetNames().name, csvText = toCSV(data, tableName);
       // Render and persist only established matrix fields in XLSX. The editable
       // original retains its optional presentation metadata in TOON/JSON.
       // 🎨 colors is the workbook's own cell fill too (Ironmate's matrix_workbook); the appearance stays in TOON/JSON.
       const workbook = paint ? { ...rawMatrix, colors: clone(paint) } : rawMatrix;
-      const original = Object.keys(tableAppearance).length ? { ...workbook, appearance: { ...tableAppearance } } : workbook;
+      // 🏷️ the table's name is the editable original's (TOON/JSON) and the corner of the CSV / Markdown; the workbook keeps Ironmate's fields
+      const original = { ...(tableName ? { name: tableName } : {}), ...workbook,
+                         ...(Object.keys(tableAppearance).length ? { appearance: { ...tableAppearance } } : {}) };
       const visible = { z: data.z, x: data.xlabels, y: data.ylabels };
-      lastState = { csvText, mdText: toMarkdown(data), rawMatrix, workbook, original, visible };
+      lastState = { csvText, mdText: toMarkdown(data, tableName), rawMatrix, workbook, original, visible };
       refreshIntermediate();
       el("xlsx-save").disabled = excelBusy;
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));

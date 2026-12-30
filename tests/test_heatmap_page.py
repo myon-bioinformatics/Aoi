@@ -221,12 +221,12 @@ def test_a_host_names_the_page_and_its_first_table():
 # 🧮 The cells' own code, run in Node without a page: the text they go back into, and the Markdown table.
 CELLS = r"""
 const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
-const source = { value: "" };
-const code = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
+const source = { value: "" }, format = { value: "auto" };
+const code = "let paint = null, pick = null;" + script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
   .replace(/  function parseInputSource[\s\S]*?\n  }\n/, "");
 const api = new Function("fail", "el", "draw", "setStatus",
-  code + "; return { parseTableText, editCell, growSheet, toMarkdown, set: s => { sheet = s; } };")(
-  m => { throw Error(m); }, () => source, () => {}, m => { throw Error(m); });
+  code + "; return { parseTableText, editCell, growSheet, renameSheet, reshapeSheet, sheetNames, toMarkdown, set: s => { sheet = s; }, paint: p => p === undefined ? paint : (paint = p) };")(
+  m => { throw Error(m); }, id => id === "format" ? format : source, () => {}, m => { throw Error(m); });
 const out = cases.map(([raw, ...edits]) => {
   try {
     source.value = raw;
@@ -277,12 +277,102 @@ def test_cells_go_back_into_the_text(page_html):
     assert got[2] == "|  | 朝 | a\\|b |\n| --- | --- | --- |\n| 月 | 1 |  |\n"
 
 
+NAMES = CELLS.replace("""    const parsed = { source: api.parseTableText(raw, mode) };
+    for (const [r, c, written] of edits) {
+      parsed.matrixSource = parsed.source;
+      api.set({ parsed, raw: parsed.source.z });
+      if (r < 0) api.growSheet(1, 0); else api.editCell(r, c, written);
+      parsed.source = api.parseTableText(source.value, mode);
+    }
+    return source.value;""", """    format.value = mode;
+    api.paint(null);
+    const read = () => {                                       // as draw() reads the text: a table text, or JSON
+      const text = source.value.trim(), json = /^[\\[{]/.test(text) ? JSON.parse(text) : null;
+      const parsed = { source: json ?? api.parseTableText(source.value, format.value) };
+      parsed.matrixSource = parsed.source;
+      api.set({ parsed, raw: Array.isArray(parsed.source) ? parsed.source : parsed.source.z });
+    };
+    for (const [op, ...args] of edits) {
+      read();
+      if (op === "paint") api.paint(args[0]); else api[op](...args);
+    }
+    read();
+    return [source.value, api.sheetNames(), api.paint(), format.value];""").replace(
+    "out.push(api.toMarkdown({ xlabels: [\"朝\", \"a|b\"], ylabels: [\"月\"], z: [[1, null]] }));",
+    "out.push(api.toMarkdown({ xlabels: [\"朝\"], ylabels: [\"月\"], z: [[1]] }, \"出欠\"));")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_names_are_typed_beside_the_cells_and_never_become_cells(page_html):
+    """🏷️ The table's name is the corner, a column's and a row's stand beside the cells: A1 stays the first number. A table text
+    keeps them while it can; a name it cannot hold (a number, a corner with no row names) moves the table to JSON."""
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    week = "曜日,朝,夜\n月,1,2\n火,3,=A1+B1"
+    cases = [
+        [week, ["renameSheet", "x", 1, "晩"], ["renameSheet", "y", 0, "月曜"], ["renameSheet", "name", 0, "出欠"]],
+        [week, ["renameSheet", "y", 1, ""]],                                   # a row may go unnamed
+        [week, ["renameSheet", "x", 0, "2024"], ["renameSheet", "x", 1, "2025"]],   # years: no table text says "these are names"
+        ["1,2\n3,4", ["renameSheet", "x", 0, "朝"]],
+        ["1,2\n3,4", ["renameSheet", "name", 0, "出欠"]],
+        ["1,2\n3,4", "csv", ["renameSheet", "name", 0, "出欠"]],
+        ["[[1,2],[3,4]]", ["renameSheet", "y", 1, "火"], ["renameSheet", "y", 1, ""]],
+        ['{"x":["朝","夜"],"z":[[1,2]],"zmin":0}', ["renameSheet", "name", 0, "出欠"], ["renameSheet", "x", 0, ""], ["renameSheet", "x", 1, ""]],
+        ["曜日,朝\n月,1", ["renameSheet", "y", 0, "月,祝"]],
+        [",朝,夜\n月,1,2\n火,3,4", ["renameSheet", "x", 0, "2024"], ["renameSheet", "x", 1, "2025"]],   # years alone
+    ]
+    run = subprocess.run(["node", "-e", NAMES, script, json.dumps(cases)], capture_output=True, text=True, check=True)
+    got = json.loads(run.stdout)
+    assert got[0][:2] == ["出欠,朝,晩\n月曜,1,2\n火,3,=A1+B1", {"name": "出欠", "x": ["朝", "晩"], "y": ["月曜", "火"]}]
+    assert got[1][0] == "曜日,朝,夜\n月,1,2\n,3,=A1+B1"
+    assert got[2][0] == "曜日,2024,2025\n月,1,2\n火,3,=A1+B1"            # the corner's name keeps the first row a row of names
+    assert json.loads(got[9][0]) == {"x": ["2024", "2025"], "y": ["月", "火"], "z": [[1, 2], [3, 4]]}   # with no such name, JSON says so
+    assert got[3][0] == "朝,\n1,2\n3,4"
+    assert json.loads(got[4][0]) == {"name": "出欠", "z": [[1, 2], [3, 4]]}
+    assert json.loads(got[5][0]) == {"name": "出欠", "z": [[1, 2], [3, 4]]} and got[5][3] == "auto"   # CSV was forced: JSON is read again
+    assert json.loads(got[6][0]) == {"z": [[1, 2], [3, 4]]}                    # named, then unnamed: JSON with the cells alone
+    assert json.loads(got[7][0]) == {"z": [[1, 2]], "zmin": 0, "name": "出欠"}   # other fields stay; empty names leave no x
+    assert got[8][0] == '曜日,朝\n"月,祝",1'
+    assert got[-1] == "| 出欠 | 朝 |\n| --- | --- |\n| 月 | 1 |\n"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_rows_and_columns_come_and_go_with_their_names_formulas_and_paint(page_html):
+    """➕ ➖ A new row or column is empty and unnamed; a removed one takes its name and 🎨 with it; formulas follow their
+    cells, and one that pointed at a removed cell says #REF!."""
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    week = "曜日,朝,昼,夜\n月,1,2,=SUM(A1:B1)\n火,3,4,=A2*sqrt(B2)+C1\n水,5,6,=A1+A3"
+    paint = [[None, "#FFCC00", None], [None, None, None], ["#00AA88", None, None]]
+    cases = [
+        [week, ["paint", paint], ["reshapeSheet", True, 1, -1]],               # ➖ 火
+        [week, ["paint", paint], ["reshapeSheet", False, 0, -1]],              # ➖ 朝
+        [week, ["paint", paint], ["reshapeSheet", True, 1, 1]],                # ➕ a row after 月
+        [week, ["reshapeSheet", False, 3, 1], ["renameSheet", "x", 3, "計"]],  # ➕ a column at the end, then named
+        ["1,2", ["reshapeSheet", True, 0, -1]],
+        ["1\n2", ["reshapeSheet", False, 0, -1]],
+        ["[[1,\"=A1+1\"]]", ["reshapeSheet", False, 0, 1]],
+        ['{"y":["月","火"],"z":[[1],[2]]}', ["reshapeSheet", True, 0, -1], ["reshapeSheet", True, 1, 1]],
+    ]
+    run = subprocess.run(["node", "-e", NAMES, script, json.dumps(cases)], capture_output=True, text=True, check=True)
+    got = json.loads(run.stdout)
+    assert got[0][:3] == ["曜日,朝,昼,夜\n月,1,2,=SUM(A1:B1)\n水,5,6,=A1+A2", {"name": "曜日", "x": ["朝", "昼", "夜"], "y": ["月", "水"]},
+                          [[None, "#FFCC00", None], ["#00AA88", None, None]]]
+    assert got[1][:3] == ['曜日,昼,夜\n月,2,=SUM(#REF!:A1)\n火,4,=#REF!*sqrt(A2)+B1\n水,6,=#REF!+#REF!', {"name": "曜日", "x": ["昼", "夜"], "y": ["月", "火", "水"]},
+                          [["#FFCC00", None], [None, None], [None, None]]]
+    assert got[2][:3] == ["曜日,朝,昼,夜\n月,1,2,=SUM(A1:B1)\n,,,\n火,3,4,=A3*sqrt(B3)+C1\n水,5,6,=A1+A4",
+                          {"name": "曜日", "x": ["朝", "昼", "夜"], "y": ["月", "", "火", "水"]},
+                          [[None, "#FFCC00", None], [None, None, None], [None, None, None], ["#00AA88", None, None]]]
+    assert got[3][0] == "曜日,朝,昼,夜,計\n月,1,2,=SUM(A1:B1),\n火,3,4,=A2*sqrt(B2)+C1,\n水,5,6,=A1+A3,"
+    assert got[4] == "ERR 最後の1行は消せません" and got[5] == "ERR 最後の1列は消せません"
+    assert got[6][0] == '[[null,1,"=B1+1"]]'
+    assert json.loads(got[7][0]) == {"y": ["火", ""], "z": [[2], [None]]}
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 @pytest.mark.parametrize(
     ("src", "expected"),
     [
-        ("曜日,朝,夜\n月,1,2\n火,3,4", "曜日,朝,夜\n月,1,2\n火,3,4\n行 3,,"),
-        ("曜日\t朝\t夜\n月\t1\t2\n火\t3\t4", "曜日\t朝\t夜\n月\t1\t2\n火\t3\t4\n行 3\t\t"),
+        ("曜日,朝,夜\n月,1,2\n火,3,4", "曜日,朝,夜\n月,1,2\n火,3,4\n,,"),
+        ("曜日\t朝\t夜\n月\t1\t2\n火\t3\t4", "曜日\t朝\t夜\n月\t1\t2\n火\t3\t4\n\t\t"),
     ],
 )
 def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
@@ -302,7 +392,7 @@ def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
         ("1,2\n\t\n3,4", [[1, 0, "5"]], "1,2\n5,4"),
         ("1\t2\n\n3\t4", [[1, 0, "5"]], "1\t2\n5\t4"),
         ("1\t2\t3\n\t\n4\t5\t6", [], "ERR 各行の列数が揃っていません"),
-        ("曜日\t朝\t夜\n月\t1\t2", [[-1, 0, ""], [1, 1, "=A1+B1"]], "曜日\t朝\t夜\n月\t1\t2\n行 2\t\t=A1+B1"),
+        ("曜日\t朝\t夜\n月\t1\t2", [[-1, 0, ""], [1, 1, "=A1+B1"]], "曜日\t朝\t夜\n月\t1\t2\n\t\t=A1+B1"),
         ("1\n2", [[-1, 0, ""], [2, 0, "5"]], "1\n2\n5"),
         ("1\n2\n3", [[1, 0, ""], [2, 0, "9"]], "1\nnull\n9"),
         ("1\t2", [[0, 0, ""], [0, 1, ""]], "null\t"),
@@ -426,7 +516,7 @@ def test_cell_paint_is_ironmates_colors_kept_apart_from_values(page_html):
     # the workbook gets the paint as `colors`, CSV and Markdown stay values only.
     assert 'rect.setAttribute("data-paint", painted);' in editor and '"data-paint-cell"' in editor
     assert 'python("matrix_to_base64", JSON.stringify(snapshot.workbook))' in editor
-    assert "function toCSV(data)" in editor and "paint" not in editor[editor.index("function toCSV(data)"):editor.index("// 📝 PySaiyanWeBoo")]
+    assert "function toCSV(data, name" in editor and "paint" not in editor[editor.index("function toCSV(data, name"):editor.index("// 📝 PySaiyanWeBoo")]
     assert all(f'id="{name}"' in page_html for name in ("paint-color", "paint-cell", "unpaint-cell", "unpaint-all", "paint-target"))
 
 

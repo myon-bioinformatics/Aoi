@@ -956,3 +956,26 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   jkk-housing-000007892,JKK東京 都営住宅世帯員一時転出届,"https://www.to-kousya.or.jp/content/000007892.pdf",c1ff6bbb910a5998b712109f098eaf9261ebae16659438c8612a09602a537eae,68992,1,362,91,173,0,0,238653,16927,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
   jkk-housing-000007893,JKK東京 都営住宅世帯員一時転出解除届,"https://www.to-kousya.or.jp/content/000007893.pdf",129ca13d8ce08bc754e7689b49c661d7e710a16569cce23553f406758e30981d,59817,1,261,70,101,0,0,163887,12300,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
 ```
+
+## 2026-12-31 07:15 JST — 世田谷区の児童手当（認定・変更・受給証明）
+
+[世田谷区公式ホームページ・児童手当のご案内](https://www.city.setagaya.lg.jp/02413/18187.html) に掲載の認定・額改定請求書、対象者のみ必要となる年金加入証明書・監護相当及び生計費負担確認書・別居監護申立書、口座振込依頼・変更届、受給事由消滅届、受給証明交付願の7原本。世田谷区の様式であり他自治体の共通様式とはしない。全10頁を目視し、申請書の裏面貼付・注意事項は含め、別居監護及び監護相当の2原本の記入例（第2頁）は対象外とした。実測は未記入8頁であり、原本全頁数は10頁。必要な添付書類・提出条件は公式案内で確認する。
+
+原PDF 1,069,335 B、文字 8,923、スパン 1,049、描画辞書 2,162、画像ブロック 1,948 除外、置換文字 0。固定Ironmate TOON 4,031,323 B → zlib9 289,019 B、7/7抽出構造とTOONバイト完全往復。文字・必要情報の網羅性、画像OCRと受理可否は別途確認する。 [世田谷区公式ホームページ・著作権・リンク・免責事項](https://www.city.setagaya.lg.jp/02002/7723.html) に従い、原本・全文・座標・画像を再配布せず公式出典・SHA256・実測値のみ登録する。既登録262原本とのURL/SHA重複なし、累計269原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T07:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02413/18187.html"
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-child-jidouteatesinsesho,世田谷区 児童手当認定（額改定）請求書,"https://www.city.setagaya.lg.jp/documents/18187/jidouteatesinsesho.pdf",803ff4155d9eee52c30966d00d0fc7901c1a29f9aba922dd7cd5337e44f4d8b0,656202,2,3263,450,211,0,0,1286083,118964,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
+  setagaya-child-nenkin,世田谷区 児童手当 年金加入証明書,"https://www.city.setagaya.lg.jp/documents/18187/nenkin.pdf",ca3ae66228a200383b1b4281782e9bc84450a62aac3ac7daf77e3abacf4b314f,87060,1,876,68,142,0,0,319803,23496,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
+  setagaya-child-kangokakuninsyo,世田谷区 監護相当・生計費の負担についての確認書,"https://www.city.setagaya.lg.jp/documents/18187/kangokakuninsyo.pdf",78fc1c6e31529985d5e7fb45db8b38a3561535a0a82c4b99c00e94a7093f5ad8,37715,2,1799,168,865,486,0,991265,54038,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed; measured page 1 only; example page 2 excluded; OCR and visual review required
+  setagaya-child-bekkyokango,世田谷区 児童手当 別居監護の申立書,"https://www.city.setagaya.lg.jp/documents/18187/bekkyokango.pdf",46e14edba9be1130e4e8859898ac1b0d9615b5292b03a3c22d04a9fe37351843,100030,2,1170,133,496,1462,0,622640,33782,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed; measured page 1 only; example page 2 excluded; OCR and visual review required
+  setagaya-child-koza,世田谷区 支払金口座振込依頼書・変更届,"https://www.city.setagaya.lg.jp/documents/18187/koza.pdf",c771e3559185378231e0fa2fd474f77dc8ef5ac52cf7d729983e883339f26794,87160,1,698,106,156,0,0,313423,20638,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
+  setagaya-child-syometu,世田谷区 児童手当受給事由消滅届,"https://www.city.setagaya.lg.jp/documents/18187/syometu.pdf",30e77c3b9b37996515711cec544b7a03e3678fffe37372d37f73d35d5ec8fb55,47465,1,702,71,115,0,0,275888,23384,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
+  setagaya-child-zyukyusyomei,世田谷区 児童手当受給証明交付願,"https://www.city.setagaya.lg.jp/documents/18187/zyukyusyomei.pdf",af5b3be40c483452bc6017e0195e870076c80f0e8f49d88c40a35d7a25b97cc0,53703,1,415,53,177,0,0,222221,14717,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
+```

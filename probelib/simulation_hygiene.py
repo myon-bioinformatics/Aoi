@@ -28,7 +28,12 @@ _STAGE_ATTRS = frozenset(("data-sim-stage", "data-drag", "data-draggable", "data
 _STAGE_CLASS_RE = re.compile(r"(?:^|-)(?:sim|drag|magsafe)-stage$|^draggable-stage$", re.I)
 _STAGE_SVG_CLASS_RE = re.compile(r"(?:stage|magsafe|simulation)", re.I)
 _ALLOWED_TOUCH_ACTIONS = frozenset(("none", "pan-x", "pan-y", "manipulation", "pinch-zoom"))
-_TOUCH_ACTION_RE = re.compile(r"\btouch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)", re.I)
+_TOUCH_ACTION_RE = re.compile(
+    r"\s*touch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)(?:\s*!\s*important)?\s*", re.I,
+)
+# The shared rule walker returns complete style bodies, including CSS nesting.
+# Tokens inside quotes or escaped delimiters are not structural delimiters.
+_CSS_BODY_TOKEN_RE = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[{}();\[\]]""", re.S)
 _CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 _JS_COMMENT_RE = re.compile(r"/\*.*?\*/|(?<!:)//[^\n]*", re.S)
 _RAF_RE = re.compile(r"\brequestAnimationFrame\b")
@@ -130,6 +135,31 @@ def _selector_targets_stage(selector: str, node: _Element) -> bool:
     return False
 
 
+def _direct_declarations(body: str):
+    """Yield only declarations outside nested blocks in a style body.
+
+    _css_rules already removes comments and checks block structure. This is
+    only a declaration boundary scan, not a nested-selector/cascade evaluator.
+    Nested blocks are skipped as units, including their selector/at-rule prelude.
+    """
+    start = 0
+    stack: list[str] = []
+    closing = {"{": "}", "(": ")", "[": "]"}
+    for token in _CSS_BODY_TOKEN_RE.finditer(body):
+        ch = token[0]
+        if ch in closing:
+            stack.append(closing[ch])
+        elif stack and ch == stack[-1]:
+            stack.pop()
+            if not stack and ch == "}":
+                start = token.end()
+        elif not stack and ch == ";":
+            yield body[start:token.start()]
+            start = token.end()
+    if not stack:
+        yield body[start:]
+
+
 def _has_touch_action_control(node: _Element, css_rules: list[tuple[str, str]]) -> bool:
     inline = _parse_style_attr(node.attributes.get("style") or "")
     if "touch-action" in inline:
@@ -137,9 +167,10 @@ def _has_touch_action_control(node: _Element, css_rules: list[tuple[str, str]]) 
     for selector, body in css_rules:
         if not _selector_targets_stage(selector, node):
             continue
-        match = _TOUCH_ACTION_RE.search(body)
-        if match and _is_touch_action_controlled(match.group(1)):
-            return True
+        for declaration in _direct_declarations(body):
+            match = _TOUCH_ACTION_RE.fullmatch(declaration)
+            if match and _is_touch_action_controlled(match.group(1)):
+                return True
     return False
 
 

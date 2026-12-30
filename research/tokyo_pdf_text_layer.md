@@ -12,6 +12,8 @@
 公式URLから取得したPDFをsha256sumで行のハッシュと照合する。異なる版は別の観測記録とする。PyMuPDF 1.26.6のpage.get_text("rawdict")でblock type=0のみを列挙し、行・span・charの順序を保持し、辞書中の文字と座標を連結/複製せず記録する。JSONはUTF-8、ensure_ascii=False、separators=(',', ':'), allow_nan=False。Ironmate dump_toon/parse_toonとTalkCompress RulePeerCodec.json_packet.pack_json/unpack_jsonを呼び、元と完全一致を検査する。Aoi固定版queryu/vendor/cacherecycle.pyのmeasure_binary_cacheを3経路に適用する。OCRは上記固定版web/models.js openSingle、web/vision.js loadVision/rank、web/image.js normalize、ocr/latin.js readLatin/latinAlternativesをローカル読込みで使用する。追加の依存は通常CIには導入しない。
 
 ## 配布境界
+
+東京都福祉局・保健医療局のサイトポリシーはトップページ以外へのリンクに事前許諾を求める。許諾を確認していないため、入口は[東京都福祉局公式トップ](https://www.fukushi.metro.tokyo.lg.jp/)及び[東京都保健医療局公式トップ](https://www.hokeniryo.metro.tokyo.lg.jp/)に限り、各資料のページ名・URLは非リンクの参照識別子として保持する。TOON内のURLは原本照合用であり、公開サイトからの直接ダウンロード導線ではない。
 Portfolioでは原本文字を印刷層の情報とし、値入力欄は空のままplaceholderで参照する。OCRは候補のみで、確定前には入力値・印刷済文字を変更しない。共有する資産は出典・ハッシュ・検証範囲、および自作の小さい多文字種・座標回帰fixtureに限定する。実原本を参照する精度検査と合成fixtureの回帰検査は区別する。固定版の検証資産をBTKで再利用できる形式にする。
 
 ## 観測値
@@ -118,11 +120,11 @@ forms[9]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
 
 ## 追加観測：東京都保健医療局（2026-12-30 01:15巡回）
 
-栄養士・調理師免許の新規・訂正書換え・再交付の記入例を除いた公式申請様式6件（6頁）。[公式ページ1](https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/eiyou_shin)・[公式ページ2](https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/a040203020240902231424372)・[公式ページ3](https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/menkyo)・[公式ページ4](https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/meibo)・[公式ページ5](https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/saikofu)。既存31件と新規6件の原本SHA256に重複なし。文字層4,935文字（rawdict文字）、387 spans、描画辞書503項目、画像ブロック0、U+FFFD 0。2026年10月改定版として掲載された様式を選択した。
+栄養士・調理師免許の新規・訂正書換え・再交付の記入例を除いた公式申請様式6件（6頁）。公式ページ1（参照識別子: `https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/eiyou_shin`）・公式ページ2（参照識別子: `https://www.hokeniryo.metro.tokyo.lg.jp/kenkou/kenko_zukuri/ei_syo/menkyo/a040203020240902231424372`）・公式ページ3（参照識別子: `https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/menkyo`）・公式ページ4（参照識別子: `https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/meibo`）・公式ページ5（参照識別子: `https://www.hokeniryo.metro.tokyo.lg.jp/anzen/shikaku/csh_menkyo/chori_seika/shinsei/chori/saikofu`）。既存31件と新規6件の原本SHA256に重複なし。文字層4,935文字（rawdict文字）、387 spans、描画辞書503項目、画像ブロック0、U+FFFD 0。2026年10月改定版として掲載された様式を選択した。
 
 ページ境界、rawdict type=0、描画辞書の正規化から固定版Ironmate TOON 1,783,951 B→zlib level 9で143,755 B。6/6構造・TOONバイト完全復元、元PDF合計578,145 B。OCRや画面の一致率、元PDFの圧縮率とは区別する。
 
-[東京都保健医療局サイトポリシー](https://www.hokeniryo.metro.tokyo.lg.jp/policy)に一般的な再配布の許可は確認できないため、参照リンク・原本ハッシュ・計測値のみ公開。原PDF・フォント・文字座標の全量・入力値を配布しない。提出用の編集テンプレートには追加しない。
+東京都保健医療局サイトポリシー（参照識別子: `https://www.hokeniryo.metro.tokyo.lg.jp/policy`）に一般的な再配布の許可は確認できないため、参照リンク・原本ハッシュ・計測値のみ公開。原PDF・フォント・文字座標の全量・入力値を配布しない。提出用の編集テンプレートには追加しない。
 
 ```toon
 schema: tokyo-pdf-source-intake-v1
@@ -268,11 +270,11 @@ forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
 
 ## 追加観測：東京都福祉局・医療費助成と介護給付費の申請様式（2026-12-30 07:15巡回）
 
-[東京都福祉局の自立支援医療](https://www.fukushi.metro.tokyo.lg.jp/shougai/nichijo/tsuuin/iryouhijyosei)、[医療費支給申請](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_maruto8287)、[介護給付費支給申請](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_kaigo) 等の未記入様式4 PDFを観測。既存71件とURL・原本SHA256重複なし。各PDFの第1頁のみを検証範囲とし、裏面の記載例・説明頁は除外した。A4別版2 PDFは画像のみのため文字層構造の集計対象外（A3版と同一手続の別レイアウト）。
+東京都福祉局の自立支援医療（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/shougai/nichijo/tsuuin/iryouhijyosei`）、医療費支給申請（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_maruto8287`）、介護給付費支給申請（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_kaigo`） 等の未記入様式4 PDFを観測。既存71件とURL・原本SHA256重複なし。各PDFの第1頁のみを検証範囲とし、裏面の記載例・説明頁は除外した。A4別版2 PDFは画像のみのため文字層構造の集計対象外（A3版と同一手続の別レイアウト）。
 
 第1頁4頁の文字層1,618文字、281 spans、描画辞書8,186、画像ブロック8（除外）、U+FFFD 0。原PDF合計12,911,931 B、対象頁の抽出構造TOON 33,562,059 B → zlib level 9 3,813,671 B、4/4で構造とTOONバイト完全復元。A3の2様式は文字層がそれぞれ118文字・27文字に限られ、画像ブロックも各4個あるため文字層から全項目を復元できない。画像に依存する帳票は文字・枠の表示再現を保証しない。OCR精度、原PDF復元、提出可否の測定ではない。
 
-[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) の再配布条件に従い、出典・原本ハッシュ・観測値のみ記録。PDF、全文・座標、画像、フォント、記入例や個人情報を公開しない。
+東京都福祉局サイトポリシー（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/policy`） の再配布条件に従い、出典・原本ハッシュ・観測値のみ記録。PDF、全文・座標、画像、フォント、記入例や個人情報を公開しない。
 
 ```toon
 schema: tokyo-pdf-source-intake-v1
@@ -562,6 +564,7 @@ observed_at: "2026-12-30T16:17:52+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
 source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+source_title: "東京都景観条例に基づく届出または事前協議の提出及び関係様式等"
 reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
 forms[9]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "landscape-action-notice","景観計画区域内における行為の届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_01","60f4a78ff767f413ded03afdf9443870c61283fd79a32db761f1167959fff3ee",178336,3,1834,241,700,0,0,964298,63462,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
@@ -589,6 +592,7 @@ observed_at: "2026-12-30T17:15:00+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
 source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+source_title: "東京都景観条例に基づく届出または事前協議の提出及び関係様式等"
 reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
 forms[10]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "landscape-measures-coastal-building","措置状況説明書（臨海景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_04","14aa9e1944a1d16396e19a1be017c002b68168700375e9f3f2e0dc530ada9865",19288,2,1009,123,192,0,0,409054,26509,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
@@ -618,6 +622,7 @@ observed_at: "2026-12-30T18:15:00+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
 source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+source_title: "東京都景観条例に基づく届出または事前協議の提出及び関係様式等"
 reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
 forms[11]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "landscape-measures-tamagawa-josui-building","措置状況説明書（玉川上水景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_13","33b224133e7d6e729023efe492a1d0a34ecd20659e4fa8559ee9a81644271e47",131468,2,1119,127,119,0,0,403193,35231,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
@@ -648,6 +653,7 @@ observed_at: "2026-12-30T19:15:00+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
 source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+source_title: "東京都景観条例に基づく届出または事前協議の提出及び関係様式等"
 reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
 forms[12]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "landscape-measures-cultural-garden-building","措置状況説明書（文化財庭園等景観形成特別地区・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_24","c3b323ecee18bee9b57987b11640a5abca8be77c66e5072131573ba883e2832f",105831,2,1007,117,119,0,0,370034,29485,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
@@ -853,6 +859,7 @@ observed_at: "2026-12-31T03:15:00+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
 source_index: "https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-03-0-0sinseiyousiki"
+source_title: "都営住宅居住者関係"
 reuse_policy: "https://www.to-kousya.or.jp/site_p.html"
 forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   jkk-housing-000007911,JKK東京 都営住宅・収入再認定請求書,"https://www.to-kousya.or.jp/content/000007911.pdf",a1c12326850fd03cc1ba2297aa0b3b0b1f35bcbaf9667e8db2464a27d5018ff7,133069,1,847,80,258,0,0,391607,25434,true,reference-only; blank one-page source; no full text or geometry distributed
@@ -867,11 +874,11 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
 
 ## 2026-12-31 04:15 JST — 東京都西多摩福祉事務所・障害児福祉手当と特別障害者手当
 
-[東京都西多摩福祉事務所の特別障害者手当等の認定及び支給](https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/tokubetusyogaisya) に掲載の認定請求・現況届・所得状況届・扶養親族に関する申立書（両制度各4様式）と、資格喪失・未支払請求・異動・口座振替の共通4様式、計12原本16頁を観測。西多摩郡の町村に居住する申請者向けの参照であり、東京都全域の共通様式として扱わない。全頁目視で未記入様式と原本に付随する印刷済みの注意・一覧を確認し、裏面注意も抽出対象に含めた。独立の必要書類一覧と認定診断書はこの回の対象外。
+東京都西多摩福祉事務所の特別障害者手当等の認定及び支給（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/tokubetusyogaisya`） に掲載の認定請求・現況届・所得状況届・扶養親族に関する申立書（両制度各4様式）と、資格喪失・未支払請求・異動・口座振替の共通4様式、計12原本16頁を観測。西多摩郡の町村に居住する申請者向けの参照であり、東京都全域の共通様式として扱わない。全頁目視で未記入様式と原本に付随する印刷済みの注意・一覧を確認し、裏面注意も抽出対象に含めた。独立の必要書類一覧と認定診断書はこの回の対象外。
 
 原PDF 1,828,468 B、文字 13,516、スパン 1,285、描画辞書 2,217、画像ブロック 0 除外、置換文字 0。固定Ironmate TOON 5,215,517 B → zlib9 403,681 B、12/12抽出構造とTOONバイト完全往復。文字層の網羅性・画像領域のOCRと目視照合・受理可否は未確認。
 
-[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) に従い、原本・全文・座標・画像・個人情報を再配布せず、公式出典・SHA256・実測値のみを登録する。既登録236原本とのURL/SHA重複なし、累計248原本候補。
+東京都福祉局サイトポリシー（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/policy`） に従い、原本・全文・座標・画像・個人情報を再配布せず、公式出典・SHA256・実測値のみを登録する。既登録236原本とのURL/SHA重複なし、累計248原本候補。
 
 ```toon
 schema: tokyo-pdf-source-intake-v1
@@ -897,9 +904,9 @@ forms[12]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
 
 ## 2026-12-31 05:15 JST — 東京都西多摩福祉事務所・保護費追加給付の申出
 
-[東京都西多摩福祉事務所の最高裁判決を踏まえた生活保護費の追加給付](https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/saikousai) が掲載する申出書1原本7頁。申出書4頁、同意書、口座振替依頼書、提出前チェックリストを同一原本として全頁目視確認。未記入の提出欄と印刷済み注意を区別し、全頁抽出対象とした。この様式は西多摩福祉事務所の対象者向けで、他自治体の様式として流用しない。[東京都福祉局の追加給付案内](https://www.fukushi.metro.tokyo.lg.jp/ja/tsuikakyufu) にある申出期限（2027年7月31日）を確認したが、対象判定・受理可否は担当窓口への確認が必要。
+東京都西多摩福祉事務所の最高裁判決を踏まえた生活保護費の追加給付（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/saikousai`） が掲載する申出書1原本7頁。申出書4頁、同意書、口座振替依頼書、提出前チェックリストを同一原本として全頁目視確認。未記入の提出欄と印刷済み注意を区別し、全頁抽出対象とした。この様式は西多摩福祉事務所の対象者向けで、他自治体の様式として流用しない。東京都福祉局の追加給付案内（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/ja/tsuikakyufu`） にある申出期限（2027年7月31日）を確認したが、対象判定・受理可否は担当窓口への確認が必要。
 
-原PDF 277,452 B（全7頁）、対象頁の文字 4,981、スパン 442、描画辞書 481、画像ブロック 1 除外、置換文字 0。固定Ironmate TOON 1,724,815 B → zlib9 134,445 B、1/1抽出構造とTOONバイト完全往復。 文字・注意の網羅性、公式提出可否は未確認。[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) に従い公式出典・SHA256・実測値のみを登録。
+原PDF 277,452 B（全7頁）、対象頁の文字 4,981、スパン 442、描画辞書 481、画像ブロック 1 除外、置換文字 0。固定Ironmate TOON 1,724,815 B → zlib9 134,445 B、1/1抽出構造とTOONバイト完全往復。 文字・注意の網羅性、公式提出可否は未確認。東京都福祉局サイトポリシー（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/policy`） に従い公式出典・SHA256・実測値のみを登録。
 
 ```toon
 schema: tokyo-pdf-source-intake-v1
@@ -914,9 +921,9 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
 
 ## 2026-12-31 05:15 JST — 東京都福祉局・難病等の医療費支給申請
 
-[医療費支給申請書兼口座振替依頼書一覧](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata) から、[難病](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_nanbyo)、[小児慢性特定疾病](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_5452)、[難病・生活保護受給者](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_nanbyo_seiho)、[難病（国疾病）・特殊医療](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_jusyo)、[肝がん・重度肝硬変](https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_kangan) のA3版5原本10頁を目視確認。未記入提出面の第1頁5頁だけを抽出し、裏面記載例（5頁）と同手続A4版は除外。裏面の注意は公式原本で確認できるよう参照を残した。
+医療費支給申請書兼口座振替依頼書一覧（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata`） から、難病（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_nanbyo`）、小児慢性特定疾病（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_5452`）、難病・生活保護受給者（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_nanbyo_seiho`）、難病（国疾病）・特殊医療（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_jusyo`）、肝がん・重度肝硬変（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/seikatsu/josei/tukaikata/s_kangan`） のA3版5原本10頁を目視確認。未記入提出面の第1頁5頁だけを抽出し、裏面記載例（5頁）と同手続A4版は除外。裏面の注意は公式原本で確認できるよう参照を残した。
 
-原PDF 18,040,625 B（全10頁）、対象頁の文字 8,520、スパン 918、描画辞書 10,991、画像ブロック 102 除外、置換文字 0。固定Ironmate TOON 44,160,273 B → zlib9 5,082,537 B、5/5抽出構造とTOONバイト完全往復。 抽出構造の往復であって原PDF・画像・全項目の再現ではない。特に難病用179文字・小児慢性特定疾病141文字と文字層が薄い2原本は描画文字・画像に依存するためOCRと目視補完が必須。画像領域と描画文字はOCR/目視補完対象、文字網羅性・受理可否は未確認。[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) に従い公式出典・SHA256・実測値のみを登録。今回2分類計6原本、既存248原本とURL/SHA重複なし、累計254原本候補。
+原PDF 18,040,625 B（全10頁）、対象頁の文字 8,520、スパン 918、描画辞書 10,991、画像ブロック 102 除外、置換文字 0。固定Ironmate TOON 44,160,273 B → zlib9 5,082,537 B、5/5抽出構造とTOONバイト完全往復。 抽出構造の往復であって原PDF・画像・全項目の再現ではない。特に難病用179文字・小児慢性特定疾病141文字と文字層が薄い2原本は描画文字・画像に依存するためOCRと目視補完が必須。画像領域と描画文字はOCR/目視補完対象、文字網羅性・受理可否は未確認。東京都福祉局サイトポリシー（参照識別子: `https://www.fukushi.metro.tokyo.lg.jp/policy`） に従い公式出典・SHA256・実測値のみを登録。今回2分類計6原本、既存248原本とURL/SHA重複なし、累計254原本候補。
 
 ```toon
 schema: tokyo-pdf-source-intake-v1
@@ -945,6 +952,7 @@ observed_at: "2026-12-31T06:15:00+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
 source_index: "https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-03-0-0sinseiyousiki"
+source_title: "都営住宅居住者関係"
 reuse_policy: "https://www.to-kousya.or.jp/site_p.html"
 forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   jkk-housing-000007817,JKK東京 一般都営住宅・住宅長期不在届及び誓約書,"https://www.to-kousya.or.jp/content/000007817.pdf",5a237329a4980ba76b6d2b35a6408a714af49e68fa5424a88c75b6af55ce290c,187216,2,1520,349,328,0,0,732721,56334,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed

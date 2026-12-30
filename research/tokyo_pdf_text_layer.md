@@ -663,3 +663,24 @@ forms[12]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
   "landscape-measures-general-area-development","措置状況説明書（一般地域・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_30","b68748478301eeec4300df336f79897f470c2b347f7470a648bec06428915a6f",10631,1,512,72,62,0,0,195329,16855,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
   "landscape-measures-general-area-land","措置状況説明書（一般地域・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_31","1d5b04ee4eb1018d0dcd2cc7d4b64d8a25160b03de50fc849723da0b05aae108",10215,1,397,55,50,0,0,152703,13303,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
 ```
+
+## 2026-12-30 20:15 JST — 東京都中小企業障害者雇用スタート支援奨励金の申請様式
+
+産業労働局の公式申請案内で、支給申請、撤回届、変更報告、必要添付（誓約書、育成方針、労働時間確認表、口座振替依頼書）を確認した。手引き・チェックリスト・実際の申請者資料は対象外。全8頁を目視し、未記入の公表様式を取得した。文字単位の座標と描画を構造化してIronmateのTOONとzlibで往復し、全7原本の抽出構造が一致した。口座振替依頼書の画像135ブロックは除外し、画像や印刷の完全再現・法的提出可否は未検証。サイトポリシーは無断複製・転用を制限しリンクを原則認めているため、公開は公式出典とハッシュ・実測値のみとする。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T20:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/start/"
+reuse_policy: "https://www.hataraku.metro.tokyo.lg.jp/policy.html"
+forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "employment-start-application","障害者雇用スタート支援奨励金 支給申請書","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E2%91%A01%E5%8F%B7%20%E6%94%AF%E7%B5%A6%E7%94%B3%E8%AB%8B%E6%9B%B8.pdf","079c456b8230be45fd552ca386003e0784532972ef279ff8ccb64ead1d7ea598",125628,2,841,161,71,0,0,363921,28999,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
+  "employment-start-pledge","障害者雇用スタート支援奨励金 誓約書","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E2%91%A11%E5%8F%B7-2%E8%AA%93%E7%B4%84%E6%9B%B8.pdf","f60d1977bddefe3a9f8a7acfd2c2a9d6dd7532efc704c6c1322af4ed95e827e0",135826,1,1442,82,2,0,0,416098,30577,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
+  "employment-start-withdrawal","障害者雇用スタート支援奨励金 申請撤回届","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E2%91%A44%E5%8F%B7%20%E7%94%B3%E8%AB%8B%E6%92%A4%E5%9B%9E%E5%B1%8A.pdf","3543cb315449e36ff7b288afced8f01bda0df2f3dc7e86ecf5963f5302190f90",45736,1,193,32,0,0,0,69668,6753,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
+  "employment-start-change","障害者雇用スタート支援奨励金 変更報告書","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E2%91%A55%E5%8F%B7%20%E5%90%8D%E7%A7%B0%E7%AD%89%E5%A4%89%E6%9B%B4.pdf","8a5aabfcb5a30036b83b6c3b1d360f180e7a2384ef472ae41a63ef1501094ee5",73714,1,363,59,0,0,0,131738,11041,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
+  "employment-start-policy","障害者雇用スタート支援奨励金 育成方針","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E2%91%A8%E8%A6%81%E9%A0%98_%E5%88%A5%E6%B7%BB2%E8%82%B2%E6%88%90%E6%96%B9%E9%87%9D.pdf","2d0934eb03cced15d6ef2a1814657af3739bc1bf6e49be9d7bda4b746384b276",76437,1,278,49,48,0,0,148649,11033,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
+  "employment-start-hours","障害者雇用スタート支援奨励金 週平均所定内実労働時間確認表","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E9%80%B1%E5%B9%B3%E5%9D%87%E6%89%80%E5%AE%9A%E5%86%85%E5%AE%9F%E5%8A%B4%E5%83%8D%E6%99%82%E9%96%93%E7%A2%BA%E8%AA%8D%E8%A1%A8.pdf","7c93b0de35dda141b0480baca9e7854a8389dfe50142112123b25a8d90879f3d",62020,1,428,48,10,0,0,145729,12847,true,"reference-only; visually checked blank source pages; no full text or geometry distributed"
+  "employment-start-payment","障害者雇用スタート支援奨励金 支払金口座振替依頼書","https://www.hataraku.metro.tokyo.lg.jp/shogai/josei/%E6%94%AF%E6%89%95%E9%87%91%E5%8F%A3%E5%BA%A7%E6%8C%AF%E6%9B%BF%E4%BE%9D%E9%A0%BC%E6%9B%B8%EF%BC%88PDF%E5%BD%A2%E5%BC%8F%EF%BC%89.pdf","1da4bdec27adaf61ce1ec0a625cc25fd38f998b9cabeb678611337ffd7f7cacd",86976,1,755,94,146,135,0,365790,28735,true,"reference-only; visually checked blank source pages; image blocks excluded; no full text or geometry distributed"
+```

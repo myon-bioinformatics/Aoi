@@ -1651,12 +1651,14 @@ def _text(node, ids, depth=0):
     for child in node.children:
         if isinstance(child, _TextNode):
             parts.append(child.data)
-        elif not _hidden(child) and depth < 30:
-            label = child.attributes.get("aria-label", "").strip()
+        elif (not _hidden(child) and child.tag not in _NAMES_SKIP
+              and (child.tag not in _REFERENCE_INERT or child.tag in ("title", "textarea"))
+              and depth < 30):
+            label = (child.attributes.get("aria-label") or "").strip()
             if label:
                 parts.append(" " + label + " ")
             elif child.tag == "img":
-                parts.append(" " + child.attributes.get("alt", "") + " ")
+                parts.append(" " + (child.attributes.get("alt") or "") + " ")
             elif child.tag in ("br",):
                 parts.append(" ")
             else:
@@ -1691,16 +1693,24 @@ def _role(node):
     return None
 
 
-def _name(node, role, ids, labels):
+def _name(node, role, ids, labels, *, referenced=False):
     attrs = node.attributes
-    if attrs.get("aria-labelledby"):
-        parts = [_text(ids[i], ids) for i in attrs["aria-labelledby"].split() if i in ids]
+    if referenced and (node.tag in _NAMES_SKIP or (
+        node.tag in _REFERENCE_INERT and node.tag not in ("title", "textarea")
+    )):
+        return "", None
+    if not referenced and attrs.get("aria-labelledby"):
+        refs = _ASCII_ID_SPACE.split(attrs["aria-labelledby"].strip(_ASCII_SPACE))
+        # A reference contributes its own text alternative, but labelledby
+        # does not chain. Ignore repeated tokens while retaining their order.
+        parts = [_name(ids[i], None, ids, labels, referenced=True)[0]
+                 for i in dict.fromkeys(refs) if i in ids]
         if any(parts):
             return _flat(" ".join(parts)), "aria-labelledby"
-    if attrs.get("aria-label", "").strip():
+    if (attrs.get("aria-label") or "").strip():
         return _flat(attrs["aria-label"]), "aria-label"
     if node.tag in ("input", "select", "textarea"):
-        if node.tag == "input" and attrs.get("type", "").lower() in ("button", "submit", "reset") and attrs.get("value"):
+        if node.tag == "input" and (attrs.get("type") or "").lower() in ("button", "submit", "reset") and attrs.get("value"):
             return _flat(attrs["value"]), "value"
         label = labels.get(attrs.get("id")) if attrs.get("id") else None
         wrapper = node.parent
@@ -1710,15 +1720,15 @@ def _name(node, role, ids, labels):
             wrapper = wrapper.parent
         if label is not None and _text(label, ids):
             return _text(label, ids), "label"
-    if node.tag == "img" and attrs.get("alt", "").strip():
+    if node.tag == "img" and (attrs.get("alt") or "").strip():
         return _flat(attrs["alt"]), "alt"
-    if role in _NAME_FROM_CONTENT or (node.tag == "button"):
+    if referenced or role in _NAME_FROM_CONTENT or node.tag == "button":
         text = _text(node, ids)
         if text:
             return text, "content"
-    if attrs.get("title", "").strip():
+    if (attrs.get("title") or "").strip():
         return _flat(attrs["title"]), "title"
-    if attrs.get("placeholder", "").strip():
+    if (attrs.get("placeholder") or "").strip():
         return _flat(attrs["placeholder"]), "placeholder"
     return "", None
 

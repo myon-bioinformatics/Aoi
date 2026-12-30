@@ -496,6 +496,43 @@ class SimulationHygieneTests(unittest.TestCase):
         dangling = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-labelledby="missing"></svg></div>'
         self.assertEqual(audit_simulation_hygiene(dangling)["signals"], ["missing_stage_svg_a11y"])
 
+    def test_stage_svg_name_requires_nonempty_reference_evidence(self) -> None:
+        from blueprobe import names
+
+        for labels, attrs, expected, observed_name in (
+            ('<span id="label"></span>', 'aria-labelledby="label"', False, ""),
+            ('<span id="label"> \t\n </span>', 'aria-labelledby="label"', False, ""),
+            ('<span id="label">磁気 Ring</span>', 'aria-labelledby="label"', True, "磁気 Ring"),
+            ('<span id="label"><b>MagSafe</b></span>', 'aria-labelledby="label"', True, "MagSafe"),
+            ('<span id="label"><script type="application/json">"fake"</script></span>', 'aria-labelledby="label"', False, ""),
+            ('<span id="label"><template>fake</template></span>', 'aria-labelledby="label"', False, ""),
+            ('<img id="label" alt="Ring">', 'aria-labelledby="label"', True, "Ring"),
+            ('<span id="label" aria-label="Ring"></span>', 'aria-labelledby="label"', True, "Ring"),
+            ('<span id="label"></span><span id="b">Ring</span>', 'aria-labelledby="label b"', True, "Ring"),
+            ('<span id="label"></span>', 'aria-labelledby="label" aria-label="Fallback"', True, "Fallback"),
+            ('<span id="label"></span><span id="label">Ring</span>', 'aria-labelledby="label"', False, None),
+            ('<span id="label">Ring</span><span id="label">Other</span>', 'aria-labelledby="label"', False, None),
+            ('<span id="label" hidden>Ring</span>', 'aria-labelledby="label"', True, "Ring"),
+            ('<span id="label" aria-label><b aria-label>Ring</b></span>', 'aria-labelledby="label"', True, "Ring"),
+            ('<span id="a\u00a0b">Ring</span>', 'aria-labelledby="a\u00a0b"', True, "Ring"),
+            ('<span id=" label ">Ring</span>', 'aria-labelledby="label"', False, None),
+            ('<span id="label">Ring</span>', 'aria-labelledby="label missing"', False, None),
+            ('<span id="label">Ring</span>', 'aria-labelledby="label label"', True, "Ring"),
+        ):
+            with self.subTest(labels=labels, attrs=attrs):
+                html = (
+                    labels + '<div data-sim-stage style="touch-action: none">'
+                    f'<svg role="img" {attrs}></svg></div>'
+                )
+                result = audit_simulation_hygiene(html)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(result["signals"], [] if expected else ["missing_stage_svg_a11y"])
+                self.assertEqual(result["counts"]["stage_svgs"], 1)
+                if observed_name is not None:
+                    records = names.observe(html)["records"]
+                    self.assertEqual(records[-1]["role"], "img")
+                    self.assertEqual(records[-1]["name"], observed_name)
+
     def test_hollow_shape_requires_explicit_fill_none(self) -> None:
         html = """
         <div data-sim-stage style="touch-action: none">

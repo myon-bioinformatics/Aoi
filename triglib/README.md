@@ -13,6 +13,7 @@ math-buff の提供元 `Aoi` として使う、stdlib のみの三角関数 API�
 | `normalize_2d` | `length <= eps` をゼロ除算ガード（退化 → `(0, 0)`）にした 2 次元の単位ベクトル |
 | `clamp` / `quantize` | 区間への切り詰め／小数 `places` 桁への四捨五入（零から遠い側、`-0` を出さない） |
 | `degenerate_extent` | 幅・高さのうち `<= eps` の辺（`0×0` 等の退化寸法）を返す。負の寸法はエラー |
+| `normalize_angle_deg` / `magsafe_potential` / `magsafe_gradient` / `magsafe_evaluate` | MagSafe 磁気リング＋整列バーの角度周期正規化 `[-180°, 180°]`、有効ポテンシャル `U(r, Δθ)`、特異点なし解析力・トルク、捕捉ゾーン／`snapped` の ε 閾値判定（`triglib/magsafe.py`） |
 
 視線などの CSS 変数は `normalize_2d` → 倍率 → `clamp` → `quantize` の順に組む（例: `--gaze-x`）。`eps` は呼び出し側が決め、ここでは定数を持たない。
 

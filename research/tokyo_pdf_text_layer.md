@@ -932,3 +932,27 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   welfare-medical-r6_nanbyoukunisippeitokusyuiryoua3,医療費支給申請書兼口座振替依頼書（難病（国疾病）、特殊医療・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/r6_nanbyoukunisippeitokusyuiryoua3",9e51596a4fe956c965050d56b9c71239a76a67e55b2f791a7fd7d34c2e02aada,430936,2,2996,306,333,40,0,1088136,91039,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
   welfare-medical-R6_kanganA3_v2_pdf,医療費支給申請書兼口座振替依頼書（肝がん・重度肝硬変用・A3）,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/R6_kanganA3_v2_pdf",3c8cf7feb14e8d263327a467024b58d7d2ec537d3108019d6c454e0a6d4beecb,399059,2,2234,251,247,14,0,829566,68160,true,reference-only; measured blank page 1 only; example page 2 excluded; no full text or geometry distributed; images excluded; OCR and visual review required
 ```
+
+## 2026-12-31 06:15 JST — 東京都住宅政策本部・JKK東京の長期不在と一時転出の届出
+
+[東京都住宅政策本部の都営住宅居住者関係](https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-03-0-0sinseiyousiki) が案内する東京都住宅供給公社（JKK東京）公式サイトの[長期不在届](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_chouki.html) の住宅種別3原本（それぞれ条例・様式番号が異なる）、帰宅通知書、[名義人及び配偶者等一時転出届](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_m_tenshutsu.html)・解除届、[世帯員一時転出届](https://www.to-kousya.or.jp/nyukyosha/toei/sinsei/s_s_tenshutsu.html)・解除届の計8原本。全12頁を目視し、未記入提出欄、同一原本内の誓約書及び裏面注意事項を保持。記入例と任意参考添付は対象外。住宅種別・対象者・提出条件は公式窓口で確認する。
+
+原PDF 939,512 B、文字 6,744、スパン 1,547、描画辞書 1,715、画像ブロック 136 除外、置換文字 0。固定Ironmate TOON 3,441,505 B → zlib9 260,278 B、8/8抽出構造とTOONバイト完全往復。文字・注意事項の網羅性と提出可否は別途確認が必要。[東京都住宅供給公社サイトポリシー](https://www.to-kousya.or.jp/site_p.html) に従い、原本・全文・画像・座標・ロゴを再配布せず、公式出典・SHA256・実測値のみを登録する。既登録254原本とのURL/SHA重複なし、累計262原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T06:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.juutakuseisaku.metro.tokyo.lg.jp/application/820-03-0-0sinseiyousiki"
+reuse_policy: "https://www.to-kousya.or.jp/site_p.html"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  jkk-housing-000007817,JKK東京 一般都営住宅・住宅長期不在届及び誓約書,"https://www.to-kousya.or.jp/content/000007817.pdf",5a237329a4980ba76b6d2b35a6408a714af49e68fa5424a88c75b6af55ce290c,187216,2,1520,349,328,0,0,732721,56334,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+  jkk-housing-000007818,JKK東京 地域特別賃貸住宅・住宅長期不在届及び誓約書,"https://www.to-kousya.or.jp/content/000007818.pdf",a7329b81c4ef46c42082b45aeb6af672b8363b137c56097763db990f474cfd66,189927,2,1553,351,328,0,0,741429,57196,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+  jkk-housing-000007819,JKK東京 特定公共賃貸住宅・住宅長期不在届及び誓約書,"https://www.to-kousya.or.jp/content/000007819.pdf",d6506dbbcfabb103a7395fcfb9add910bc61e89415cfa5771a7cfef8fa4b5a0b,188911,2,1553,351,328,0,0,741488,57213,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+  jkk-housing-000007820,JKK東京 都営住宅・帰宅通知書,"https://www.to-kousya.or.jp/content/000007820.pdf",d0969628e5ca753496c10e997807a23edefbfd50f4d7e7b32c353ff12698e039,103935,1,442,117,184,0,0,275978,19078,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+  jkk-housing-000007850,JKK東京 都営住宅使用者、使用者の配偶者等一時転出届,"https://www.to-kousya.or.jp/content/000007850.pdf",5105cf6e4686963bc7fdef1eedaf01bde44ef9f02be7f6913d3ce58d0fc28a82,91423,2,734,152,172,136,0,367404,27714,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed; images excluded; OCR and visual review required
+  jkk-housing-000007851,JKK東京 都営住宅使用者、使用者の配偶者等一時転出解除届,"https://www.to-kousya.or.jp/content/000007851.pdf",41f871ea1c0aba7a2e75b1b0adf4c18ef823eb3d65d02d4f38764f8eaa928339,49291,1,319,66,101,0,0,179945,13516,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+  jkk-housing-000007892,JKK東京 都営住宅世帯員一時転出届,"https://www.to-kousya.or.jp/content/000007892.pdf",c1ff6bbb910a5998b712109f098eaf9261ebae16659438c8612a09602a537eae,68992,1,362,91,173,0,0,238653,16927,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+  jkk-housing-000007893,JKK東京 都営住宅世帯員一時転出解除届,"https://www.to-kousya.or.jp/content/000007893.pdf",129ca13d8ce08bc754e7689b49c661d7e710a16569cce23553f406758e30981d,59817,1,261,70,101,0,0,163887,12300,true,reference-only; visually verified blank form and integral pledge or printed instructions where present; no full text or geometry distributed
+```

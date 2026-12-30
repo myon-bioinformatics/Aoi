@@ -720,7 +720,7 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
 [東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) により原本・全文・画像・座標を再配布せず、出典・SHA256・実測値のみ記録した。既登録190原本とのURL/SHA256重複なし、累計198原本候補。
 
 ```toon
-schema: "tokyo-pdf-source-intake-v1"
+schema: tokyo-pdf-source-intake-v1
 observed_at: "2026-12-30T22:15:00+09:00"
 extractor: "PyMuPDF 1.26.6"
 ironmate_sha: "91c192478d5e983b4c598bc5b528f74d925b3404"
@@ -735,4 +735,27 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "property-tax-20230620","固定資産税減額申告書（大規模の修繕等が行われたマンション）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/20230620","1a984264c0ca7ca318be95961f29f3eec3606d573746aadd2e1ef48451be7a32",92080,1,513,108,3,0,0,229321,20177,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
   "property-tax-04-aa","固定資産税減免申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/04-aa","a2478c368f19eb6d5e9e4756a9e32ee1530e4f18b51a2a08327fee1d4626ecc8",86909,1,394,70,97,0,0,194297,13554,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
   "property-tax-kigenentyoushinseisyo","税に係る期限延長申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kigenentyoushinseisyo","3e5a6d46e3a304c95e688bc7ea02b1a910d7405b8c3d8b077f41e806bb76d3e6",63792,1,486,56,117,0,0,213971,15111,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+```
+
+## 2026-12-30 23:15 JST — 東京都主税局・個人事業税の申告・減免・証明申請
+
+[東京都主税局の申請様式一覧](https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z2) に掲載の提出用5原本（6頁）を取得し、全頁を未記入様式として目視確認した。医療費の明細書はこの個人事業税減免申請に必要な添付様式であり、所得税の医療費控除とは別の制度。記載例は除外し、納税管理人申告書は自動車税の既登録原本（car-tax-z4-1）とSHA256が完全一致したため再加算しない。
+
+原PDF 706,487 B、文字 1,953、スパン 337、描画辞書 295、画像 0 除外、置換文字 0。固定Ironmate TOON 951,528 B → zlib9 77,662 B。5/5抽出構造とTOONバイト列の完全往復。必須項目・注意書きの網羅性、画像部分のOCR・読み順、最終表示、受理可否は未判定。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) により原本・全文・画像・座標を再配布せず、出典・SHA256・実測値のみ記録した。既登録198原本と重複しない5原本を加え、累計203原本候補。前回のschemaの引用符を除去し、既存Portfolioの参照抽出が8原本を見落とさない正規表記に統一した（内容は不変）。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T23:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z2"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  sole-proprietor-tax-03-a,個人事業税 事業開始（廃止）等申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/03-a",a7a1df1e7d5d6a17dfbdccf0c53e280bb3ead3e70ff845418d0c6595c8cd48f0,126400,1,502,64,11,0,0,255573,22664,true,reference-only; visually checked blank source pages; no full text or geometry distributed
+  sole-proprietor-tax-15-a,個人事業税減免申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/15-a",303c3d1d0c1d9cb59741fa9bd5582aabb705053c09efb657452899cee5573321,90546,1,526,102,117,0,0,256209,18325,true,reference-only; visually checked blank source pages; no full text or geometry distributed
+  sole-proprietor-tax-kojin_iryouhi-p,個人事業税 医療費の明細書（医療費減免申請用）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kojin_iryouhi-p",9793255eed789576c2efed5792a5c3c931743e8cc173d32f558afd3865d3cdcc,325277,2,335,42,6,0,0,128496,12529,true,reference-only; visually checked blank source pages; no full text or geometry distributed
+  sole-proprietor-tax-form12a,事業開始等申告書提出済証明申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/form12a",56086cc82ae1aab697c002656663662cf5d45bfa44e58561939c65b42fb9eb1d,88648,1,306,58,93,0,0,161221,12282,true,reference-only; visually checked blank source pages; no full text or geometry distributed
+  sole-proprietor-tax-form6a,繰越損失額に係る証明申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/form6a",d980dd4b6c51669e846b7373028fdf89e6ec99370092f363e6dc92b106f8b0d9,75616,1,284,71,68,0,0,150029,11862,true,reference-only; visually checked blank source pages; no full text or geometry distributed
 ```

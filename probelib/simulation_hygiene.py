@@ -15,7 +15,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Dict, List
 
-from blueprobe import HtmlTree, _Element, _TextNode, _walk_elements
+from blueprobe import (
+    HtmlTree, _Element, _TextNode, _parse_selector, _selector_list,
+    _selector_matches, _walk_elements,
+)
 
 SIMULATION_HYGIENE_SCHEMA = "blueprobe-simulation-hygiene/1"
 VALID_LAYERS = frozenset(("portfolio", "ui", "provider"))
@@ -115,20 +118,15 @@ def _is_stage_element(node: _Element) -> bool:
 
 
 def _selector_targets_stage(selector: str, node: _Element) -> bool:
-    el_id = (node.attributes.get("id") or "").strip()
-    classes = (node.attributes.get("class") or "").split()
-    for part in selector.split(","):
-        candidate = part.strip()
-        if not candidate:
+    # A stage token can occur in a selector for a different element. Reuse
+    # BlueProbe's supported CSS subset rather than treating it as a match.
+    for candidate in _selector_list(selector):
+        try:
+            compounds, combinators = _parse_selector(candidate)
+        except ValueError:
+            # Unsupported/dynamic selectors are not static proof of a match.
             continue
-        if el_id and re.search(rf"#{re.escape(el_id)}(?![A-Za-z0-9_-])", candidate):
-            return True
-        if any(re.search(rf"\.{re.escape(cls)}(?![A-Za-z0-9_-])", candidate) for cls in classes):
-            return True
-        if any(
-            attr in node.attributes and f"[{attr}]" in candidate
-            for attr in _STAGE_ATTRS
-        ):
+        if _selector_matches(node, compounds, combinators):
             return True
     return False
 

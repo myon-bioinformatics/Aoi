@@ -257,6 +257,139 @@ class SimulationHygieneTests(unittest.TestCase):
             "stages": 1, "stage_svgs": 1, "raf_detected": False, "findings": 0,
         })
 
+    def test_inert_svg_hollow_shapes_are_ignored(self) -> None:
+        live = '<circle id="live-ring" data-ring stroke="black"></circle>'
+        inert = '<circle id="inert-ring" data-ring stroke="black"></circle>'
+        safe = '<circle id="safe-ring" data-ring stroke="black" fill="none"></circle>'
+        nested_inert = f"<template><g><template>{inert}</template></g></template>"
+        missing = [("missing_hollow_shape_fill_none", "<circle#live-ring>")]
+        for children, expected in (
+            (f"<template>{inert}</template>" + safe, []),
+            (f"<template>{inert}</template>" + live + safe, missing),
+            (live + f"<template>{inert}</template>" + safe, missing),
+            (f"<g>{nested_inert}{live}</g>", missing),
+        ):
+            with self.subTest(children=children):
+                html = f'<svg class="simulation-svg" role="img" aria-label="ok">{children}</svg>'
+                result = audit_simulation_hygiene(html)
+                self.assertEqual(result["counts"]["stage_svgs"], 1)
+                self.assertEqual(result["counts"]["findings"], len(expected))
+                self.assertEqual(result["ok"], not expected, result)
+                self.assertEqual(
+                    result["signals"], ["missing_hollow_shape_fill_none"] if expected else [],
+                )
+                self.assertEqual(
+                    [(item["signal"], item["target"]) for item in result["findings"]], expected,
+                )
+
+    def test_conditional_live_style_remains_reduced_motion_hint(self) -> None:
+        stage = (
+            '<div id="stage" data-sim-stage style="touch-action: none">'
+            '<svg role="img" aria-label="ok"></svg></div>'
+        )
+        script = (
+            '<script>let id = requestAnimationFrame(loop);'
+            ' window.addEventListener("pagehide", () => cancelAnimationFrame(id));</script>'
+        )
+        css = "@media (prefers-reduced-motion: reduce) { div { animation: none; } }"
+        for attributes in (
+            "",
+            ' media="screen"',
+            ' media="print"',
+            ' media="(prefers-reduced-motion: reduce)"',
+        ):
+            sheet = f"<style{attributes}>{css}</style>"
+            for content, expected in (
+                (sheet, True),
+                (f"<template>{sheet}</template>", False),
+            ):
+                with self.subTest(content=content):
+                    result = audit_simulation_hygiene(stage + script + content)
+                    self.assertTrue(result["counts"]["raf_detected"])
+                    self.assertEqual(result["ok"], expected, result)
+                    self.assertEqual(
+                        result["signals"], [] if expected else ["missing_reduced_motion_guard"],
+                    )
+
+    def test_findings_follow_document_order(self) -> None:
+        # Use non-alphabetical IDs so sorting by target is also detected.
+        stages = [
+            '<div id="z-stage" data-drag></div>',
+            '<div id="a-stage" data-drag></div>',
+            '<div id="m-stage" data-drag></div>',
+        ]
+        svgs = [
+            '<svg id="z-svg" class="simulation-svg" role="img" aria-label="ok">'
+            '<circle id="z-ring" data-ring stroke="black"></circle></svg>',
+            '<svg id="a-svg" class="simulation-svg"></svg>',
+        ]
+        for reverse in (False, True):
+            with self.subTest(reverse=reverse):
+                stage_html = list(reversed(stages)) if reverse else stages
+                svg_html = list(reversed(svgs)) if reverse else svgs
+                result = audit_simulation_hygiene("".join(stage_html + svg_html))
+                stage_ids = ["z-stage", "a-stage", "m-stage"]
+                if reverse:
+                    stage_ids.reverse()
+                svg_findings = [
+                    ("missing_hollow_shape_fill_none", "<circle#z-ring>"),
+                    ("missing_stage_svg_a11y", "<svg#a-svg>"),
+                ]
+                if reverse:
+                    svg_findings.reverse()
+                expected = [
+                    ("missing_stage_touch_action", f"<div#{stage_id}>")
+                    for stage_id in stage_ids
+                ] + svg_findings
+                self.assertFalse(result["ok"], result)
+                self.assertEqual(
+                    [(item["signal"], item["target"]) for item in result["findings"]], expected,
+                )
+
+    def test_non_style_text_is_not_css_evidence(self) -> None:
+        html = (
+            '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+            '<script>let id = requestAnimationFrame(loop);'
+            ' window.addEventListener("pagehide", () => cancelAnimationFrame(id));</script>'
+        )
+        css = (
+            "#stage { touch-action: none; }"
+            " @media (prefers-reduced-motion: reduce) { div { animation: none; } }"
+        )
+        for tag in ("div", "p", "span", "pre"):
+            with self.subTest(tag=tag):
+                result = audit_simulation_hygiene(html + f"<{tag}>{css}</{tag}>")
+                self.assertFalse(result["ok"], result)
+                self.assertEqual(
+                    result["signals"],
+                    ["missing_reduced_motion_guard", "missing_stage_touch_action"],
+                )
+        result = audit_simulation_hygiene(html + f"<style>{css}</style>")
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["signals"], [])
+
+    def test_stage_touch_action_requires_exact_unconditional_media(self) -> None:
+        stage = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        rule = "#stage { touch-action: none; }"
+        for media in (
+            "screen",
+            " SCREEN ",
+            "all and (min-width: 1px)",
+            "ALL AND (min-width: 1px)",
+            "all, print",
+            "allx",
+        ):
+            with self.subTest(media=media):
+                result = audit_simulation_hygiene(f'<style media="{media}">{rule}</style>' + stage)
+                self.assertFalse(result["ok"], result)
+                self.assertEqual(result["signals"], ["missing_stage_touch_action"])
+                # A separate unconditional sheet still applies.
+                combined = audit_simulation_hygiene(
+                    f'<style media="{media}">{rule}</style><style media="all">{rule}</style>' + stage
+                )
+                self.assertTrue(combined["ok"], combined)
+                self.assertEqual(combined["signals"], [])
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])

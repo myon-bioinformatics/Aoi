@@ -710,3 +710,29 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "car-tax-c1-2019","自動車税 構造減免申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/c1-2019","7c6794bcf8601d86a65b2489d925b6221d13956d49d8a6798de1307c7d2f366d",204504,1,509,126,1659,0,0,1106620,61088,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
   "car-tax-p1-2021","自動車税環境性能割 納税義務免除申請書（1か月以内の返還車）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/p1-2021","8201987856b6ed090a655c98b922dc004fe37c00ab5684f5bf13eb99ed14d018",74759,1,342,78,45,0,0,157880,11806,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
 ```
+
+## 2026-12-30 22:15 JST — 東京都主税局・固定資産税の減額・減免と期限延長
+
+[東京都主税局の申請様式一覧](https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z9) の住宅の減額・減免、税に係る期限延長の提出用8原本（8頁）を取得し、全頁が未記入の様式であることを目視した。記載例は除外した。適用条件・提出先は公式案内で確認する。
+
+原PDF 694,147 B、文字 4,158、スパン 775、描画辞書 1,250、画像 0 除外、置換文字 0。固定Ironmate TOON 2,306,697 B → zlib9 171,996 B。8/8抽出構造とTOONバイト列の完全往復。必須項目・注意書きの網羅性、読み順、最終表示、受理可否は未判定。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) により原本・全文・画像・座標を再配布せず、出典・SHA256・実測値のみ記録した。既登録190原本とのURL/SHA256重複なし、累計198原本候補。
+
+```toon
+schema: "tokyo-pdf-source-intake-v1"
+observed_at: "2026-12-30T22:15:00+09:00"
+extractor: "PyMuPDF 1.26.6"
+ironmate_sha: "91c192478d5e983b4c598bc5b528f74d925b3404"
+source_index: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z9"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "property-tax-04-b","固定資産税減額申告書（新築住宅）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/04-b","2639495770377b6249c2fd285c620b708a827b23b50eda7e00cc2fc43c241331",70811,1,506,107,515,0,0,465432,27819,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-04-c","固定資産税減額申告書（認定長期優良住宅）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/04-c","03106310173ca1669b2bae7c92dd46db2f3696ef817f2a65d08dfd316ddb1916",76740,1,606,109,507,0,0,487625,30089,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-datab-1","固定資産税減額申告書兼減免申請書（耐震基準適合住宅）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/datab-1","9c2d6fc52c1eab472525b7549c31109bc23172aa0d0f605b38131f55068cef67",112187,1,592,105,3,0,0,240379,21457,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-20070727-2","固定資産税減額申告書（高齢者等居住改修住宅等）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/20070727-2","446b1cd3c923fead0346b138a1c46003e63929947bc8ab1f9deba3e014bc8800",95169,1,530,110,4,0,0,237722,21960,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-20080724-1","固定資産税減額申告書（熱損失防止改修等住宅等）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/20080724-1","671e3717aeb0b2f3e99773526198e7d712122d1cd8a32e6c65d2fcf4d906dce6",96459,1,531,110,4,0,0,237950,21829,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-20230620","固定資産税減額申告書（大規模の修繕等が行われたマンション）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/20230620","1a984264c0ca7ca318be95961f29f3eec3606d573746aadd2e1ef48451be7a32",92080,1,513,108,3,0,0,229321,20177,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-04-aa","固定資産税減免申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/04-aa","a2478c368f19eb6d5e9e4756a9e32ee1530e4f18b51a2a08327fee1d4626ecc8",86909,1,394,70,97,0,0,194297,13554,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+  "property-tax-kigenentyoushinseisyo","税に係る期限延長申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kigenentyoushinseisyo","3e5a6d46e3a304c95e688bc7ea02b1a910d7405b8c3d8b077f41e806bb76d3e6",63792,1,486,56,117,0,0,213971,15111,true,"reference-only; visually checked blank source page; no full text or geometry distributed"
+```

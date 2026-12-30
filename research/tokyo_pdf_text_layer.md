@@ -759,3 +759,32 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   sole-proprietor-tax-form12a,事業開始等申告書提出済証明申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/form12a",56086cc82ae1aab697c002656663662cf5d45bfa44e58561939c65b42fb9eb1d,88648,1,306,58,93,0,0,161221,12282,true,reference-only; visually checked blank source pages; no full text or geometry distributed
   sole-proprietor-tax-form6a,繰越損失額に係る証明申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/form6a",d980dd4b6c51669e846b7373028fdf89e6ec99370092f363e6dc92b106f8b0d9,75616,1,284,71,68,0,0,150029,11862,true,reference-only; visually checked blank source pages; no full text or geometry distributed
 ```
+
+## 2026-12-31 00:15 JST — 東京都主税局・事業所税の申告・減免・更正請求
+
+[東京都主税局の申請様式一覧](https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z3) に掲載の提出用11原本（11頁）。申告・減免・更正請求、必要な別表・継続紙・明細書に限定し、全頁が未記入の様式であることを目視確認した。説明書、記載例、Excel版は含めない。
+
+原PDF 1,304,208 B、文字 5,973、スパン 1,777、描画辞書 2,022、画像 10 除外、置換文字 0。固定Ironmate TOON 3,725,329 B → zlib9 249,797 B。11/11抽出構造とTOONバイト列の完全往復。みなし共同事業に関する明細書（32-a）は画像のみであり、文字も枠も抽出されていない。その他の画像領域とともにOCR・目視照合を要する。必須項目・注意書き網羅、読み順、表示、受理可否は未判定。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) により原本・全文・画像・座標を再配布せず、出典・SHA256・実測値のみ記録。既登録203原本とURL/SHA256重複なし、累計214原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T00:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z3"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[11]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  business-office-tax-81-a,事業所税の申告書（第44号様式）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/81-a",f4ba6f3269103fba19ea2cfb1ad4c2ccce1c94eaf76d79c9f7c51cfc33256cf7,175714,1,697,295,263,1,0,509140,32244,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-82-a,事業所等明細書（第44号様式別表1）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/82-a",9ad460f5bf73a0a8169dfa2c729041256c46ee2f5d374806ede5161b5e6b314b,118737,1,453,202,243,1,0,374404,22514,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-83-a,非課税明細書（第44号様式別表2）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/83-a",acbe798356c7c98a84d5ee9f23ea46e098b6be9ab2e6d0691b008d4ef1455179,93427,1,581,128,202,1,0,332781,22885,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-84-a-1,課税標準の特例明細書（第44号様式別表3）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/84-a-1",4c818d152298d997ebe367046f16f4a76c32f98bcc4e94766d968c6f43687dfe,104125,1,495,192,277,1,0,399863,25621,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-85-a-1,共用部分の計算書（第44号様式別表4）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/85-a-1",f152027afaaeb1949f6c4d51d831cbf437bc2134d7be107942225ab8b253752f,105572,1,640,118,167,1,0,318464,21823,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-31-a,事業所税減免申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/31-a",f8fa68ecf5de8411ce8b6ef7b5ab4f64f6bbff81c92961bf9ece8ae5abdc7031,125437,1,758,240,364,1,0,544561,33822,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-32-a,みなし共同事業に関する明細書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/32-a",8e5a259cb7e788e2f59b7a51a7e6b7e1ed6e68cdb618d816fcda715ba421c3bb,122854,1,0,0,0,1,0,101,95,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-28-a,事業所等新設・廃止申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/28-a",76620b4d1d29f1b84522afc3a251deae9000eb64656a2fc7135fdcd4304080a9,118089,1,427,133,154,1,0,279558,19323,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-29-a,事業所用家屋貸付等申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/29-a",2a87f05ca820630c05015c1c46b99bf0c4c2a3d0e9a2a41a532c33d86df45d00,136207,1,653,167,127,1,0,338608,25894,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-30-a,事業所用家屋貸付等申告書（継続紙）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/30-a",28954e77144b7b10dfdbec8120e958af3f2ae11f00be5e277c65240ae75384cb,96402,1,541,217,152,1,0,358483,23050,true,reference-only; visually checked blank source page; embedded images excluded; OCR required; no full text or geometry distributed
+  business-office-tax-kouseiseikyu-1,事業所税更正請求書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kouseiseikyu-1",8fd2fa855633b78d4f97d1273442cdab533a333f29919494b69749a9af570804,107644,1,728,85,73,0,0,269366,22526,true,reference-only; visually checked blank source page; no full text or geometry distributed
+```

@@ -574,3 +574,31 @@ forms[9]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "landscape-large-building-change","大規模建築物等の建築等に係る事前協議書（変更報告書）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_43","c62f1cc70f1bc5670ac2e83b76f679dd8d43387b39ba9ca19a9f7d5c84ba70d8",319259,1,320,35,42,0,0,122843,11000,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
   "landscape-large-building-finish","大規模建築物等の建築等に係る事前協議書（完了（中止）報告書）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_44?1=","ac824ee355d96169c39337385273d0c00d42095b19f054383f029ff8298a494e",338121,1,352,42,44,0,0,138330,12233,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
 ```
+
+## 2026-12-30 17:15 JST 都市整備局・景観形成基準の措置状況説明書（3基本軸、10 PDF）
+
+- [東京都都市整備局ホームページ](https://www.toshiseibi.metro.tokyo.lg.jp/index.html) の景観条例関係様式から、臨海・隅田川・神田川の措置状況説明書を取得。建築物・工作物・開発行為、臨海の土地の開墾等を区別。全14頁の記載欄は未記入と目視確認。印刷済みの基準・説明と記入値を混同しない。
+- 公式サイトの利用条件を確認し、原PDF・全文・座標・枠・画像・個人情報は公開しない。参照先の識別子、SHA256、数値測定だけを登録する。
+- 原本 577,351 B、14 頁、文字 5,324、スパン 688、描画辞書 729、除外画像 0、置換文字 0。抽出構造TOON 2,046,760 B → zlib9 166,864 B、10/10 バイト列・解析構造往復一致。全頁に文字層あり。
+- 指示・選択肢・基準・記入欄の網羅性、読順・最終表示と公式受理は未判定。位置の微差ではなく必要情報の欠落、OCR候補と訂正の別を日次評価で扱う。
+- 既登録142原本とのURL/SHA256重複なし、累計152原本の参照候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T17:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
+forms[10]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "landscape-measures-coastal-building","措置状況説明書（臨海景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_04","14aa9e1944a1d16396e19a1be017c002b68168700375e9f3f2e0dc530ada9865",19288,2,1009,123,192,0,0,409054,26509,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-coastal-structure","措置状況説明書（臨海景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_05","3141bffce1617c58544f61734787140dad4bc0fd2aed57fcf403f2b928012b48",93309,2,551,79,69,0,0,213191,17859,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-coastal-development","措置状況説明書（臨海景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_06","0d4a6a84274e3c5dd2668e5d053499137a73dc954adee11184b82cf039f6d101",9906,1,367,55,47,0,0,143834,11668,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-coastal-land","措置状況説明書（臨海景観基本軸・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_33","3698d2cac06ec8d5d705c255787416637cb3f9d60cc271e60815137c493d760e",9844,1,294,41,35,0,0,112646,9579,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-sumida-building","措置状況説明書（隅田川景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_07","cc5bbc229f622b21d719228b43ba82a9253995f1dfba2ef467cd0e74b5d55657",108412,2,980,113,117,0,0,360604,31064,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-sumida-structure","措置状況説明書（隅田川景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_08","63782f89071af5580e4bbfa2ce0507199ad7b36730a3e102dce3a42e36fe34cb",82333,1,325,40,40,0,0,121911,11117,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-sumida-development","措置状況説明書（隅田川景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_09","2fffcaffe45621e05052b91e7934aa45f78cdde9ef25461255bd492cfe343e0b",9219,1,217,36,35,0,0,91849,8014,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kanda-building","措置状況説明書（神田川景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_10","3bf041b4083d92d282ab840db91f0741095729ddb7dc1746c3947b3472c44e30",129317,2,1012,124,117,0,0,371994,30638,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kanda-structure","措置状況説明書（神田川景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_11","f4be4e0c8e4ee15be1fdc35ef799a601bbaaaad352f282d3bd02bfdf38c0ef09",105776,1,339,41,41,0,0,126188,11839,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kanda-development","措置状況説明書（神田川景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_12","b0fe10b195d5011233044e3aa6d6ad112bc27fd3f40cd43f1ceee27146c1b728",9947,1,230,36,36,0,0,95489,8577,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+```

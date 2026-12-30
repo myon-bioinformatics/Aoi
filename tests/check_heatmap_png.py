@@ -693,7 +693,7 @@ def check_tsv_drafts(browser, origin, html):
                 cell.press("Enter")
                 page.reload()
                 assert mode.input_value() == "tsv-literal" and source.input_value() == raw[:-1] + "2"
-                assert matrix.evaluate("async a => (await fetch(a.href)).json()") == {"x": ["朝"], "y": [label], "z": [[2]]}
+                assert matrix.evaluate("async a => (await fetch(a.href)).json()") == {"name": "曜日", "x": ["朝"], "y": [label], "z": [[2]]}   # 🏷️ the corner is the table's name
             open_intermediate(page)
             source.fill('曜日\t朝\n"月\t祝"\t2')
             mode.select_option("tsv-quoted")

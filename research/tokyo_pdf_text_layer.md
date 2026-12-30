@@ -406,3 +406,69 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "harbor-succession","権利承継届","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5200_g081","c02adeec1c69ba542c62ef4191ec58e18eaa8cb341d0ccf53efe777d55125eff",4155,1,211,66,0,0,0,78888,5611,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
   "harbor-occupancy","水域（公共空地）占用許可申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5379_g091","0b6462662320448cdb6820884a24628dfe8a11862949a166dcddb5220a40efb7",165050,1,1297,316,572,14,0,801546,52677,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
 ```
+
+## 日次精度検証 2026-12-30 12:15 JST
+
+- 12/29の10原本と福祉局4原本の全14 URL・SHA256を再取得照合し、全件同一版。既登録の第1頁だけを対象とした。福祉局の記載例・説明頁は含めない。PyMuPDF rawdict type=0、ページ寸法・描画辞書を全精度保持したIronmate TOON 35,823,755 B → zlib9 4,000,273 B（約89%減）、14/14バイト列・解析構造完全一致。除外画像ブロック8、置換文字0。A3の描画辞書には字形輪郭も含まれるため枠線だけの数ではない。元PDFのバイト列・画像・フォントの再現は別指標。
+- 枠線は単純な塗り矩形のみの教育委員会6様式を対象に、原PDFの文字を塗りつぶさず除去（graphics=0、images=0、text=0）、新規ページへ抽出矩形を描画順・色・透明度で復元。PyMuPDFのRGB描画とBTK dark_foreground_overlap（閾値128）の18比較。IoUの範囲は72 dpi 50–100%、144 dpi 99.95765–100%、288 dpi 100%。72 dpiで委任状の細線が一致しない例は再現した。288 dpiの全一致を低解像度、文字・フォント、画像を含むページ全体の一致とはしない。
+- OCRは前回と同じ固定版のCPU単字経路（openSingle/loadVision/normalize/rank、英数字readLatin）。14原本の文字層bboxを4倍で切り出し、灰度128未満を255の前景。各群各文字種でrawdict順に異なる文字最大20種（漢字U+3400..9FFF、ひらがな、カタカナ文字のみ・長音符/中点除外、Nd数字、NFKCでASCII英字）。英数字の評価はNFKC、数字はnumber、英字はcode。先頭候補は前回の69種64一致を再現（漢字19/20、ひらがな19/20、カタカナ11/13、数字14/14、英字1/2）。英字の上位5候補は今回単一部品の候補を先頭と重複しない形で追加したため、前回の上位5と完全に同条件とは扱わない。
+- 福祉局4原本の文字層bbox群は先頭60/74、上位5で64/74。漢字16/20、ひらがな19/20、カタカナ9/14、数字14/18、英字2/2。別の評価として、文字層が極少のA3版2原本で第1頁の大見出し左側（8字と10字）を目視でラベル化・等幅矩形分割、印刷済み数字2字ずつも目視切出し。候補とラベルを独立に照合し18漢字18/18、4数字3/4、合計21/22。境界の線も含む実画像切出しであり、全頁セグメント・手書き・OCRの一般精度ではない。訓練、GPU、推論サーバーは不使用。
+- 精度検証を受けて文字層を優先し、読取値は確認候補として扱う既存方針を維持。特に低dpi薄線、カタカナ・数字の誤読、画像・輪郭文字のみの頁には未確定フラグが必要。原PDF・フォント・モデル・切出し画像・全文字列/座標は配布せず、集計とハッシュだけ登録する。推論時RSS（終了時、ピークではない）を記録した。
+
+```toon
+schema: tokyo-pdf-daily-precision-v1
+observed_at: "2026-12-30T12:29:13+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+ocr_sha: 68e701e70dee8042fdd3ac5bb34bc07bdd3331f5
+btk_sha: 160eeefd8f63b067f8cc8b74457bd06bcb982733
+ocr_initialization_ms: 513
+ocr_rss_bytes_after: 103845888
+structure[14]{id,sha256,pages,characters,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact}:
+  "kaiji-governor","3c373ef09a46c38a506c52e549ca5d4f69fb2bb483f9ba7eec043c243097b40e",1,338,24,0,0,115228,10964,true
+  "kaiji-other","e0f3736690682ef57ba6117e0cdac3dc33f3cafa6ba9193f0d8fcd2847dcebff",1,329,24,0,0,113115,10712,true
+  "kaiji-education","a26e9c2e412c0c7552b9c302efea4d9b3d71f1d81ed2681ea17065e239674163",1,390,49,0,0,168417,13372,true
+  "privacy-request","c46e0a3b3555e0ce035d3486cba86a193663024b58db3060602f8f623ea14e22",1,955,62,0,0,292045,24692,true
+  "privacy-attorney","b7d1fa193a742a4e95f88e6d351af99950e97b847f0b3f2d1b809a57e6dd2598",1,664,17,0,0,193420,16724,true
+  "privacy-revision","f2b47d449d21decd2bd9eb8377dd124cfe2f5900fa5a17cb478d99f283aa7739",1,943,72,0,0,299250,24641,true
+  "privacy-revision-attorney","43513fd98f50549f4eeca6174f520ecffc765aa8e13cfe4133913b345c78abe3",1,571,17,0,0,167030,14397,true
+  "privacy-suspension","6d1fada1a1bde98e8d14ee2919923903f8d8dc0245e09ac62d77a29215593a13",1,1015,72,0,0,315589,26214,true
+  "privacy-suspension-attorney","bfb57b7080539b071a6a1f0e1a65f64170257095490a2c2fccb3a291d3e76f8f",1,559,17,0,0,164207,14298,true
+  "career-certificate","e265edea490d6590a183011f5242d803120c946c999ea33aeef4a6643e4746c6",1,787,384,0,0,433395,30588,true
+  "welfare-tsuuin","f346287885ecb081d26b42109e1855910abe8a35f54a52d7d26008cd813204c4",1,988,362,0,0,537160,40089,true
+  "welfare-maruto-a3","3bf13432010128be7963d1c7033292082186f4cf614bef537eacb76afad41043",1,118,4794,4,0,19020838,2159029,true
+  "welfare-kaigo-a3","db05d41bc256a9ad4fa9d2e87ac2d107cfa5f874ad30e3f11ab3807dbdc979cd",1,27,2925,4,0,13478455,1577578,true
+  "welfare-ninko","fcf7ca63651114846e0150f5a88be9a900a1c1d1f8f57aa5a28ad5331cb5b42f",1,485,105,0,0,525606,36975,true
+geometry[18]{id,dpi,iou,reference_pixels,candidate_pixels,intersection_pixels,union_pixels}:
+  "privacy-request",72,0.9975918121613486,1657,1661,1657,1661
+  "privacy-request",144,1.0,12136,12136,12136,12136
+  "privacy-request",288,1.0,49276,49276,49276,49276
+  "privacy-attorney",72,0.5,1,2,1,2
+  "privacy-attorney",144,0.9997654234107436,4262,4263,4262,4263
+  "privacy-attorney",288,1.0,18989,18989,18989,18989
+  "privacy-revision",72,0.9964061096136568,1109,1113,1109,1113
+  "privacy-revision",144,0.9995765224019649,11802,11807,11802,11807
+  "privacy-revision",288,1.0,51078,51078,51078,51078
+  "privacy-revision-attorney",72,1.0,671,671,671,671
+  "privacy-revision-attorney",144,1.0,4959,4959,4959,4959
+  "privacy-revision-attorney",288,1.0,18663,18663,18663,18663
+  "privacy-suspension",72,0.9947183098591549,1130,1136,1130,1136
+  "privacy-suspension",144,0.9996997447830656,13318,13322,13318,13322
+  "privacy-suspension",288,1.0,47278,47278,47278,47278
+  "privacy-suspension-attorney",72,1.0,671,671,671,671
+  "privacy-suspension-attorney",144,1.0,4959,4959,4959,4959
+  "privacy-suspension-attorney",288,1.0,18664,18664,18664,18664
+ocr[12]{cohort,script,count,supported,top1,top5,milliseconds}:
+  "baseline","kanji",20,20,19,20,1162
+  "baseline","digit",14,14,14,14,14
+  "baseline","latin",2,2,1,2,2
+  "baseline","hiragana",20,20,19,20,1172
+  "baseline","katakana",13,13,11,13,895
+  "welfare-layer","kanji",20,20,16,18,1440
+  "welfare-layer","digit",18,18,14,14,3
+  "welfare-layer","katakana",14,14,9,10,832
+  "welfare-layer","hiragana",20,20,19,20,1327
+  "welfare-layer","latin",2,2,2,2,0
+  "welfare-manual-crop","kanji",18,18,18,18,1174
+  "welfare-manual-crop","digit",4,4,3,3,2
+```

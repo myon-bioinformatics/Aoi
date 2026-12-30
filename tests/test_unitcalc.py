@@ -861,6 +861,26 @@ def test_sweep_compares_default_and_si_arguments(tmp_path, reg, monkeypatch):
     assert res["different"] == ["drifts:unstable"] and [f[0] for f in res["failed"]] == ["ok:fails"]
 
 
+def test_readme_public_name_examples(capsys):
+    """The public CLI guide must not teach the provider's legacy name grammar."""
+    import shlex
+
+    readme = (ROOT / "research/unitcalc/README.md").read_text(encoding="utf-8")
+    commands = [shlex.split(line, comments=True)[2:] for line in readme.splitlines()
+                if line.startswith("python research/unitcalc.py --names ")]
+    transcript = [shlex.split(line)[2:] for line in readme.splitlines()
+                  if line.startswith("$ unitcalc --names ")]
+    assert commands == transcript
+    assert len(commands) == 2
+    code, out = cli(["--json", *commands[0]], capsys)
+    records = [json.loads(line) for line in out.splitlines()]
+    assert code == 0 and [(record["unit"], record["dim"]) for record in records] == [
+        ("m", "m"), ("J/(kg*K)", "m²·s⁻²·K⁻¹")]
+    assert all(record["ok"] for record in records)
+    code, out = cli(["--json", *commands[1]], capsys)
+    assert code == 65 and [json.loads(line)["ok"] for line in out.splitlines()] == [False]
+
+
 def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
     code, out = cli(["--json", "--names", "length_meters", "specific_heat_capacity_joules_per_kilogram_per_kelvin", "spring_k", "mass1_amu"], capsys)
     recs = [json.loads(ln) for ln in out.splitlines()]

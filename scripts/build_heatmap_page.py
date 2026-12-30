@@ -62,6 +62,8 @@ HEATMAP_CSS = """@layer components{
 .hm-cells td{width:80px;white-space:nowrap}
 .hm-cells td[contenteditable]{cursor:text;min-width:4ch}
 .hm-cells :is(td,th)[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
+.hm-shape{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:320px}
+.hm-shape .ui-button{min-width:0;padding-inline:0;white-space:nowrap}
 .hm-cells th[data-name]{cursor:text;min-width:4ch;white-space:nowrap}
 .hm-cells th[data-name]:empty::before{content:"✏️";opacity:.35}
 .hm-cells th[data-name=name]:empty::before{content:"🏷️ 表の名前";font-weight:400}
@@ -117,7 +119,7 @@ PAGE = r"""<!doctype html>
   <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="セル" id="table-scroll">
     <table class="ui-table hm-cells" id="data-table"></table>
   </div>
-  <div class="ui-studio-row hm-actions">
+  <div class="ui-studio-row hm-actions hm-shape" role="group" aria-label="行と列を足す・消す">
     <button type="button" class="ui-button" id="add-row" title="🎯 のセルの次に行を足す（🎯 がなければ最後）">➕ 行</button>
     <button type="button" class="ui-button" id="del-row" title="🎯 のセルの行を消す" disabled>➖ 行</button>
     <button type="button" class="ui-button" id="add-col" title="🎯 のセルの次に列を足す（🎯 がなければ最後）">➕ 列</button>

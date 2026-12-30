@@ -387,3 +387,115 @@ def test_explicit_kleene_combination_keeps_unknown_and_rejects_lookalikes():
                                           "quiet": {"col": "silence", "op": "<", "value": 5}})
     assert verdicts == {"fast": True, "quiet": None}
     assert conjunction(verdicts.values()) is None and disjunction(verdicts.values()) is True
+
+
+class TestRangeObservations:
+    def test_matches_independent_witness_point_oracle(self, subtests):
+        bounds = (None, -2, -1, 0, 1, 2, 3)
+        for lo, hi in itertools.product(bounds, repeat=2):
+            if lo is None and hi is None:
+                continue
+            if lo is not None and hi is not None and lo > hi:
+                continue
+            for target in (-1, 0, 1, 2):
+                candidates = [
+                    target - 0.5, target, target + 0.5,
+                    lo - 1 if lo is not None else target - 10,
+                    hi + 1 if hi is not None else target + 10,
+                ]
+                if lo is not None:
+                    candidates.append(lo)
+                if hi is not None:
+                    candidates.append(hi)
+                witnesses = [
+                    w for w in candidates
+                    if (lo is None or w >= lo) and (hi is None or w <= hi)
+                ]
+                assert witnesses
+                for op, fn in COMPARISON_OPS.items():
+                    results = [fn(w, target) for w in witnesses]
+                    oracle = True if all(results) else False if not any(results) else None
+                    with subtests.test(lo=lo, hi=hi, op=op, target=target):
+                        got = compare_condition({"x": {"min": lo, "max": hi}}, condition(op, target, "x"))
+                        assert got is oracle
+
+    def test_degenerate_point_interval_and_bigint_precision(self):
+        for value in (-1, 0, 1, 2):
+            for target in (-1, 0, 1, 2):
+                for op in COMPARISON_OPS:
+                    assert (
+                        compare_condition({"x": {"min": value, "max": value}}, condition(op, target, "x"))
+                        is compare_condition({"x": value}, condition(op, target, "x"))
+                    )
+        big = 2**100
+        assert compare_condition({"x": {"min": big + 1, "max": big + 2}}, condition(">", big, "x")) is True
+        assert compare_condition({"x": {"min": big + 1, "max": big + 2}}, condition("==", big, "x")) is False
+        assert compare_condition({"x": {"min": big, "max": big}}, condition("==", big, "x")) is True
+        assert compare_condition({"x": {"min": big, "max": big + 1}}, condition(">", big, "x")) is None
+
+    def test_multi_condition_kleene_scenario(self):
+        facts = {
+            "straddling": {"min": 80_000, "max": 120_000},
+            "above": {"min": 120_000, "max": None},
+            "below": {"min": None, "max": 80_000},
+        }
+        verdicts = compare_conditions(facts, {
+            "straddling_ok": condition(">=", 100_000, "straddling"),
+            "above_ok": condition(">=", 100_000, "above"),
+            "below_ok": condition(">=", 100_000, "below"),
+        })
+        assert verdicts == {"straddling_ok": None, "above_ok": True, "below_ok": False}
+        assert conjunction([verdicts["straddling_ok"], verdicts["above_ok"]]) is None
+        assert conjunction(verdicts.values()) is False
+
+    def test_invalid_ranges_raise(self, subtests):
+        bad_ranges = (
+            {"min": 10, "max": 5},
+            {"min": None, "max": None},
+            {},
+            {"min": 1},
+            {"max": 2},
+            {"min": 1, "max": 2, "extra": 0},
+            {"min": True, "max": 2},
+            {"min": 1, "max": False},
+            {"min": "1", "max": 2},
+            {"min": float("nan"), "max": 2},
+            {"min": 1, "max": float("inf")},
+            {"min": float("-inf"), "max": 2},
+            {"min": [1], "max": 2},
+        )
+        for bad in bad_ranges:
+            with subtests.test(bad=bad), pytest.raises(ConditionError):
+                compare_condition({"x": bad}, condition(">=", 1, "x"))
+        for rule in (
+            condition("==", "text", "x"),
+            condition("==", True, "x"),
+            condition("intersects", [1], "x"),
+            condition("sequence_equals", [1], "x"),
+        ):
+            with subtests.test(rule=rule), pytest.raises(ConditionError):
+                compare_condition({"x": {"min": 1, "max": 2}}, rule)
+        with pytest.raises(ConditionError):
+            compare_condition({"x": 1}, condition(">=", {"min": 0, "max": 2}, "x"))
+
+    def test_cli_conditions_round_trip_with_range_facts(self):
+        request = {
+            "facts": {
+                "straddling": {"min": 80_000, "max": 120_000},
+                "above": {"min": 120_000, "max": None},
+                "below": {"min": None, "max": 80_000},
+            },
+            "conditions": {
+                "straddling_ok": condition(">=", 100_000, "straddling"),
+                "above_ok": condition(">=", 100_000, "above"),
+                "below_ok": condition(">=", 100_000, "below"),
+            },
+        }
+        result = subprocess.run(
+            [sys.executable, "-S", "-B", str(Path(__file__).resolve().parents[1] / "pythdragoras.py"), "conditions"],
+            input=json.dumps(request).encode(), capture_output=True, timeout=20,
+        )
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == compare_conditions(**request)
+        assert json.loads(result.stdout) == {"straddling_ok": None, "above_ok": True, "below_ok": False}
+

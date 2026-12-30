@@ -112,11 +112,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "bf11fbbe1945d4cf076da924e3825d93af3aec53",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/Aoi.md",
       "destination": "AGENTS.md",
-      "blob_sha": "4b4c6d99251ed7abab28fdacfa4dbe5f70b1e400",
-      "sha256": "4b6da95df603fbc4d3259580434b99f2f448b551f54e2ab81774c4a1128b26bc"
+      "blob_sha": "3f02a64a8e0ab5512cf4fa62c3c20fa3807e0a88",
+      "sha256": "d2ae8686a47c9622e7ef55af4da2a1cc846002a055840f46e3f294c561a35341"
     },
     {
       "repository": "myon-bioinformatics/yourself",

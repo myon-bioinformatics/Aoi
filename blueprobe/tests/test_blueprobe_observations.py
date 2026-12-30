@@ -132,6 +132,26 @@ def test_image_input_observes_author_alt_without_changing_name_precedence(html, 
     assert ("empty_name" in row["flags"]) == (not name)
 
 
+@pytest.mark.parametrize("html,name,source", [
+    ('<label for="x">外部 Label</label><button id="x">Inner</button>', "外部 Label", "label"),
+    ('<label for="renamed">外部 Label</label><button id="renamed">Inner</button>', "外部 Label", "label"),
+    ('<label for="x">Label</label><button id="x"></button>', "Label", "label"),
+    ('<label>Wrapped <button>Inner</button></label>', "Wrapped", "label"),
+    ('<label>Wrapped <span><button>Inner</button></span></label>', "Wrapped", "label"),
+    ('<label>Wrapped <button></button></label>', "Wrapped", "label"),
+    ('<label for="x">Label</label><button id="x" aria-label="ARIA">Inner</button>', "ARIA", "aria-label"),
+    ('<label for="x">Label</label><span id="r">Reference</span><button id="x" aria-labelledby="r">Inner</button>', "Reference", "aria-labelledby"),
+    ('<label for="other">Not mine <button>Own</button></label><input id="other">', "Own", "content"),
+    ('<label for="x">Label</label><div id="x" role="button">Own</div>', "Own", "content"),
+    ('<button title="Title"></button>', "Title", "title"),
+    ('<button>Own</button>', "Own", "content"),
+])
+def test_native_button_label_evidence(html, name, source):
+    records = [r for r in names.observe(html)["records"] if r["role"] == "button"]
+    assert len(records) == 1
+    assert (records[0]["name"], records[0]["name_source"]) == (name, source)
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

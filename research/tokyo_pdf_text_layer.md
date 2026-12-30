@@ -357,3 +357,27 @@ forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "bee-transfer","蜜蜂転飼許可申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/05-1_-pdf","82a6f2f57e78a52e35291ccc01f47f7f53782c9a6789064d2d74b16229c8ba9d",92546,1,844,79,142,0,0,327310,24735,true,"reference-only; blank form; no full text or geometry distributed"
   "bee-land-consent","土地貸与承諾書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/30-ground-approval-1","2d37c68de37f6e576d188eeaf0582b8bb055aa8c2f3153b802030100d4107c58",106394,1,331,54,66,0,0,148484,10843,true,"reference-only; blank consent form; no full text or geometry distributed"
 ```
+
+## 2026-12-30 11:15 JST 都市整備局・建設業許可等の追加（7 PDF）
+
+- [東京都都市整備局の建設業許可・申請書類一覧](https://www.toshiseibi.metro.tokyo.lg.jp/kenchiku_kaihatsu/kenchiku_shidou/gyosya_shido/kensetsu/kensetsu_kyoka_tebiki3)から許可申請、営業所一覧（新規・更新）、技術者一覧、変更届第一・第二面、廃業届の未記入PDFを選定。記入例は取得せず、対象全頁を目視した。
+- [サイトポリシー](https://www.toshiseibi.metro.tokyo.lg.jp/policy)に基づき再配布許諾が確認できないため出典・ハッシュ・測定値のみ公開する。原PDF・全文・座標・枠・画像・個人情報は配布しない。
+- 7原本 858,573 B、対象 8 頁、文字 3,882、スパン 1,212、描画辞書 10,586、除外画像ブロック 0、置換文字 0、AcroForm widget 0。抽出構造 TOON 7,323,104 B → zlib9 346,666 B。7/7 バイト列・解析構造の往復一致。原PDF・OCR・表示再現性の一致とは区別する。
+- 既登録94原本とのURL・SHA256重複なし、累計101原本の参照。別紙・複数面を独立手続数とは数えない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T11:22:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/kenchiku_kaihatsu/kenchiku_shidou/gyosya_shido/kensetsu/kensetsu_kyoka_tebiki3"
+reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
+forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "construction-license","建設業許可申請書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/r06_01yousiki1-pdf","6b44927480d7afcbca92ce1eab1b9a0958207c4c9cdca066a0645d49214f9a3e",277545,1,880,283,2861,0,0,1899293,83669,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "construction-office-new","営業所一覧表（新規許可等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_2024_R06_02yousiki1-2-1","ee72161aaf51285d4c68787a96dfae5a79131908e4fd0ca0613b98578e34f875",110751,2,571,238,2240,0,0,1474457,67681,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "construction-office-renew","営業所一覧表（更新）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_1605_H28_02yousiki1-2-2","e547aa4c278516e63eba6a16bd3a7344c08e93f4e568ba014b7c2091e4086690",26436,1,287,59,19,0,0,119181,11488,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "construction-engineer","営業所技術者等一覧表","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/r6_02yousiki1-4-pdf","4d156255f575503ac77feff85346d0acafa456c323289afc50a10f960581187e",54250,1,95,10,12,0,0,35861,4014,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "construction-change-first","変更届出書（第一面）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_2024_R06_27yousiki22-2-1","17b370f08541742b5b070715d95e19e2b6b488c7f26914e7e243a8ad74d0ac50",152155,1,760,177,1806,0,0,1257153,60252,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "construction-change-second","変更届出書（第二面）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_2024_R06_27yousiki22-2-2","f59f1de4b2dc5ffab9f586607c648764c3ce70e3b6619a44a215adab18c63c8b",127384,1,841,344,2988,0,0,2010732,91086,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "construction-closure","廃業届","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_kensetsu_pdf_2024_R06_29yousiki22-4","5ab39b4336da3a0f0c7e5bbde375b7df2d8fb3484ff6767a36560e94a5b04b2e",110052,1,448,101,660,0,0,526427,28476,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+```

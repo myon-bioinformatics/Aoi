@@ -632,3 +632,34 @@ forms[11]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
   "landscape-measures-hill-development","措置状況説明書（丘陵地景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_22","3544b147caab3eb711c808e859806e28d965bf9350aa6d65c7f3ef33569fbbe5",10646,1,528,61,67,0,0,196747,16417,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
   "landscape-measures-hill-land","措置状況説明書（丘陵地景観基本軸・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_23","886b0f460cbe64d7888a67e8136bfe8ed5d9a2cd404466c2cdd7145b32012dff",10233,1,401,47,47,0,0,147802,12477,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
 ```
+
+
+## 2026-12-30 19:15 JST 都市整備局・景観形成基準の措置状況説明書（特別地区・一般地域、12 PDF）
+
+- [東京都都市整備局ホームページ](https://www.toshiseibi.metro.tokyo.lg.jp/index.html) の景観条例関係様式一覧から文化財庭園等・水辺・小笠原（父島二見港周辺）の景観形成特別地区と一般地域の12原本。全22頁の記載欄は未記入と目視確認。印刷済み説明や基準は記入値と分ける。
+- 公式サイトの利用条件を確認し、原PDF・全文・文字座標・画像は再配布せず、出典と原本SHA256・実測値のみ登録する。
+- 原本643,584 B、22頁、文字9,060、スパン1,184、描画辞書1,253、除外画像0、置換文字0。PyMuPDF rawdictの文字座標・描画を含む抽出構造TOON 3,517,261 B → zlib9 284,527 B、12/12バイト列・解析構造往復一致。
+- 必要な説明・項目・記載欄の網羅性、読順、最終表示と受理可否は未判定。文字欠落と枠線微差の区別、OCR候補の確認は日次へ。
+- 既登録163原本とのURL/SHA256重複なし、累計175原本の参照候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T19:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
+forms[12]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "landscape-measures-cultural-garden-building","措置状況説明書（文化財庭園等景観形成特別地区・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_24","c3b323ecee18bee9b57987b11640a5abca8be77c66e5072131573ba883e2832f",105831,2,1007,117,119,0,0,370034,29485,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-cultural-garden-structure","措置状況説明書（文化財庭園等景観形成特別地区・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_25","230c888087b7160d32a97db7c8484215e4f12726d86fb9b663dda7aa6a0bbcd4",83135,1,376,43,45,0,0,138488,12219,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-waterside-building","措置状況説明書（水辺景観形成特別地区・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_26","7fd80bde911897c3087c8c3ca520786e1583135d66ebbaca3d195e9ac4dbca9c",107285,3,1127,132,131,0,0,414523,35040,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-waterside-structure","措置状況説明書（水辺景観形成特別地区・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_27","8403fddee5a5dcea1fe521b7ee9670e34df6bff8c7761a5c12b943e0f10ca3ea",90865,2,517,68,66,0,0,198448,16793,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-ogasawara-building","措置状況説明書（小笠原（父島二見港周辺）景観形成特別地区・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_34","cf778ba28c5cd0502e6b1f4bd02d196bf2427fc111097978213ab5493cc403cd",16123,3,1648,188,219,0,0,620529,48109,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-ogasawara-structure","措置状況説明書（小笠原（父島二見港周辺）景観形成特別地区・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_35","efd234f9cf5e1bfa272a4da884f0f8a5362c104424d72409c607db90d1c21810",12158,2,644,94,125,0,0,277017,20386,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-ogasawara-development","措置状況説明書（小笠原（父島二見港周辺）景観形成特別地区・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_36","12c8c25b0c2deff407251736c140e6bb1a3bb63467ad6a91fc234354459ef93c",12943,2,866,127,154,0,0,364802,28250,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-ogasawara-land","措置状況説明書（小笠原（父島二見港周辺）景観形成特別地区・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_37","b1860e878bf5a52096c58322bf3f7aaa9bc0e2cda6280aa9be1edff002c85167",12813,2,780,114,140,0,0,329710,25361,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-general-area-building","措置状況説明書（一般地域・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_28","0cd0f8325dd7a4be26e6b93ed9948e85573c322f31fd89336dc9a0312bded100",97931,2,824,118,99,0,0,314604,26205,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-general-area-structure","措置状況説明書（一般地域・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_29","70e321661b0e2dae5163e732be1e44a2619d5030ebae3a0fa7610b98bde1f1b6",83654,1,362,56,43,0,0,141074,12521,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-general-area-development","措置状況説明書（一般地域・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_30","b68748478301eeec4300df336f79897f470c2b347f7470a648bec06428915a6f",10631,1,512,72,62,0,0,195329,16855,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-general-area-land","措置状況説明書（一般地域・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_31","1d5b04ee4eb1018d0dcd2cc7d4b64d8a25160b03de50fc849723da0b05aae108",10215,1,397,55,50,0,0,152703,13303,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+```

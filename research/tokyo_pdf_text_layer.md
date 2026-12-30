@@ -812,3 +812,29 @@ forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   real-estate-tax-69_02,不動産取得税減額予定の申告書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/69_02",a93ad5980fae40f5163d60b0d203f35e762309801585881f1627adf4525ddd48,1774282,2,0,0,2618,0,0,24445019,2878912,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
   real-estate-tax-74,不動産取得税調査申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/74",de06abc866b9f5f1e76ea3851bbd1abc2adabf19980d65950f04baa5fe1f0428,594353,3,0,0,514,0,0,4453793,557714,true,reference-only; visually checked blank source forms and included instruction pages; no native text; OCR and visual review required; no full text or geometry distributed
 ```
+
+## 2026-12-31 02:15 JST — 東京都主税局・納税が困難な場合の徴収猶予・換価の猶予
+
+[東京都主税局の猶予制度と申請様式](https://www.tax.metro.tokyo.lg.jp/tozei_nouzei/new_virus_yuyo) に掲載の提出用8原本（全20頁）。徴収猶予・期間延長、換価の猶予・期間延長、申請に必要な財産収支・財産目録・収支明細等を対象とした。原本内の記載例11頁は目視で分離し、未記入の提出用9頁（収支明細の先頭2頁、他は先頭1頁）だけを抽出。共通添付は2制度で重複加算せず、記載例・別冊手引・Excel版は収集対象外。原本サイズ・頁数・SHAは全体、以下の抽出値は未記入頁だけの測定値である。
+
+原PDF 2,610,645 B、文字 6,524、スパン 2,031、描画辞書 2,093、画像 91 除外、置換文字 0。固定Ironmate TOON 4,058,326 B → zlib9 271,320 B。8/8抽出構造とTOONバイト列の完全往復。画像領域のOCR・目視照合、記載項目・注意書きの網羅性・最終表示・受理可否は未確認。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy) により原本・全文・画像・座標を再配布せず、出典・SHA256・実測値のみを登録する。記載例の値は抽出していない。既登録220原本とのURL/SHA256重複なし、累計228原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T02:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.tax.metro.tokyo.lg.jp/tozei_nouzei/new_virus_yuyo"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  tax-deferment-choshu-yuyo-shinseisho_001,徴収猶予申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/choshu-yuyo-shinseisho_001",5e9565c9222e8f3fadb4852cbfb8b2da6b1eb82c241640e25621e376c8d0dddc,167641,1,1013,231,181,17,0,494843,36664,true,reference-only; original PDF 1 pages; measured only visually checked blank page 1-1; 0 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-choshu-yuyo-encho-shinseisho_001,徴収猶予期間延長申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/choshu-yuyo-encho-shinseisho_001",7ca6190b3961ac8068a9bcc4143507e356cdb7701c5284810e18c76b0c0b4a45,151776,1,693,209,169,8,0,397762,27927,true,reference-only; original PDF 1 pages; measured only visually checked blank page 1-1; 0 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-choshu-yuyo-zaisanshushizyokyosho_001,財産収支状況書（徴収猶予）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/choshu-yuyo-zaisanshushizyokyosho_001",9139ac5718571dcd567183d25865154115992c63256c417a0e0998bca1570727,431924,3,731,258,290,14,0,506900,33005,true,reference-only; original PDF 3 pages; measured only visually checked blank page 1-1; 2 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-zaisanmokuroku,財産目録（徴収猶予・換価の猶予）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/zaisanmokuroku",0f8ce39dd734e7b5e0d689a1a47bc9dc4860d839dfdf6b9e683ec63dd561bd6d,527846,3,789,196,204,6,0,430444,31460,true,reference-only; original PDF 3 pages; measured only visually checked blank page 1-1; 2 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-shushinomeisaisho_001,収支の明細書（徴収猶予・換価の猶予）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/shushinomeisaisho_001",1075892329d759da0d7b197c448b7e8fc3f41bebf7e570759bf8d3d5def6752f,576016,6,877,384,523,2,0,755070,44449,true,reference-only; original PDF 6 pages; measured only visually checked blank pages 1-2; 4 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-kanka-no-yuyo-shinseisho,換価の猶予申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kanka-no-yuyo-shinseisho",1ae8e4ef68f0ab24446ac4fd8842002179b53aa96c7790efb80282d80956fe9e,379537,3,1199,431,389,36,0,786138,51750,true,reference-only; original PDF 3 pages; measured only visually checked blank page 1-1; 2 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-kanka-no-yuyo-encho-shinseisho_001,換価の猶予期間延長申請書,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kanka-no-yuyo-encho-shinseisho_001",e11085041a216ae6ca474c0283dd529cdcc89db0f2116634fad577cf09297783,162091,1,698,173,133,8,0,352772,23697,true,reference-only; original PDF 1 pages; measured only visually checked blank page 1-1; 0 example pages excluded; no full text or geometry distributed; embedded images excluded; OCR and visual review required
+  tax-deferment-kanka-no-yuyo-sonotanozaisanshushizyokyosho,その他の財産収支状況書（換価の猶予）,"https://www.tax.metro.tokyo.lg.jp/documents/d/tax/kanka-no-yuyo-sonotanozaisanshushizyokyosho",a68539632bbd8ba3260ccf97fe048ff75123839f4d275b38839b79d9cb2f6061,213814,2,524,149,204,0,0,334397,22368,true,reference-only; original PDF 2 pages; measured only visually checked blank page 1-1; 1 example pages excluded; no full text or geometry distributed
+```

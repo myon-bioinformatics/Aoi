@@ -3832,6 +3832,38 @@ def _call_argument(text: str, start: int) -> str:
     return text[start:i - 1] if depth == 0 else text[start:]
 
 
+# HTML's script type selection uses exact JavaScript MIME essence matches,
+# not MIME parameter parsing. Keep this declaration classification shared.
+_JS_MIME_TYPES = frozenset((
+    "application/ecmascript", "application/javascript",
+    "application/x-ecmascript", "application/x-javascript",
+    "text/ecmascript", "text/javascript", "text/javascript1.0",
+    "text/javascript1.1", "text/javascript1.2", "text/javascript1.3",
+    "text/javascript1.4", "text/javascript1.5", "text/jscript",
+    "text/livescript", "text/x-ecmascript", "text/x-javascript",
+))
+
+
+def _inline_script_kind(node: _Element) -> str | None:
+    """Classify inline JavaScript source declarations, not execution."""
+    attrs = node.attributes
+    if node.tag != "script" or "src" in attrs:
+        return None
+    if "type" in attrs:
+        value = attrs["type"] or ""
+        if value == "":
+            return "classic"
+        if value.isascii() and value.lower() == "module":
+            return "module"
+        value = value.strip(" \t\r\n\f")
+    else:
+        language = attrs.get("language") or ""
+        if not language:
+            return "classic"
+        value = "text/" + language
+    return "classic" if value.isascii() and value.lower() in _JS_MIME_TYPES else None
+
+
 def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
     """Record helpers defined in more than one inline module script and unrounded custom-property writes.
 
@@ -3846,8 +3878,8 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
     helpers: dict[str, list[int]] = {}
     modules = writes = unrounded = 0
     for index, node in enumerate(n for n in _walk_elements(tree.root) if n.tag == "script" and "src" not in n.attributes):
-        kind = (node.attributes.get("type") or "").strip().lower()
-        if kind not in ("", "module", "text/javascript", "application/javascript"):
+        kind = _inline_script_kind(node)
+        if kind is None:
             continue
         source = _JS_COMMENT.sub("", node.text())
         if kind == "module":

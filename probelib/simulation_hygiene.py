@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from blueprobe import (
-    HtmlTree, _Element, _TextNode, _css_rules, _parse_selector, _selector_list,
+    HtmlTree, _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
     _selector_matches, _walk_elements,
 )
 
@@ -34,7 +34,6 @@ _TOUCH_ACTION_RE = re.compile(
 # The shared rule walker returns complete style bodies, including CSS nesting.
 # Tokens inside quotes or escaped delimiters are not structural delimiters.
 _CSS_BODY_TOKEN_RE = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.|[{}();\[\]]""", re.S)
-_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 _JS_COMMENT_RE = re.compile(r"/\*.*?\*/|(?<!:)//[^\n]*", re.S)
 _RAF_RE = re.compile(r"\brequestAnimationFrame\b")
 _CANCEL_RAF_RE = re.compile(r"\bcancelAnimationFrame\b")
@@ -48,7 +47,7 @@ _HOLLOW_ATTRS = frozenset(
     ("data-hollow", "data-ring", "data-contour", "data-trajectory", "data-arc", "data-orbit", "data-ripple", "data-vector")
 )
 _HOLLOW_CLASS_RE = re.compile(r"(?:ring|contour|zone|capture|arc|trajectory|ripple|vector|hollow)", re.I)
-_STYLE_PROP_RE = re.compile(r"([a-z-]+)\s*:\s*([^;]+)", re.I)
+_STYLE_PROP_RE = re.compile(r"\s*([a-z-]+)\s*:\s*(.+?)\s*(!\s*important)?\s*", re.I | re.S)
 
 _POTENTIAL_FN_RE = re.compile(
     r"\b(?:def|function)\s+(?:magsafe_|compute_?)?"
@@ -91,7 +90,7 @@ def _raw_text(node: _Element) -> str:
 
 
 def _strip_css_comments(text: str) -> str:
-    return _CSS_COMMENT_RE.sub(" ", text)
+    return _CSS_COMMENT.sub(lambda match: " " if match["comment"] else match[0], text)
 
 
 def _strip_js_comments(text: str) -> str:
@@ -100,8 +99,18 @@ def _strip_js_comments(text: str) -> str:
 
 def _parse_style_attr(style: str) -> dict[str, str]:
     props: dict[str, str] = {}
-    for key, val in _STYLE_PROP_RE.findall(_strip_css_comments(style)):
-        props[key.strip().lower()] = val.strip().lower()
+    important: set[str] = set()
+    for declaration in _direct_declarations(_strip_css_comments(style)):
+        match = _STYLE_PROP_RE.fullmatch(declaration)
+        if match is None:
+            continue
+        key, val, priority = match.groups()
+        key = key.lower()
+        if key in important and not priority:
+            continue
+        props[key] = val.strip().lower()
+        if priority:
+            important.add(key)
     return props
 
 

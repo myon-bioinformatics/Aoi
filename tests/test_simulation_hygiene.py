@@ -72,6 +72,48 @@ class SimulationHygieneTests(unittest.TestCase):
         res_auto = audit_simulation_hygiene(auto)
         self.assertEqual(res_auto["signals"], ["missing_stage_touch_action"])
 
+    def test_inline_style_requires_direct_declarations(self) -> None:
+        from html import escape
+
+        for style, expected in (
+            ("touch-action: none", True),
+            ('content: ";touch-action: none;";', False),
+            ('--payload: ";touch-action: none;";', False),
+            ('background: url("data:a;touch-action: none;");', False),
+            ("--touch-action: none;", False),
+            ("touch-action: none !important;", True),
+            ("touch-action: none !important; touch-action: auto;", True),
+            ("touch-action: none; touch-action: auto !important;", False),
+            ('content: "/*"; touch-action: none; content: "*/";', True),
+            ("touch-action: /* comment */ pan-y;", True),
+            ('content: ";touch-action: auto;"; touch-action: none;', True),
+            ('touch-action: none; content: ";touch-action: auto;";', True),
+        ):
+            with self.subTest(style=style):
+                html = (
+                    f'<div data-sim-stage style="{escape(style, quote=True)}">'
+                    '<svg role="img" aria-label="ok"></svg></div>'
+                )
+                result = audit_simulation_hygiene(html)
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
+
+        for style, expected in (
+            ("fill: none !important;", True),
+            ('content: ";fill: none;";', False),
+        ):
+            with self.subTest(style=style):
+                html = (
+                    '<div data-sim-stage style="touch-action: none">'
+                    '<svg role="img" aria-label="ok">'
+                    f'<circle data-ring stroke="black" style="{escape(style, quote=True)}"/>'
+                    '</svg></div>'
+                )
+                result = audit_simulation_hygiene(html)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(result["signals"], [] if expected else ["missing_hollow_shape_fill_none"])
+
     def test_stage_touch_action_requires_matching_selector(self) -> None:
         html = (
             '<section class="wrapper"><div id="stage" class="magsafe-stage" data-sim-stage>'

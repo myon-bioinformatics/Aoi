@@ -108,6 +108,30 @@ def test_names_sources_and_flags():
         an.observe(b"<a></a>")
 
 
+@pytest.mark.parametrize("html,role,name,source", [
+    ('<input type="image" alt="送信 Send">', "button", "送信 Send", "alt"),
+    ('<input type="IMAGE" alt="Image label">', "button", "Image label", "alt"),
+    ('<input type="image" alt="Alt" aria-label="ARIA">', "button", "ARIA", "aria-label"),
+    ('<span id="lab">Reference</span><input type="image" aria-labelledby="lab" alt="Alt">', "button", "Reference", "aria-labelledby"),
+    ('<span id="renamed">Reference</span><input type="image" aria-labelledby="renamed" alt="Alt">', "button", "Reference", "aria-labelledby"),
+    ('<label for="img">Explicit</label><input id="img" type="image" alt="Alt">', "button", "Explicit", "label"),
+    ('<label>Wrapped <input type="image" alt="Alt"></label>', "button", "Wrapped", "label"),
+    ('<input type="image" alt="Alt" title="Title">', "button", "Alt", "alt"),
+    ('<input type="image" alt="" title="Title">', "button", "Title", "title"),
+    ('<input type="image" alt="  送信  Send  ">', "button", "送信 Send", "alt"),
+    ('<input type="image">', "button", "", None),
+    ('<input type="image" alt="   ">', "button", "", None),
+    ('<input type="button" alt="Ignored" value="Value">', "button", "Value", "value"),
+    ('<input type="text" alt="Ignored">', "textbox", "", None),
+    ('<img alt="Photo">', "img", "Photo", "alt"),
+])
+def test_image_input_observes_author_alt_without_changing_name_precedence(html, role, name, source):
+    # Static author evidence only; do not invent a browser-localized Submit fallback.
+    row, = an.observe(html)["records"]
+    assert (row["role"], row["name"], row["name_source"]) == (role, name, source)
+    assert ("empty_name" in row["flags"]) == (not name)
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

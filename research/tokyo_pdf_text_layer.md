@@ -602,3 +602,33 @@ forms[10]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
   "landscape-measures-kanda-structure","措置状況説明書（神田川景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_11","f4be4e0c8e4ee15be1fdc35ef799a601bbaaaad352f282d3bd02bfdf38c0ef09",105776,1,339,41,41,0,0,126188,11839,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
   "landscape-measures-kanda-development","措置状況説明書（神田川景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_12","b0fe10b195d5011233044e3aa6d6ad112bc27fd3f40cd43f1ceee27146c1b728",9947,1,230,36,36,0,0,95489,8577,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
 ```
+
+
+## 2026-12-30 18:15 JST 都市整備局・景観形成基準の措置状況説明書（玉川上水・国分寺崖線・丘陵地、11 PDF）
+
+- [東京都都市整備局ホームページ](https://www.toshiseibi.metro.tokyo.lg.jp/index.html) の景観条例関係様式一覧の3基本軸、建築物・工作物・開発行為、国分寺崖線と丘陵地の土地の開墾等の11原本を取得。全15頁の記載欄は未記入と目視確認。印刷済みの基準・説明と記入値を混同しない。
+- 公式サイトの利用条件を確認し、原PDF・全文・文字座標・枠・画像・個人情報は公開しない。出典、原本SHA256と計測値のみ登録する。
+- 原本750,539 B、15頁、文字6,992、スパン819、描画辞書788、除外画像0、置換文字0。PyMuPDF rawdictの文字ごとの座標・描画辞書を含む抽出構造TOON 2,560,152 B → zlib9 223,325 B、11/11バイト列・解析構造往復一致。
+- 原本の説明・記入欄・必要情報の網羅性と読順、最終表示、公式受理は未判定。枠線の微差と文字欠落を別に扱う。OCR候補・確認済み訂正箇所を区別する。
+- 既登録152原本とのURL/SHA256重複なし、累計163原本の参照候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T18:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
+forms[11]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "landscape-measures-tamagawa-josui-building","措置状況説明書（玉川上水景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_13","33b224133e7d6e729023efe492a1d0a34ecd20659e4fa8559ee9a81644271e47",131468,2,1119,127,119,0,0,403193,35231,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-tamagawa-josui-structure","措置状況説明書（玉川上水景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_14","bd73a15c85ff36173d51b66189525808662afb555ac8214d56521240da5edc35",106445,1,349,46,37,0,0,130550,12172,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-tamagawa-josui-development","措置状況説明書（玉川上水景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_15","3288230767f4ba47bebacbdba02dd41409e07e51ead4e5b922c31188d2c6fb31",10369,1,286,48,42,0,0,119354,10448,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kokubunji-building","措置状況説明書（国分寺崖線景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_16","8c884f7daa65b10f6940a110694c82623f03723b302f2edb787c32d1d1c4aa70",130203,2,1022,113,109,0,0,366387,32828,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kokubunji-structure","措置状況説明書（国分寺崖線景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_17","e67d2bec513981fd8ddf3b6d01d15ebb8306c2539583de3078e471f969e58964",122182,2,663,78,68,0,0,239080,21556,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kokubunji-development","措置状況説明書（国分寺崖線景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_18","bd4bb275fa925e8c9e7f1fa0c91bd7a171ab1f698b3efa250987809349bdf43b",11332,1,469,65,64,0,0,184167,15874,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-kokubunji-land","措置状況説明書（国分寺崖線景観基本軸・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_19","6e79c539b9572c9d3ba37ef7bda38767cf351a265566e79f48d46374fa5dd051",11128,1,416,54,52,0,0,158784,13855,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-hill-building","措置状況説明書（丘陵地景観基本軸・建築物の建築等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_20","0f10b0bd6e87653c7335576d2a3c9c08013f8b80b3a73ed2167bec04c344c46b",107685,2,1061,112,114,0,0,377426,31523,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-hill-structure","措置状況説明書（丘陵地景観基本軸・工作物の建設等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_21","14314f401955bf325eb698b79a8bc4db1e3d3419160fc310321fb9a8a7c61398",98848,1,678,68,69,0,0,236662,20944,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-hill-development","措置状況説明書（丘陵地景観基本軸・開発行為）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_22","3544b147caab3eb711c808e859806e28d965bf9350aa6d65c7f3ef33569fbbe5",10646,1,528,61,67,0,0,196747,16417,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-measures-hill-land","措置状況説明書（丘陵地景観基本軸・土地の開墾・土石の堆積・水面の埋立て等）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_23","886b0f460cbe64d7888a67e8136bfe8ed5d9a2cd404466c2cdd7145b32012dff",10233,1,401,47,47,0,0,147802,12477,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+```

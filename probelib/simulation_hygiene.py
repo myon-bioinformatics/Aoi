@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Dict, List
@@ -18,6 +19,7 @@ from typing import Dict, List
 from blueprobe import (
     _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
     _selector_matches, _static_reference_scope, _walk_elements, _inline_script_kind,
+    _name, _ASCII_ID_SPACE, _ASCII_SPACE,
 )
 
 SIMULATION_HYGIENE_SCHEMA = "blueprobe-simulation-hygiene/1"
@@ -198,15 +200,20 @@ def _is_stage_svg(node: _Element, stage_set: set[int]) -> bool:
     return any(_STAGE_SVG_CLASS_RE.search(cls) for cls in classes)
 
 
-def _has_accessible_svg_name(node: _Element, existing_ids: set[str]) -> bool:
+def _has_accessible_svg_name(node: _Element, ids: dict[str, _Element]) -> bool:
+    # This is the workshop's explicit naming contract, not a computed
+    # browser accessibility tree. A direct label remains acceptable.
     label = (node.attributes.get("aria-label") or "").strip()
     if label:
         return True
-    labelledby = (node.attributes.get("aria-labelledby") or "").strip()
-    if labelledby:
-        refs = labelledby.split()
-        return all(ref in existing_ids for ref in refs)
-    return False
+    labelledby = (node.attributes.get("aria-labelledby") or "").strip(_ASCII_SPACE)
+    if not labelledby:
+        return False
+    refs = _ASCII_ID_SPACE.split(labelledby)
+    if not all(ref in ids for ref in refs):
+        return False
+    name, source = _name(node, "img", ids, {})
+    return bool(name) and source == "aria-labelledby"
 
 
 def _is_hollow_shape_missing_fill_none(node: _Element) -> bool:
@@ -271,10 +278,14 @@ def audit_simulation_hygiene(
     nodes, _, _, _, _ = _static_reference_scope(html)
     elements = [el for _, el in nodes]
     live_elements = set(elements)
-    existing_ids = {
-        el.attributes["id"].strip()
+    # Exact, unique light-tree ID declarations only; do not trim IDs or
+    # silently choose one of several ambiguous reference targets.
+    id_counts = Counter(el.attributes["id"] for el in elements if el.attributes.get("id"))
+    ids = {
+        el.attributes["id"]: el
         for el in elements
-        if (el.attributes.get("id") or "").strip()
+        if el.attributes.get("id") and id_counts[el.attributes["id"]] == 1
+        and not _ASCII_ID_SPACE.search(el.attributes["id"])
     }
 
     style_elements = [el for el in elements if el.tag == "style"]
@@ -341,12 +352,12 @@ def audit_simulation_hygiene(
     stage_svgs = [el for el in elements if _is_stage_svg(el, stage_set)]
     for svg in stage_svgs:
         role = (svg.attributes.get("role") or "").strip().lower()
-        if role != "img" or not _has_accessible_svg_name(svg, existing_ids):
+        if role != "img" or not _has_accessible_svg_name(svg, ids):
             findings.append(
                 {
                     "signal": "missing_stage_svg_a11y",
                     "target": _element_label(svg),
-                    "detail": 'stage SVG requires role="img" and non-empty aria-label or valid aria-labelledby',
+                    "detail": 'stage SVG requires role="img" and non-empty aria-label or uniquely resolved aria-labelledby with non-empty static name evidence',
                 }
             )
         for child in _walk_elements(svg):

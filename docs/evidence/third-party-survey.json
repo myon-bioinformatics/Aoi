@@ -1290,7 +1290,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1999,
+      "attribute_uses": 2009,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1305,7 +1305,7 @@
         "mark.skipif": 24,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 869,
+        "raises": 879,
         "skip": 9
       },
       "by_tree": {
@@ -1337,7 +1337,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 143,
+          "attribute_uses": 150,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1345,12 +1345,12 @@
             "importorskip": 1,
             "mark.parametrize": 33,
             "mark.skipif": 14,
-            "raises": 82,
+            "raises": 89,
             "skip": 1
           },
           "dynamic_import_sites": 0,
-          "files": 18,
-          "import_sites": 22
+          "files": 19,
+          "import_sites": 23
         },
         "nagoyaction": {
           "attribute_uses": 199,
@@ -1367,7 +1367,7 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 448,
+          "attribute_uses": 451,
           "attributes": {
             "UsageError": 2,
             "approx": 131,
@@ -1376,7 +1376,7 @@
             "importorskip": 1,
             "mark.parametrize": 54,
             "mark.skipif": 2,
-            "raises": 241,
+            "raises": 244,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -1465,8 +1465,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 125,
-      "import_sites": 131
+      "files": 126,
+      "import_sites": 132
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2076,6 +2076,16 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_image_entrypoints.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "raises": 7
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_magsafe_curves.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "dragowing"
@@ -2734,7 +2744,7 @@
     {
       "attributes": {
         "fail": 1,
-        "raises": 12,
+        "raises": 15,
         "skip": 1
       },
       "dynamic_lines": [],

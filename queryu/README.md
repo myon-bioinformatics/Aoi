@@ -534,3 +534,22 @@ history = queue_history_diagram_data(queue.status(task_id), queue.history(task_i
 キューペイロード・結果・ワーカー・リーストークンは表示しない。
 キー・ID自体の公開可否は呼出側の責任。最大62事実キー・62観測履歴を
 超える場合は明示的に分割し、欠落や再試行を推測しない。
+
+## 制度・規則の出典版追跡と再検証（`queryulib/source_edition.py`）
+
+`queryulib/source_edition.py` は既存の `queryu.Cache` 来歴と
+`read_json_or_toon` / `dump_json_or_toon` の上で、`(rule_id, edition)` 単位の
+検証済み出典記録（`source-edition/1`）と変更時の再検証（fail-closed）を行う。
+
+- `record_edition()` / `validate_edition_record()`: `Cache` の 200 応答と SHA-256 を検証して版ごとに記録
+- `observe_source()`: 変化を `unchanged` / `revision_only` / `content_changed` / `unavailable` に分類
+- `reverify_edition()` / `reverify_catalog()`: 基準日だけの更新と本文変更を区別し、呼出側の計算例と検証関数を通過するまで `estimate_allowed=False` に倒す（他年分の検証済み版は保持）
+- `save_edition_catalog()` / `load_edition_catalog()`: JSON / TOON の読み書きと検証
+
+HTML の本文抽出（例: `Aoi` の `application_source_watch`）・グラフ表現（`ONTO`）・
+税額や条件の計算は QueRyu に複製せず、呼出側が `extract` と `verifier` で渡す。
+
+```sh
+python3 -S -m unittest discover -s tests -p "test_source_edition.py" -v
+```
+

@@ -441,10 +441,30 @@ except ValueError:
     pass
 else:
     raise AssertionError("over-budget matrix was accepted")
-lim = data["limit"]["rows"]
-assert all(math.isclose(r["value"], math.exp(r["n"] * math.log1p(1/r["n"])), rel_tol=1e-13) for r in lim)
-assert all(a["absolute_error"] > b["absolute_error"] for a, b in zip(lim, lim[1:]))
-assert all(r["value"] < math.e for r in lim)
+limit = data["limit"]
+lim = limit["rows"]
+assert limit["natural_log_reference"] == 1 and limit["reference"] == math.e
+assert limit["scope"] == "numerical_samples_not_proof"
+assert [r["n"] for r in lim] == [1, 2, 4, 8, 16, 32, 64, 128, 1024, 1048576]
+assert all(r["natural_log_n"] == math.log(r["n"]) for r in lim)
+assert all(math.isclose(r["scaled_natural_log"], r["n"] * math.log1p(1/r["n"]), rel_tol=1e-15) for r in lim)
+assert all(r["value"] == math.exp(r["scaled_natural_log"]) for r in lim)
+assert all(r["natural_log_error"] == abs(1 - r["scaled_natural_log"]) for r in lim)
+assert all(r["absolute_error"] == abs(math.e - r["value"]) for r in lim)
+assert all(a["absolute_error"] > b["absolute_error"] and a["natural_log_error"] > b["natural_log_error"]
+           for a, b in zip(lim, lim[1:]))
+assert all(r["value"] < math.e and r["scaled_natural_log"] < 1 for r in lim)
+# Independent high-precision Decimal calculation, including the n where float(1 + 1/n) collapses to 1.
+from decimal import Decimal, localcontext
+with localcontext() as ctx:
+    ctx.prec = 70
+    for row in limit_case([1, 2, 128, 1048576, 10**16])["rows"]:
+        n = Decimal(row["n"])
+        exact_log = n * (1 + 1/n).ln()
+        assert math.isclose(row["scaled_natural_log"], float(exact_log), rel_tol=1e-15)
+        assert math.isclose(row["value"], float(exact_log.exp()), rel_tol=1e-15)
+assert (1 + 1/10**16)**10**16 == 1.0
+assert math.isclose(limit_case([10**16])["rows"][0]["value"], math.e, rel_tol=1e-15)
 for invalid in (0, -1, True):
     try:
         limit_case([invalid])
@@ -503,8 +523,12 @@ specs = [
                             title="Cumulative product", x_title="term", y_title="product"), "Cumulative product"),
     (dragowing.matrix_figure(["1","2","3"], ["1","2","3"], matrix["rows"][0]["approximation"],
                             title="Rank 1", color_range=(0,4)), "Rank 1"),
-    (dragowing.series_figure([r["n"] for r in lim], [r["absolute_error"] for r in lim],
-                            title="Limit error", x_title="n", y_title="error"), "Limit error"),
+    (dragowing.series_figure([r["natural_log_n"] for r in lim], [r["scaled_natural_log"] for r in lim],
+                            title="Natural-log limit", x_title="ln n", y_title="n ln(1+1/n)",
+                            y_guides=[1, 1, 1]), "Natural-log limit"),
+    (dragowing.series_figure([r["natural_log_n"] for r in lim], [r["value"] for r in lim],
+                            title="Exponentiated limit", x_title="ln n", y_title="exp",
+                            y_guides=[math.e, math.e, math.e]), "Exponentiated limit"),
     (dragowing.series_figure([r["temperature_k"] for r in phys["rows"]],
                             [r["energy_per_spin_j"]/phys["energy_scale_j"] for r in phys["rows"]],
                             title="Ising energy", x_title="T [K]", y_title="U/N [10^-21 J]"), "U/N [10^-21 J]"),

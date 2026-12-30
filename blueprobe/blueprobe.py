@@ -1771,20 +1771,23 @@ def _accessibility_nodes(html: str):
     # Inherited explicit hidden, ARIA-hidden and closed-details ancestry are
     # distinct. A direct summary bypasses only its immediate closed details,
     # not an outer closed details or an explicit hidden attribute.
-    ancestors = [(tree.root, False, False, False)]
+    # Keep preorder indices, but exclude parsed descendants of inert/raw-text
+    # elements from live names, labels and headings (same scope as IDREFs).
+    ancestors = [(tree.root, False, False, False, False)]
     for node in _walk_elements(tree.root):
         while ancestors[-1][0] is not node.parent:
             ancestors.pop()
-        parent, hidden, aria_hidden, closed_above_parent = ancestors[-1]
+        parent, hidden, aria_hidden, closed_above_parent, inert = ancestors[-1]
+        inert = inert or parent.tag in _REFERENCE_INERT
         hidden = hidden or "hidden" in node.attributes
         aria_hidden = aria_hidden or node.attributes.get("aria-hidden") == "true"
         parent_closed = parent.tag == "details" and "open" not in parent.attributes
         effective_hidden = hidden or closed_above_parent or (parent_closed and node.tag != "summary")
-        visibility.append(int(effective_hidden) | (int(aria_hidden) << 1))
+        visibility.append(int(effective_hidden) | (int(aria_hidden) << 1) | (int(inert) << 2))
         if node.children:
-            ancestors.append((node, hidden, aria_hidden, closed_above_parent or parent_closed))
+            ancestors.append((node, hidden, aria_hidden, closed_above_parent or parent_closed, inert))
         nodes.append(node)
-        if node.attributes.get("id"):
+        if not inert and node.attributes.get("id"):
             ids[node.attributes["id"]] = node
     return nodes, ids, visibility
 
@@ -1803,9 +1806,12 @@ def _names_observe(html: str, url: str | None = None) -> dict:
 
 
 def _names_from_nodes(nodes, ids, visibility, url):
-    labels = {n.attributes["for"]: n for n in nodes if n.tag == "label" and n.attributes.get("for")}
+    labels = {n.attributes["for"]: n for index, n in enumerate(nodes)
+              if not visibility[index] & 4 and n.tag == "label" and n.attributes.get("for")}
     report = new_report()
     for index, node in enumerate(nodes):
+        if visibility[index] & 4:
+            continue
         role = _role(node)
         if role is None:
             if node.tag == "img":
@@ -2040,6 +2046,8 @@ def _headings_from_nodes(nodes, ids, visibility, url):
     has_main_landmark = False
 
     for index, node in enumerate(nodes):
+        if visibility[index] & 4:
+            continue
         is_hidden = bool(visibility[index])
 
         # Check if node is a landmark

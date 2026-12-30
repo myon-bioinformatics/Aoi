@@ -1,0 +1,350 @@
+"""Static hygiene checks for interactive simulation workshops (stdlib only).
+
+Inspects saved HTML plus optional external CSS/JS sources via ``blueprobe.HtmlTree``
+for mobile gesture safety, animation-loop cleanup/reduced-motion handling, stage SVG
+accessibility and hollow-shape fill declarations, and math/integration boundary
+violations across ``portfolio`` / ``ui`` / ``provider`` layers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Dict, List
+
+from blueprobe import HtmlTree, _Element, _TextNode, _walk_elements
+
+SIMULATION_HYGIENE_SCHEMA = "blueprobe-simulation-hygiene/1"
+VALID_LAYERS = frozenset(("portfolio", "ui", "provider"))
+_RESTRICTED_LAYERS = frozenset(("portfolio", "ui"))
+
+_STAGE_ATTRS = frozenset(("data-sim-stage", "data-drag", "data-draggable", "data-drag-target", "data-pointer-drag"))
+_STAGE_CLASS_RE = re.compile(r"(?:^|-)(?:sim|drag|magsafe)-stage$|^draggable-stage$", re.I)
+_STAGE_SVG_CLASS_RE = re.compile(r"(?:stage|magsafe|simulation)", re.I)
+_ALLOWED_TOUCH_ACTIONS = frozenset(("none", "pan-x", "pan-y", "manipulation", "pinch-zoom"))
+_TOUCH_ACTION_RE = re.compile(r"\btouch-action\s*:\s*([a-z0-9-]+(?:\s+[a-z0-9-]+)*)", re.I)
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_JS_COMMENT_RE = re.compile(r"/\*.*?\*/|(?<!:)//[^\n]*", re.S)
+_CSS_RULE_RE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+_RAF_RE = re.compile(r"\brequestAnimationFrame\b")
+_CANCEL_RAF_RE = re.compile(r"\bcancelAnimationFrame\b")
+_REDUCED_MOTION_RE = re.compile(r"prefers-reduced-motion", re.I)
+_UNMOUNT_CUE_RE = re.compile(
+    r"\b(?:unmount|cleanup|dispose|destroy|disconnectedCallback|pagehide|beforeunload|AbortController|abort)\b"
+    r"|return\s*\(\s*\)\s*=>|return\s+function\b"
+)
+_HOLLOW_TAGS = frozenset(("circle", "ellipse", "path", "polygon", "polyline", "rect"))
+_HOLLOW_ATTRS = frozenset(
+    ("data-hollow", "data-ring", "data-contour", "data-trajectory", "data-arc", "data-orbit", "data-ripple", "data-vector")
+)
+_HOLLOW_CLASS_RE = re.compile(r"(?:ring|contour|zone|capture|arc|trajectory|ripple|vector|hollow)", re.I)
+_STYLE_PROP_RE = re.compile(r"([a-z-]+)\s*:\s*([^;]+)", re.I)
+
+_POTENTIAL_FN_RE = re.compile(
+    r"\b(?:def|function)\s+(?:magsafe_|compute_?)?"
+    r"(?:effective_?potential|magnetic_?potential|ring_?potential|alignment_?torque|magsafe_?gradient)\b",
+    re.I,
+)
+_INTEGRATOR_RE = re.compile(
+    r"\b(?:rk4|runge_?kutta|verlet|symplectic_?euler|euler_?step|integrate_?step)\b"
+    r"|\b(?:vx|vy|vr|omega|vel_?[xyr]?)\s*\+=\s*[^;\n]*\*\s*dt\b",
+    re.I,
+)
+_RADIAL_EXP_RE = re.compile(r"\bMath\.exp\s*\(")
+_ANGULAR_TRIG_RE = re.compile(r"\bMath\.(?:cos|sin)\s*\(")
+_POTENTIAL_HINT_RE = re.compile(r"\b(?:potential|torque|u_?radial|u_?align)\b", re.I)
+
+
+def _validate_str_sequence(value: object, name: str) -> list[str]:
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise ValueError(f"{name} must be a sequence of strings")
+    items: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise ValueError(f"{name} items must be strings")
+        items.append(item)
+    return items
+
+
+def _element_label(node: _Element) -> str:
+    el_id = (node.attributes.get("id") or "").strip()
+    if el_id:
+        return f"<{node.tag}#{el_id}>"
+    classes = (node.attributes.get("class") or "").split()
+    if classes:
+        return f"<{node.tag}.{'.'.join(classes[:2])}>"
+    return f"<{node.tag}>"
+
+
+def _raw_text(node: _Element) -> str:
+    return "".join(child.data for child in node.children if isinstance(child, _TextNode))
+
+
+def _strip_css_comments(text: str) -> str:
+    return _CSS_COMMENT_RE.sub(" ", text)
+
+
+def _strip_js_comments(text: str) -> str:
+    return _JS_COMMENT_RE.sub(" ", text)
+
+
+def _parse_style_attr(style: str) -> dict[str, str]:
+    props: dict[str, str] = {}
+    for key, val in _STYLE_PROP_RE.findall(_strip_css_comments(style)):
+        props[key.strip().lower()] = val.strip().lower()
+    return props
+
+
+def _is_touch_action_controlled(value: str) -> bool:
+    tokens = value.strip().lower().split()
+    if not tokens or "auto" in tokens:
+        return False
+    return all(token in _ALLOWED_TOUCH_ACTIONS for token in tokens)
+
+
+def _is_stage_element(node: _Element) -> bool:
+    if any(attr in node.attributes for attr in _STAGE_ATTRS):
+        return True
+    if (node.attributes.get("draggable") or "").strip().lower() == "true":
+        return True
+    classes = (node.attributes.get("class") or "").split()
+    return any(_STAGE_CLASS_RE.search(cls) for cls in classes)
+
+
+def _selector_targets_stage(selector: str, node: _Element) -> bool:
+    el_id = (node.attributes.get("id") or "").strip()
+    classes = (node.attributes.get("class") or "").split()
+    for part in selector.split(","):
+        candidate = part.strip()
+        if not candidate:
+            continue
+        if el_id and re.search(rf"#{re.escape(el_id)}(?![A-Za-z0-9_-])", candidate):
+            return True
+        if any(re.search(rf"\.{re.escape(cls)}(?![A-Za-z0-9_-])", candidate) for cls in classes):
+            return True
+        if any(
+            attr in node.attributes and f"[{attr}]" in candidate
+            for attr in _STAGE_ATTRS
+        ):
+            return True
+    return False
+
+
+def _has_touch_action_control(node: _Element, css_rules: list[tuple[str, str]]) -> bool:
+    inline = _parse_style_attr(node.attributes.get("style") or "")
+    if "touch-action" in inline:
+        return _is_touch_action_controlled(inline["touch-action"])
+    for selector, body in css_rules:
+        if not _selector_targets_stage(selector, node):
+            continue
+        match = _TOUCH_ACTION_RE.search(body)
+        if match and _is_touch_action_controlled(match.group(1)):
+            return True
+    return False
+
+
+def _has_stage_ancestor(node: _Element, stage_set: set[int]) -> bool:
+    current = node.parent
+    while current is not None:
+        if id(current) in stage_set:
+            return True
+        current = current.parent
+    return False
+
+
+def _is_stage_svg(node: _Element, stage_set: set[int]) -> bool:
+    if node.tag != "svg":
+        return False
+    if id(node) in stage_set or _has_stage_ancestor(node, stage_set):
+        return True
+    classes = (node.attributes.get("class") or "").split()
+    return any(_STAGE_SVG_CLASS_RE.search(cls) for cls in classes)
+
+
+def _has_accessible_svg_name(node: _Element, existing_ids: set[str]) -> bool:
+    label = (node.attributes.get("aria-label") or "").strip()
+    if label:
+        return True
+    labelledby = (node.attributes.get("aria-labelledby") or "").strip()
+    if labelledby:
+        refs = labelledby.split()
+        return all(ref in existing_ids for ref in refs)
+    return False
+
+
+def _is_hollow_shape_missing_fill_none(node: _Element) -> bool:
+    if node.tag not in _HOLLOW_TAGS:
+        return False
+    inline = _parse_style_attr(node.attributes.get("style") or "")
+    stroke_val = (node.attributes.get("stroke") or inline.get("stroke") or "").strip().lower()
+    if not stroke_val or stroke_val == "none":
+        return False
+    has_fill_attr = "fill" in node.attributes
+    has_fill_style = "fill" in inline
+    fill_val = (node.attributes.get("fill") or inline.get("fill") or "").strip().lower()
+    if fill_val == "none":
+        return False
+    classes = (node.attributes.get("class") or "").split()
+    marked_hollow = (
+        any(attr in node.attributes for attr in _HOLLOW_ATTRS)
+        or any(_HOLLOW_CLASS_RE.search(cls) for cls in classes)
+    )
+    if marked_hollow:
+        return True
+    if node.tag in ("polyline", "path") and not has_fill_attr and not has_fill_style:
+        return True
+    return False
+
+
+def _check_math_boundary(stripped_scripts: str) -> str | None:
+    match = _POTENTIAL_FN_RE.search(stripped_scripts)
+    if match:
+        return f"potential/torque solver '{match.group(0)}' belongs in Aoi/FFSS"
+    match = _INTEGRATOR_RE.search(stripped_scripts)
+    if match:
+        return f"time integration logic '{match.group(0)}' belongs in FluidFullSpeedSimulation"
+    if (
+        _RADIAL_EXP_RE.search(stripped_scripts)
+        and _ANGULAR_TRIG_RE.search(stripped_scripts)
+        and _POTENTIAL_HINT_RE.search(stripped_scripts)
+    ):
+        return "inline radial/angular potential formula belongs in Aoi"
+    return None
+
+
+def audit_simulation_hygiene(
+    html: str,
+    *,
+    scripts: Sequence[str] = (),
+    styles: Sequence[str] = (),
+    layer: str | None = None,
+) -> Dict[str, object]:
+    """Audit simulation workshop HTML/CSS/JS statically and return structured findings."""
+    if not isinstance(html, str):
+        raise ValueError("html must be a string")
+    extra_scripts = _validate_str_sequence(scripts, "scripts")
+    extra_styles = _validate_str_sequence(styles, "styles")
+    if layer is not None and layer not in VALID_LAYERS:
+        raise ValueError(f"layer must be None or one of {sorted(VALID_LAYERS)}")
+
+    tree = HtmlTree(html)
+    elements = list(_walk_elements(tree.root))
+    existing_ids = {
+        el.attributes["id"].strip()
+        for el in elements
+        if (el.attributes.get("id") or "").strip()
+    }
+
+    all_styles = [_raw_text(el) for el in elements if el.tag == "style"] + extra_styles
+    stripped_styles = _strip_css_comments("\n".join(all_styles))
+    css_rules = _CSS_RULE_RE.findall(stripped_styles)
+
+    all_scripts = [_raw_text(el) for el in elements if el.tag == "script"] + extra_scripts
+    stripped_scripts = _strip_js_comments("\n".join(all_scripts))
+
+    findings: List[Dict[str, str]] = []
+
+    stages = [el for el in elements if _is_stage_element(el)]
+    stage_set = {id(el) for el in stages}
+    for stage in stages:
+        if not _has_touch_action_control(stage, css_rules):
+            findings.append(
+                {
+                    "signal": "missing_stage_touch_action",
+                    "target": _element_label(stage),
+                    "detail": "draggable/stage element lacks intentional touch-action (e.g. touch-action: none)",
+                }
+            )
+
+    raf_detected = bool(_RAF_RE.search(stripped_scripts))
+    if raf_detected:
+        if not _REDUCED_MOTION_RE.search(stripped_scripts) and not _REDUCED_MOTION_RE.search(stripped_styles):
+            findings.append(
+                {
+                    "signal": "missing_reduced_motion_guard",
+                    "target": "script",
+                    "detail": "requestAnimationFrame loop lacks prefers-reduced-motion handling",
+                }
+            )
+        if not (_CANCEL_RAF_RE.search(stripped_scripts) and _UNMOUNT_CUE_RE.search(stripped_scripts)):
+            findings.append(
+                {
+                    "signal": "missing_raf_cancel_on_unmount",
+                    "target": "script",
+                    "detail": "requestAnimationFrame loop lacks cancelAnimationFrame paired with unmount/cleanup handling",
+                }
+            )
+
+    stage_svgs = [el for el in elements if _is_stage_svg(el, stage_set)]
+    for svg in stage_svgs:
+        role = (svg.attributes.get("role") or "").strip().lower()
+        if role != "img" or not _has_accessible_svg_name(svg, existing_ids):
+            findings.append(
+                {
+                    "signal": "missing_stage_svg_a11y",
+                    "target": _element_label(svg),
+                    "detail": 'stage SVG requires role="img" and non-empty aria-label or valid aria-labelledby',
+                }
+            )
+        for child in _walk_elements(svg):
+            if _is_hollow_shape_missing_fill_none(child):
+                findings.append(
+                    {
+                        "signal": "missing_hollow_shape_fill_none",
+                        "target": _element_label(child),
+                        "detail": 'hollow stroked SVG shape must explicitly specify fill="none"',
+                    }
+                )
+
+    if layer in _RESTRICTED_LAYERS:
+        violation = _check_math_boundary(stripped_scripts)
+        if violation is not None:
+            findings.append(
+                {
+                    "signal": "simulation_math_boundary_violation",
+                    "target": layer,
+                    "detail": violation,
+                }
+            )
+
+    return {
+        "schema": SIMULATION_HYGIENE_SCHEMA,
+        "layer": layer,
+        "ok": len(findings) == 0,
+        "signals": sorted({item["signal"] for item in findings}),
+        "findings": findings,
+        "counts": {
+            "stages": len(stages),
+            "stage_svgs": len(stage_svgs),
+            "raf_detected": raf_detected,
+            "findings": len(findings),
+        },
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m probelib.simulation_hygiene",
+        description="Static hygiene audit for simulation workshop HTML/CSS/JS (#185).",
+    )
+    parser.add_argument("html", type=Path, help="Path to HTML file to inspect.")
+    parser.add_argument("--script", action="append", type=Path, default=[], help="External JS/source file.")
+    parser.add_argument("--style", action="append", type=Path, default=[], help="External CSS file.")
+    parser.add_argument("--layer", choices=sorted(VALID_LAYERS), default=None, help="Ownership layer to audit.")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    result = audit_simulation_hygiene(
+        args.html.read_text(encoding="utf-8"),
+        scripts=[path.read_text(encoding="utf-8") for path in args.script],
+        styles=[path.read_text(encoding="utf-8") for path in args.style],
+        layer=args.layer,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

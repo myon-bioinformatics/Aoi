@@ -1,0 +1,166 @@
+"""Unit tests for probelib.simulation_hygiene (BlueProbe#185)."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+from probelib.simulation_hygiene import SIMULATION_HYGIENE_SCHEMA, audit_simulation_hygiene, main
+
+CLEAN_HTML = """<!doctype html>
+<html lang="ja">
+<head>
+  <style>.magsafe-stage { touch-action: none; }</style>
+</head>
+<body>
+  <h2 id="stage-heading">MagSafe 整列モデル</h2>
+  <div class="magsafe-stage" data-sim-stage>
+    <svg class="magsafe-svg" role="img" aria-label="MagSafe 磁気リングと整列状態" viewBox="0 0 120 120">
+      <circle class="magsafe-ring" cx="60" cy="60" r="26" stroke="#38bdf8" fill="none"></circle>
+      <path class="magsafe-arc" d="M 30 60 A 30 30 0 0 1 90 60" stroke="#f59e0b" fill="none"></path>
+      <circle cx="60" cy="60" r="4" fill="#0ea5e9"></circle>
+    </svg>
+  </div>
+</body>
+</html>
+"""
+
+CLEAN_SCRIPT = """
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let rafId = 0;
+function tick() {
+  if (!reduced) {
+    rafId = requestAnimationFrame(tick);
+  }
+}
+export function unmount() {
+  cancelAnimationFrame(rafId);
+}
+"""
+
+
+class SimulationHygieneTests(unittest.TestCase):
+    def test_clean_magsafe_fixture_passes(self) -> None:
+        result = audit_simulation_hygiene(CLEAN_HTML, scripts=[CLEAN_SCRIPT], layer="ui")
+        self.assertEqual(result["schema"], SIMULATION_HYGIENE_SCHEMA)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["signals"], [])
+        self.assertEqual(result["counts"], {"stages": 1, "stage_svgs": 1, "raf_detected": True, "findings": 0})
+
+    def test_inline_touch_action_and_aria_labelledby_pass(self) -> None:
+        html = """
+        <h3 id="sim-title">磁気リング</h3>
+        <div data-drag style="touch-action: pan-y">
+          <svg role="img" aria-labelledby="sim-title">
+            <circle data-ring stroke="#333" style="fill: none"></circle>
+          </svg>
+        </div>
+        """
+        result = audit_simulation_hygiene(html, layer="portfolio")
+        self.assertTrue(result["ok"], result)
+
+    def test_missing_or_auto_touch_action_flagged(self) -> None:
+        missing = '<div class="magsafe-stage"><svg role="img" aria-label="ok"></svg></div>'
+        res_missing = audit_simulation_hygiene(missing)
+        self.assertEqual(res_missing["signals"], ["missing_stage_touch_action"])
+
+        auto = '<div data-sim-stage style="touch-action: auto"><svg role="img" aria-label="ok"></svg></div>'
+        res_auto = audit_simulation_hygiene(auto)
+        self.assertEqual(res_auto["signals"], ["missing_stage_touch_action"])
+
+    def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
+        html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
+        res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])
+        self.assertEqual(
+            res_both["signals"],
+            ["missing_raf_cancel_on_unmount", "missing_reduced_motion_guard"],
+        )
+
+        # Commented-out requestAnimationFrame must not trigger false positives.
+        res_comment = audit_simulation_hygiene(
+            html,
+            scripts=["// requestAnimationFrame(loop)\n/* requestAnimationFrame(x) */"],
+        )
+        self.assertTrue(res_comment["ok"], res_comment)
+
+        # CSS prefers-reduced-motion satisfies the reduced-motion guard.
+        res_css_guard = audit_simulation_hygiene(
+            html,
+            styles=["@media (prefers-reduced-motion: reduce) { .magsafe-stage { animation: none; } }"],
+            scripts=["let id = requestAnimationFrame(f); function cleanup(){ cancelAnimationFrame(id); }"],
+        )
+        self.assertTrue(res_css_guard["ok"], res_css_guard)
+
+    def test_stage_svg_a11y_and_dangling_labelledby(self) -> None:
+        no_role = '<div data-sim-stage style="touch-action: none"><svg aria-label="ok"></svg></div>'
+        self.assertEqual(audit_simulation_hygiene(no_role)["signals"], ["missing_stage_svg_a11y"])
+
+        no_name = '<div data-sim-stage style="touch-action: none"><svg role="img"></svg></div>'
+        self.assertEqual(audit_simulation_hygiene(no_name)["signals"], ["missing_stage_svg_a11y"])
+
+        dangling = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-labelledby="missing"></svg></div>'
+        self.assertEqual(audit_simulation_hygiene(dangling)["signals"], ["missing_stage_svg_a11y"])
+
+    def test_hollow_shape_requires_explicit_fill_none(self) -> None:
+        html = """
+        <div data-sim-stage style="touch-action: none">
+          <svg role="img" aria-label="MagSafe">
+            <circle class="magsafe-ring" cx="10" cy="10" r="8" stroke="#38bdf8"></circle>
+            <path d="M 0 0 L 10 10" stroke="#f59e0b"></path>
+          </svg>
+        </div>
+        """
+        result = audit_simulation_hygiene(html)
+        self.assertEqual(result["signals"], ["missing_hollow_shape_fill_none"])
+        self.assertEqual(result["counts"]["findings"], 2)
+
+    def test_math_boundary_enforced_only_on_portfolio_and_ui_layers(self) -> None:
+        potential_js = "function compute_effective_potential(r, theta) { return -Math.exp(-r*r) * Math.cos(theta); }"
+        integrator_js = "function rk4(y, dt) { return y + dt; }"
+        euler_js = "vx += ax * dt;"
+        for script in (potential_js, integrator_js, euler_js):
+            for layer in ("portfolio", "ui"):
+                with self.subTest(layer=layer, script=script):
+                    res = audit_simulation_hygiene(CLEAN_HTML, scripts=[script], layer=layer)
+                    self.assertEqual(res["signals"], ["simulation_math_boundary_violation"])
+            self.assertTrue(audit_simulation_hygiene(CLEAN_HTML, scripts=[script], layer="provider")["ok"])
+            self.assertTrue(audit_simulation_hygiene(CLEAN_HTML, scripts=[script], layer=None)["ok"])
+
+    def test_invalid_inputs_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            audit_simulation_hygiene(123)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            audit_simulation_hygiene(CLEAN_HTML, scripts="not-a-sequence")
+        with self.assertRaises(ValueError):
+            audit_simulation_hygiene(CLEAN_HTML, styles=[1])  # type: ignore[list-item]
+        with self.assertRaises(ValueError):
+            audit_simulation_hygiene(CLEAN_HTML, layer="unknown")
+
+    def test_cli_exit_codes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_html = Path(tmp) / "ok.html"
+            ok_js = Path(tmp) / "ok.js"
+            bad_html = Path(tmp) / "bad.html"
+            ok_html.write_text(CLEAN_HTML, encoding="utf-8")
+            ok_js.write_text(CLEAN_SCRIPT, encoding="utf-8")
+            bad_html.write_text('<div class="magsafe-stage"><svg></svg></div>', encoding="utf-8")
+
+            buf = StringIO()
+            with redirect_stdout(buf):
+                rc_ok = main([str(ok_html), "--script", str(ok_js), "--layer", "ui"])
+            self.assertEqual(rc_ok, 0)
+            self.assertTrue(json.loads(buf.getvalue())["ok"])
+
+            buf_bad = StringIO()
+            with redirect_stdout(buf_bad):
+                rc_bad = main([str(bad_html), "--layer", "portfolio"])
+            self.assertEqual(rc_bad, 1)
+            self.assertFalse(json.loads(buf_bad.getvalue())["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

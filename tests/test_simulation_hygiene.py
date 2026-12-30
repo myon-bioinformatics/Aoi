@@ -70,6 +70,42 @@ class SimulationHygieneTests(unittest.TestCase):
                     ["missing_raf_cancel_on_unmount", "missing_reduced_motion_guard"] if expected else []
                 ))
 
+    def test_inline_script_inert_scope_and_source_indexes(self) -> None:
+        source = (
+            'requestAnimationFrame(loop);\n'
+            'function helper() {}\n'
+            'node.style.setProperty("--x", 1);'
+        )
+        script = f'<script type="module">{source}</script>'
+        for container in (
+            "template", "noscript", "iframe", "noembed", "noframes",
+            "textarea", "title", "xmp", "plaintext",
+        ):
+            with self.subTest(container=container):
+                # Saved light-tree approximation, not a claim of browser execution.
+                html = f"<{container}>{script}</{container}>"
+                report = observe_inline_scripts(html)
+                self.assertEqual(report["module_scripts"], 0)
+                self.assertEqual(report["set_property_calls"], 0)
+                self.assertEqual(report["records"], [])
+                self.assertFalse(audit_simulation_hygiene(html)["counts"]["raf_detected"])
+
+        html = f"<template><div><template>{script}</template></div></template>{script}"
+        report = observe_inline_scripts(html)
+        self.assertEqual(report["module_scripts"], 1)
+        self.assertEqual(report["set_property_calls"], 1)
+        self.assertEqual(report["duplicate_helpers"], [])
+        self.assertEqual(report["records"][0]["script"], 1)
+        self.assertTrue(audit_simulation_hygiene(html)["counts"]["raf_detected"])
+
+        report = observe_inline_scripts(script + html)
+        self.assertEqual(report["module_scripts"], 2)
+        self.assertEqual(report["set_property_calls"], 2)
+        self.assertEqual([row["script"] for row in report["records"]], [0, 2])
+        self.assertEqual(report["duplicate_helpers"], [
+            {"name": "helper", "count": 2, "scripts": [0, 2]},
+        ])
+
     def test_data_block_cannot_supply_raf_guards(self) -> None:
         loop = "<script>requestAnimationFrame(loop);</script>"
         guards = 'matchMedia("prefers-reduced-motion"); function cleanup(){cancelAnimationFrame(id);}'

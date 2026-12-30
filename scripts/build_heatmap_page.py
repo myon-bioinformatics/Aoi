@@ -919,8 +919,10 @@ SCRIPT = r"""(() => {
     const th = (text, attrs = {}) => { const cell = document.createElement("th"); cell.textContent = text; Object.assign(cell, attrs); return cell; };
     // 🏷️ a name is typed where it stands (the corner is the table's): Enter or leaving keeps it, Esc puts it back
     const names = sheetNames();
-    const named = (kind, index, label, attrs) => {
-      const now = kind === "name" ? names.name : names[kind][index], cell = th(now, attrs);
+    // (an unnamed one of a table with no names shows the number the figure's axis shows; typing starts from the empty name)
+    const named = (kind, index, label, attrs, shown) => {
+      const now = kind === "name" ? names.name : names[kind][index], cell = th(now || shown, attrs);
+      if (!now && shown) cell.onfocus = () => { cell.textContent = ""; };
       cell.contentEditable = "plaintext-only";
       cell.dataset.name = kind;
       cell.setAttribute("aria-label", label);
@@ -932,19 +934,19 @@ SCRIPT = r"""(() => {
       };
       cell.onblur = () => {
         const typed = cell.textContent.trim();
-        cell.textContent = now;
+        cell.textContent = now || shown;
         if (typed !== now) renameSheet(kind, index, typed);
       };
       return cell;
     };
     const letters = document.createElement("tr"), labels = document.createElement("tr");
     letters.append(th(""), th(""));
-    labels.append(th(""), named("name", 0, "表の名前", { scope: "col" }));
-    data.xlabels.forEach((_, x) => {
+    labels.append(th(""), named("name", 0, "表の名前", { scope: "col" }, ""));
+    data.xlabels.forEach((xl, x) => {
       const [r, c] = original(0, x), mark = transpose ? String(r + 1) : colName(c);
       const ref = th(mark); ref.dataset.ref = "";
       letters.append(ref);
-      labels.append(named(transpose ? "y" : "x", transpose ? r : c, mark + " の名前", { scope: "col" }));
+      labels.append(named(transpose ? "y" : "x", transpose ? r : c, mark + " の名前", { scope: "col" }, String(xl)));
     });
     const thead = document.createElement("thead");
     thead.append(letters, labels);
@@ -954,7 +956,7 @@ SCRIPT = r"""(() => {
       const tr = document.createElement("tr");
       const [r0, c0] = original(y, 0), mark = transpose ? colName(c0) : String(r0 + 1);
       const ref = th(mark); ref.dataset.ref = "";
-      tr.append(ref, named(transpose ? "x" : "y", transpose ? c0 : r0, mark + " の名前", { scope: "row" }));
+      tr.append(ref, named(transpose ? "x" : "y", transpose ? c0 : r0, mark + " の名前", { scope: "row" }, String(data.ylabels[y])));
       row.forEach((val, x) => {
         const [r, c] = original(y, x), written = sheet.raw[r][c];
         const shown = held && isFormula(written) ? held : val === null ? "欠測" : String(val);

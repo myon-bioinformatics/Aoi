@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/SakAnalytics.md",
       "destination": "AGENTS.md",
-      "blob_sha": "37548ce4ab1636fdeb73931eef338056bf965bde",
-      "sha256": "15cd26816b6c2658cc25d4b4d842e76ac3923c287d9e2415fb4eca875d3d8725"
+      "blob_sha": "aeddceaaa301f0f7c5bf2f76ac3418fefab6e0b4",
+      "sha256": "9520765c9ef158e795ec2527f0260cdc885b19036f9465f1c71d6d79556da2e9"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",

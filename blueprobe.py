@@ -1720,7 +1720,7 @@ def _name(node, role, ids, labels, *, referenced=False):
             wrapper = wrapper.parent
         if label is not None and _text(label, ids):
             return _text(label, ids), "label"
-    if node.tag == "img" and (attrs.get("alt") or "").strip():
+    if (node.tag == "img" or (node.tag == "input" and (attrs.get("type") or "").lower() == "image")) and (attrs.get("alt") or "").strip():
         return _flat(attrs["alt"]), "alt"
     if referenced or role in _NAME_FROM_CONTENT or node.tag == "button":
         text = _text(node, ids)

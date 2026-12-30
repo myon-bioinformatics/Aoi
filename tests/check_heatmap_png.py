@@ -129,7 +129,20 @@ async () => {
   document.querySelector("#add-row").click();
   await worked();
   if (document.querySelector("#stats .ui-stat-value").textContent !== "3 × 2" ||
-      document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2\n,") throw Error("➕ row failed: " + document.querySelector("#source").value);
+      document.querySelector("#source").value !== "=B1*3,2\n,\n3,=A1+B1*2") throw Error("➕ row failed: " + document.querySelector("#source").value);   // after 🎯 A1
+  const lastTd = [...document.querySelectorAll("#data-table td[contenteditable]")].at(-1);
+  lastTd.focus();                                             // 🎯 B3: ➖ takes that row away again
+  lastTd.blur();
+  document.querySelector("#del-row").click();
+  await worked();
+  if (document.querySelector("#source").value !== "=B1*3,2\n,") throw Error("➖ row failed: " + document.querySelector("#source").value);
+  const corner = document.querySelector("#data-table th[data-name=name]");
+  corner.focus();
+  corner.textContent = "出欠";
+  corner.blur();
+  await worked();
+  if (JSON.parse(document.querySelector("#source").value).name !== "出欠" || document.querySelector("#data-table th[data-name=name]").textContent !== "出欠")
+    throw Error("🏷️ table name failed: " + document.querySelector("#source").value);
 
   const originalMatrix = {z: [[1, null, "=A1+2"], [4, 5, 6]], x: ["朝", "昼", "夜"], y: ["月", "火"]};
   document.querySelector("#source").value = JSON.stringify(originalMatrix);

@@ -74,7 +74,8 @@ class ObservableChoice:
             unknown = True
         return 'unknown' if unknown else 'true'
 
-    def query(self, active, observed):
+    def query(self, active, observed, *, skip=0, costs=None, settle=False):
+        """Compatible classes with their truth, and the next observation (see next_probe for the options)."""
         self._mask(active)
         self._mask(observed)
         active &= observed  # garbage in unobserved bits has no evidential value
@@ -96,24 +97,63 @@ class ObservableChoice:
         return dict(status='rejected' if not indices else 'unique' if len(indices)==1 else 'ambiguous',
                     candidates=[dict(name=self.prototypes[i].name, truth=state) for i,state in survivors],
                     bit_tests=tests, candidates_evaluated=len(ids),
-                    next_probe=self.next_probe(indices, active, observed))
+                    next_probe=self.next_probe(indices, active, observed, skip=skip, costs=costs, settle=settle))
 
-    def next_probe(self, indices, active, observed):
-        """Greedy minimax candidate counts, including don't-care survivors.
+    def next_probe(self, indices, active, observed, *, skip=0, costs=None, settle=False):
+        """Greedy one-step choice of the next observation.
+
+        By default: minimax candidate counts, including don't-care survivors,
+        over the bits that drop a candidate whichever value is observed.
+        settle=True is for candidates that do not exclude one another. It
+        counts the candidates left 'unknown' rather than the survivors, and
+        admits a bit as soon as one of its values decides a candidate (true or
+        false), since such observations mostly decide on one side only. A
+        single undecided candidate is then still worth an observation.
+        skip masks unobserved bits that must not be proposed (asked, without an
+        answer); the candidates that need them stay unknown.
+        costs maps bits to explicit nonnegative integer score units, not
+        physical units, subtracted from the gain: eight units per candidate
+        dropped under both values, or with settle four per candidate decided
+        under one value. Ties favor fewer candidates left, then the lower bit.
 
         Exact one-step branch counts; no claim of globally optimal query depth.
+        No recommendation means abstain, not that the candidates are decided.
         """
-        if len(indices) <= 1:
+        self._mask(skip)
+        costs = {} if costs is None else costs
+        if type(settle) is not bool or not isinstance(costs, dict):
+            raise ValueError('invalid probe options')
+        for b, cost in costs.items():
+            if (type(b) is not int or not 0 <= b < self.width
+                    or type(cost) is not int or cost < 0):
+                raise ValueError('invalid probe cost')
+        if settle:
+            total = sum(self.evaluate(self.prototypes[i], active, observed) == 'unknown' for i in indices)
+        else:
+            total = len(indices) if len(indices) > 1 else 0
+        if not total:
             return None
         best = None
         for b in range(self.width):
             bit = 1 << b
-            if observed & bit:
+            if (observed | skip) & bit:
                 continue
-            counts = tuple(sum(self.evaluate(self.prototypes[i],
-                               (active & ~bit) | (bit if value else 0), observed | bit) != 'false'
-                               for i in indices) for value in (0,1))
-            key = (max(counts), sum(counts), b)
-            if key[0] < len(indices) and (best is None or key < best[0]):
-                best = key, dict(bit=b, zero_survivors=counts[0], one_survivors=counts[1])
+            states = [[self.evaluate(self.prototypes[i], (active & ~bit) | (bit if value else 0), observed | bit)
+                       for i in indices] for value in (0, 1)]
+            survivors = tuple(sum(state != 'false' for state in row) for row in states)
+            found = dict(bit=b, zero_survivors=survivors[0], one_survivors=survivors[1])
+            if settle:
+                unknown = tuple(sum(state == 'unknown' for state in row) for row in states)
+                decided = total - unknown[0] + total - unknown[1]
+                gain = (decided << 2) - costs.get(b, 0)
+                key = (-gain, max(unknown), b)
+                found.update(zero_unknown=unknown[0], one_unknown=unknown[1])
+            else:
+                decided = total - max(survivors)
+                gain = (decided << 3) - costs.get(b, 0)
+                key = (-gain, sum(survivors), b)
+            if decided > 0 and (best is None or key < best[0]):
+                if costs:
+                    found.update(score=gain, acquisition_cost=costs.get(b, 0))
+                best = key, found
         return None if best is None else best[1]

@@ -32,11 +32,11 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1386
+      "line": 1391
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1376
+      "line": 1381
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -1290,7 +1290,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1998,
+      "attribute_uses": 1999,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1305,7 +1305,7 @@
         "mark.skipif": 24,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 868,
+        "raises": 869,
         "skip": 9
       },
       "by_tree": {
@@ -1337,7 +1337,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 142,
+          "attribute_uses": 143,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1345,7 +1345,7 @@
             "importorskip": 1,
             "mark.parametrize": 33,
             "mark.skipif": 14,
-            "raises": 81,
+            "raises": 82,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -2095,7 +2095,7 @@
       "attributes": {
         "fixture": 2,
         "mark.parametrize": 1,
-        "raises": 4
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_plotly_cdn.py",

@@ -217,6 +217,46 @@ class SimulationHygieneTests(unittest.TestCase):
                 self.assertEqual(result["ok"], expected, result)
                 self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
 
+    def test_stage_touch_action_requires_live_unconditional_style(self) -> None:
+        stage = '<div id="stage" data-sim-stage><svg role="img" aria-label="ok"></svg></div>'
+        rule = "#stage { touch-action: none; }"
+        for sheet, expected in (
+            (f"<style>{rule}</style>", True),
+            (f'<style media="">{rule}</style>', True),
+            (f'<style media=" ALL ">{rule}</style>', True),
+            (f'<style media="print">{rule}</style>', False),
+            (f'<style media="(min-width: 1000px)">{rule}</style>', False),
+            (f"<template><style>{rule}</style></template>", False),
+            (f'<template><style>{rule}</style></template><style>{rule}</style>', True),
+        ):
+            with self.subTest(sheet=sheet):
+                result = audit_simulation_hygiene(sheet + stage)
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["counts"]["stage_svgs"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(result["signals"], [] if expected else ["missing_stage_touch_action"])
+
+    def test_inert_template_is_not_live_simulation_evidence(self) -> None:
+        template = (
+            '<template><div data-sim-stage><svg role="img"></svg></div>'
+            '<span id="label">Template only</span>'
+            '<script>requestAnimationFrame(loop);</script></template>'
+        )
+        stage = (
+            '<div data-sim-stage style="touch-action: none">'
+            '<svg role="img" aria-labelledby="label"></svg></div>'
+        )
+        result = audit_simulation_hygiene(template + stage)
+        self.assertEqual(result["counts"], {
+            "stages": 1, "stage_svgs": 1, "raf_detected": False, "findings": 1,
+        })
+        self.assertEqual(result["signals"], ["missing_stage_svg_a11y"])
+        result = audit_simulation_hygiene(template + '<span id="label">Live label</span>' + stage)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["counts"], {
+            "stages": 1, "stage_svgs": 1, "raf_detected": False, "findings": 0,
+        })
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])

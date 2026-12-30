@@ -1645,10 +1645,12 @@ def _hidden(node):
     return "hidden" in node.attributes or node.attributes.get("aria-hidden") == "true"
 
 
-def _text(node, ids, depth=0):
-    """Name from content: text, img alt, nested aria-label; hidden subtrees skipped."""
+def _text(node, ids, depth=0, *, exclude=None):
+    """Name from content, skipping hidden subtrees and an optional labelled control."""
     parts = []
     for child in node.children:
+        if child is exclude:
+            continue
         if isinstance(child, _TextNode):
             parts.append(child.data)
         elif (not _hidden(child) and child.tag not in _NAMES_SKIP
@@ -1662,7 +1664,7 @@ def _text(node, ids, depth=0):
             elif child.tag in ("br",):
                 parts.append(" ")
             else:
-                parts.append(" " + _text(child, ids, depth + 1) + " ")
+                parts.append(" " + _text(child, ids, depth + 1, exclude=exclude) + " ")
     return _flat("".join(parts))
 
 
@@ -1709,17 +1711,21 @@ def _name(node, role, ids, labels, *, referenced=False):
             return _flat(" ".join(parts)), "aria-labelledby"
     if (attrs.get("aria-label") or "").strip():
         return _flat(attrs["aria-label"]), "aria-label"
-    if node.tag in ("input", "select", "textarea"):
+    if node.tag in ("button", "input", "select", "textarea"):
         if node.tag == "input" and (attrs.get("type") or "").lower() in ("button", "submit", "reset") and attrs.get("value"):
             return _flat(attrs["value"]), "value"
         label = labels.get(attrs.get("id")) if attrs.get("id") else None
         wrapper = node.parent
         while label is None and wrapper is not None:
-            if isinstance(wrapper, _Element) and wrapper.tag == "label":
+            if (isinstance(wrapper, _Element) and wrapper.tag == "label"
+                    and ("for" not in wrapper.attributes or (
+                        attrs.get("id") and wrapper.attributes["for"] == attrs["id"]))):
                 label = wrapper
             wrapper = wrapper.parent
-        if label is not None and _text(label, ids):
-            return _text(label, ids), "label"
+        if label is not None:
+            text = _text(label, ids, exclude=node)
+            if text:
+                return text, "label"
     if (node.tag == "img" or (node.tag == "input" and (attrs.get("type") or "").lower() == "image")) and (attrs.get("alt") or "").strip():
         return _flat(attrs["alt"]), "alt"
     if referenced or role in _NAME_FROM_CONTENT or node.tag == "button":

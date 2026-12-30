@@ -864,3 +864,33 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   jkk-housing-000007925,JKK東京 一般都営住宅・氏名変更届,"https://www.to-kousya.or.jp/content/000007925.pdf",f7400f0027380c17639e5ae8d1fc2a1dbee8427d27cc4d2efbe345bec5dae175,128094,1,549,128,164,0,0,292774,22121,true,reference-only; blank one-page source; no full text or geometry distributed
   jkk-housing-000007882,JKK東京 一般都営住宅・連絡先変更届,"https://www.to-kousya.or.jp/content/000007882.pdf",fc121738daafa5dd429d4a6cb8bb1701491864bf4474d50e1bb2e996ed154abe,133962,1,751,184,172,0,0,376183,28992,true,reference-only; blank one-page source; no full text or geometry distributed
 ```
+
+## 2026-12-31 04:15 JST — 東京都西多摩福祉事務所・障害児福祉手当と特別障害者手当
+
+[東京都西多摩福祉事務所の特別障害者手当等の認定及び支給](https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/tokubetusyogaisya) に掲載の認定請求・現況届・所得状況届・扶養親族に関する申立書（両制度各4様式）と、資格喪失・未支払請求・異動・口座振替の共通4様式、計12原本16頁を観測。西多摩郡の町村に居住する申請者向けの参照であり、東京都全域の共通様式として扱わない。全頁目視で未記入様式と原本に付随する印刷済みの注意・一覧を確認し、裏面注意も抽出対象に含めた。独立の必要書類一覧と認定診断書はこの回の対象外。
+
+原PDF 1,828,468 B、文字 13,516、スパン 1,285、描画辞書 2,217、画像ブロック 0 除外、置換文字 0。固定Ironmate TOON 5,215,517 B → zlib9 403,681 B、12/12抽出構造とTOONバイト完全往復。文字層の網羅性・画像領域のOCRと目視照合・受理可否は未確認。
+
+[東京都福祉局サイトポリシー](https://www.fukushi.metro.tokyo.lg.jp/policy) に従い、原本・全文・座標・画像・個人情報を再配布せず、公式出典・SHA256・実測値のみを登録する。既登録236原本とのURL/SHA重複なし、累計248原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T04:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.fukushi.metro.tokyo.lg.jp/shisetsu/jigyosyo/nishifuku/tokubetusyogaisya"
+reuse_policy: "https://www.fukushi.metro.tokyo.lg.jp/policy"
+forms[12]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nishitama-disability-2026-07-23-163029-989,西多摩 特別障害者手当認定請求書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/2026-07-23-163029-989",c8a4f43105453ee8848d1c379f6607a08948f6da5c929252efbe50a7376d78bb,160134,2,1907,186,352,0,0,758619,54841,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-shagenkyou,西多摩 特別障害者手当現況届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/shagenkyou",4937a13ed2b6427ba9d979d1f981c73a7a2a351b421217a48f10b5d82fb06a63,61467,1,387,59,196,0,0,238088,15168,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-2026-07-23-163041-859,西多摩 特別障害者手当所得状況届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/2026-07-23-163041-859",7728e823a3dd5a8abeb9ca126012ab30d49fea2f6c9fd037a847cbdbcd7644b7,375619,2,3585,259,127,0,0,1083456,95802,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-shafuyou,西多摩 特別障害者手当・16歳以上19歳未満の控除対象扶養親族に関する申立書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/shafuyou",5bd90ef7c70d44efe43fcf53c413635d61d395fc72912d265ea84c041186d6ee,238898,1,879,79,135,0,0,321875,25002,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-2026-07-23-163038-730,西多摩 障害児福祉手当認定請求書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/2026-07-23-163038-730",49cb48d1ff8ef941217c4d82525954bed24d1530baa7b36f8f9552c973be0bf9,118151,2,1196,138,331,0,0,556122,39837,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-jigenkyou,西多摩 障害児福祉手当現況届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/jigenkyou",4b2cba2bd5bd69fc620a8d8a841c58d7cff13d7a4bbb6dfb1ae32ef5803d386e,61730,1,383,59,196,0,0,237092,14952,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-2026-07-23-163034-942,西多摩 障害児福祉手当所得状況届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/2026-07-23-163034-942",555abe610f251603f776b8f77bb6777d6a913c9c50590b6c98aea97dc04c3bf8,256208,2,2166,168,96,0,0,675598,58572,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-jifuyou,西多摩 障害児福祉手当・16歳以上19歳未満の控除対象扶養親族に関する申立書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/jifuyou",e6dce085198adccda9e124e696ab1e85a9357f7d879217480569e61bf1f0ce12,239694,1,882,79,135,0,0,322473,25043,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-shikaku_1,西多摩 障害児福祉手当・特別障害者手当等資格喪失届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/shikaku_1",d371dac530fa17ed358260a4112392457028664265ea83bf967bf01d38ef9ec1,77416,1,605,51,89,0,0,224628,17907,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-mishiharai,西多摩 障害児福祉手当・特別障害者手当等未支払手当請求書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/mishiharai",f3e9bed823b6058b49f06dd3fd34f1621534eb4d6aca943985432df9231ec84c,88249,1,384,51,50,0,0,151693,12570,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-idou_1,西多摩 障害児福祉手当・特別障害者手当等受給資格者異動届,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/idou_1",01c26816654e41bb5d5712e7261fea366c9bbca20eade91c1e51cb84312c9c1c,73328,1,395,58,217,0,0,246573,15795,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+  nishitama-disability-koufuri,西多摩 支払金口座振替依頼書,"https://www.fukushi.metro.tokyo.lg.jp/documents/d/fukushi/koufuri",f2edc7306866df0eca719805125c4116f7bcad1fd4206e5877117b9f3afeab10,77574,1,747,98,293,0,0,399300,28192,true,reference-only; visually verified blank form with integral printed instructions where present; no full text or geometry distributed
+```

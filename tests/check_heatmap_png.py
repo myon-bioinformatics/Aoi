@@ -4,7 +4,7 @@ Run in BrowserTestKit's existing browser group; no consumer driver or dependency
 Axis/legend and numeric cell paint use observe_svg_text with their declared
 backgrounds. Geometry is shared, while labels/data/export policy is local.
 """
-import argparse, base64, hashlib, importlib.metadata, json, os, subprocess, sys
+import argparse, base64, hashlib, importlib.metadata, io, json, os, subprocess, sys, zipfile
 from pathlib import Path
 
 
@@ -836,7 +836,8 @@ def check_excel(browser, html, output):
     """One real PSWB Python room and XLSX edit/import cycle; no mocked writer."""
     from btk import serve_static
 
-    matrix = {"z": [[1, None, "=SUM(A1:B2)"], [-2.5, "=ROUND(A2,0)", "=A1+B1"]],
+    matrix = {"name": "出欠",                                                   # 🏷️ the corner of the CSV, of the workbook, and its sheet's name
+              "z": [[1, None, "=SUM(A1:B2)"], [-2.5, "=ROUND(A2,0)", "=A1+B1"]],
               "x": ["朝", "昼", "夜"], "y": ["月", "火"]}
     vendor = Path(__file__).resolve().parents[1] / "vendor" / "ironmate"
     runtime = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
@@ -884,7 +885,7 @@ def check_excel(browser, html, output):
             started = len(requests)
             page.locator("#transpose").check()
             page.locator("#flip-y").check()
-            expected = ",火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"
+            expected = "出欠,火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"
             assert csv() == expected
             page.locator("#data-table td").first.focus()                        # 🎨 shown top left = authored A2
             page.locator("#paint-color").fill("#3366ff")
@@ -898,6 +899,8 @@ def check_excel(browser, html, output):
             downloaded.value.save_as(workbook)
             raw = workbook.read_bytes()
             assert json.loads(provider(base64.b64encode(raw).decode(), "matrix_from_base64")) == matrix
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                assert 'name="出欠"' in archive.read("xl/workbook.xml").decode("utf-8")
             page.locator("#source").fill("[[999]]")
             page.locator("#draw-btn").click()
             page.locator("#file").set_input_files(str(workbook))

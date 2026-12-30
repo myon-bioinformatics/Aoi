@@ -72,6 +72,33 @@ class SimulationHygieneTests(unittest.TestCase):
         res_auto = audit_simulation_hygiene(auto)
         self.assertEqual(res_auto["signals"], ["missing_stage_touch_action"])
 
+    def test_stage_touch_action_requires_matching_selector(self) -> None:
+        html = (
+            '<section class="wrapper"><div id="stage" class="magsafe-stage" data-sim-stage>'
+            '<span class="child"></span><svg role="img" aria-label="ok"></svg>'
+            '</div></section>'
+        )
+        for selector, expected in (
+            ("#stage > .child", False),
+            (".magsafe-stage.missing", False),
+            (".missing .magsafe-stage", False),
+            ("[data-sim-stage] .child", False),
+            (".magsafe-stage:hover", False),
+            ("div[data-sim-stage]", True),
+            (".wrapper > div.magsafe-stage", True),
+            (".missing, #stage", True),
+            ("div", True),
+        ):
+            with self.subTest(selector=selector):
+                result = audit_simulation_hygiene(
+                    html, styles=[selector + " { touch-action: none; }"],
+                )
+                self.assertEqual(result["counts"]["stages"], 1)
+                self.assertEqual(result["ok"], expected, result)
+                self.assertEqual(
+                    result["signals"], [] if expected else ["missing_stage_touch_action"],
+                )
+
     def test_raf_reduced_motion_and_unmount_cancel(self) -> None:
         html = '<div data-sim-stage style="touch-action: none"><svg role="img" aria-label="ok"></svg></div>'
         res_both = audit_simulation_hygiene(html, scripts=["function loop(){ requestAnimationFrame(loop); }"])

@@ -681,6 +681,38 @@ class WalkTests(unittest.TestCase):
         self.assertEqual([flags[i] for i, node in enumerate(nodes) if node.tag == "summary"], [0, 1, 0, 1])
         self.assertEqual([flags[i] for i, node in enumerate(nodes) if node.tag == "button"], [1, 2, 0])
 
+    def test_inert_descendants_do_not_supply_accessibility_evidence(self):
+        # The stdlib parser can represent raw-text contents as elements.
+        # These are not live DOM controls, landmarks or ID/label targets.
+        for tag in ("iframe", "noembed", "noframes", "xmp", "textarea"):
+            with self.subTest(tag=tag):
+                html = (
+                    '<span id="label">Real name</span><label for="field">Real field</label>'
+                    f'<{tag}><div><span id="label">Fake name</span>'
+                    '<span id="fake">Fake only</span><label for="field">Fake field</label>'
+                    '<main><h1>Fake heading</h1><button>Fake control</button></main>'
+                    f'</div></{tag}>'
+                    '<button id="live" aria-labelledby="label"></button><input id="field">'
+                    '<button id="fallback" aria-labelledby="fake" aria-label="Fallback"></button>'
+                    '<h2>Visible heading</h2><div hidden><button id="hidden">Hidden</button></div>'
+                )
+                nodes, ids, flags = blueprobe._accessibility_nodes(html)
+                self.assertEqual(ids["label"].text(), "Real name")
+                self.assertNotIn("fake", ids)
+                records = names.observe(html)["records"]
+                live = {row["element"].split(" > ")[-1]: row for row in records}
+                self.assertEqual(live["button#live"]["name"], "Real name")
+                self.assertEqual(live["input#field"]["name"], "Real field")
+                self.assertEqual(live["button#fallback"]["name"], "Fallback")
+                self.assertTrue(live["button#hidden"]["hidden"])
+                self.assertNotIn("Fake control", [row["name"] for row in records])
+                outline = ho.observe(html)
+                self.assertEqual([row["text"] for row in outline["records"]
+                                  if row["type"] == "heading"], ["Visible heading"])
+                self.assertEqual(outline["counts"]["missing_main_landmark"], 1)
+                # The live record retains its original parsed preorder key.
+                self.assertEqual(live["button#live"]["key"], "#" + str(nodes.index(ids["live"])))
+
     def test_dom_beyond_recursion_limit(self):
         depth = sys.getrecursionlimit() + 100
         html = '<div>' * depth + '<button aria-label="go">go</button>' + '</div>' * depth

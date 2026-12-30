@@ -472,3 +472,26 @@ ocr[12]{cohort,script,count,supported,top1,top5,milliseconds}:
   "welfare-manual-crop","kanji",18,18,18,18,1174
   "welfare-manual-crop","digit",4,4,3,3,2
 ```
+
+## 2026-12-30 13:15 JST 生活文化局・旅券申請添付書類の追加（6 PDF）
+
+- [東京都生活文化局の旅券申請添付書類一覧](https://www.seikatubunka.metro.tokyo.lg.jp/passport/others/0000000440)から事情説明、出張証明、居所申出・証明、同意、損傷説明の未記入添付様式6件を取得し、全頁を目視確認した。旅券自体・個人の入力データ・記入例は対象外。
+- [サイトポリシー](https://www.seikatubunka.metro.tokyo.lg.jp/policy)に基づき再配布許諾が確認できないため出典・ハッシュ・測定値のみ公開する。原PDF・全文・座標・枠・画像・個人情報を公開しない。提出可否の判断や代行ではない。
+- 6原本 405,578 B、対象 6 頁、文字 3,427、スパン 331、描画辞書 319、除外画像ブロック 0、置換文字 0、AcroForm widget 0。抽出構造 TOON 1,192,447 B → zlib9 93,268 B、6/6バイト列・解析構造往復一致。原本PDF・OCR・表示再現（色や字体を含む）の一致ではない。
+- 既登録109原本とのURL・SHA256重複なし、累計115原本の参照。添付の書類数を独立した旅券手続数には数えない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T13:20:02+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.seikatubunka.metro.tokyo.lg.jp/passport/others/0000000440"
+reuse_policy: "https://www.seikatubunka.metro.tokyo.lg.jp/policy"
+forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "passport-renewal-explanation","事情説明書兼確認書（旅券切替申請）","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/jijosetsumei2","d0e75b2851dae08be5778c9708fe82ffdd8cb29d309c9d69f26d082a644997fa",87309,1,605,39,1,0,0,167973,12426,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "passport-business-trip","出張（赴任）命令証明書","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/shucho1","d9eaa16620ba5f3c0113a07f6355ed55d6e6418a018887abb28f2c6468e6364e",70095,1,464,79,8,0,0,162066,13707,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "passport-residence-request","居所申請申出書","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/kyosho2","e6666762e85a23b5450a22c6ad1af05508f50db85edd1fec0f71eb437956664b",62826,1,1057,69,21,0,0,300234,26216,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "passport-residence-certificate","居所証明書","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/kyoshoshomei3","f3e6c212486ab4b9525b1476a95ff8416faedeeac71db6635e903880b0ef0f44",73627,1,424,62,265,0,0,290694,17997,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "passport-consent","旅券申請（届出）同意書","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/2025-03-24-125356-786","09ba62b33b0b5ee92850433e392056bb7cca8b32498d2b727805db038d627fc8",30005,1,353,21,10,0,0,103742,9492,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "passport-damage-explanation","事情説明書（旅券損傷）","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/sonsho5","48a91e581fc80287cb22e6fb5b8457c4fc1e149835a789f03f2dda83c6deabc7",81716,1,524,61,14,0,0,167738,13430,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+```

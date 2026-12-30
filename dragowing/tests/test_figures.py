@@ -1,5 +1,5 @@
 """図のデータは season.jsonl / propositions.jsonl の値と一致する。丸めない。"""
-import ast, html, json, operator, sys, tempfile
+import ast, base64, hashlib, html, json, operator, sys, tempfile
 from pathlib import Path; from unittest.mock import MagicMock, patch
 
 import pytest
@@ -9,7 +9,7 @@ import dragowing as research_report
 from dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajectory_figure
 from dragowing import _form_cell, contingency, format_contingency_cell
 from dragowing import embed_json, figure_block, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
-from dragowing import PLOTLY_JS_URL, fetch_plotly_js, reset_plotly_js_cache
+from dragowing import PLOTLY_JS_SRI, PLOTLY_JS_URL, fetch_plotly_js, reset_plotly_js_cache
 from dragowing import default_conditions, load_overlap
 from dragowing import read_jsonl
 from queryulib.ask import registration_status
@@ -306,7 +306,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     props = (out / "propositions.html").read_text(encoding="utf-8")
     assert not (out / "plotly.min.js").exists()
     assert f'src="{PLOTLY_JS_URL}"' in index
-    assert "integrity=" not in index
+    assert f'integrity="{PLOTLY_JS_SRI}"' in index
     head = index.split("</head>", 1)[0]
     assert head.count("<script") == 2
     assert index.count("Plotly.newPlot") == 4  # 軌跡、球団×年、重なりの格子、重なりの内訳
@@ -323,6 +323,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     embedded = tmp_path / "embedded"
     reset_plotly_js_cache()
     embed_body = b"window.Plotly=" + b"e" * 200
+    monkeypatch.setattr(research_report, "PLOTLY_JS_SRI", "sha384-" + base64.b64encode(hashlib.sha384(embed_body).digest()).decode())
     embed_response = MagicMock()
     embed_response.read.return_value = embed_body
     embed_response.status = 200
@@ -469,7 +470,7 @@ def test_cli_on_the_recorded_cycle_writes_standalone_html(tmp_path):
     index = (out / "index.html").read_text(encoding="utf-8")
     props = (out / "propositions.html").read_text(encoding="utf-8")
     assert f'src="{PLOTLY_JS_URL}"' in index
-    assert "integrity=" not in index
+    assert f'integrity="{PLOTLY_JS_SRI}"' in index
     assert not (out / "plotly.min.js").exists()
     assert index.count("Plotly.newPlot") == 4
     assert '"type":"circle"' not in index

@@ -76,11 +76,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "e785d9df372cb3a1f3763099eb391bdd3b56c7aa",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/DRAgoWing.md",
       "destination": "AGENTS.md",
-      "blob_sha": "b65369a772b814625b3363dbcebf28a4c55de2b9",
-      "sha256": "921c6c93fc43c4109f23568553d7034fa7724a078053d911067cbeccd2ef7207"
+      "blob_sha": "331c30c7cdde769412caac79ef72127db01f5667",
+      "sha256": "b557a356230be2a8617449a9a60f6a420c2a512ad2a08840379635e5f758c895"
     },
     {
       "repository": "myon-bioinformatics/yourself",

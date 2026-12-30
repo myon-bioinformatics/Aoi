@@ -226,6 +226,13 @@ class TransferredResearchModulesTests(unittest.TestCase):
                         dict(costs={0: True}), dict(costs={"0": 1}), dict(costs=[1]), dict(settle=1)):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 choice.query(0, 0, **options)
+        # A mask is one integer, so the bound is only a sanity limit: hundreds of conditions still decide as a few do.
+        far = observable_choice.Prototype("far", must=1 << 1023, clauses=(0b11,))
+        wide = observable_choice.ObservableChoice([far], width=1024, node_budget=1)
+        self.assertEqual([wide.evaluate(far, *seen) for seen in ((0, 0), (1 << 1023 | 1, 1 << 1023 | 1), (0, 1 << 1023))], ["unknown", "true", "false"])
+        for width in (0, 1025, True):
+            with self.subTest(width=width), self.assertRaises(ValueError):
+                observable_choice.ObservableChoice([], width=width)
         # The module's own claim: integer scoring without multiplication.
         tree = ast.parse(Path(observable_choice.__file__).read_text(encoding="utf-8"))
         self.assertFalse([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Mult, ast.MatMult, ast.Pow))])

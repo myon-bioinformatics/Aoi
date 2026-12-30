@@ -42,14 +42,26 @@ def matrix_case(matrix, *, budget):
 
 
 def limit_case(samples):
+    """Evaluate in the natural-log domain before restoring the value with exp."""
     expression = {"^": [{"+": [1, {"/": [1, "n"]}]}, "n"]}
+    log_expression = {"*": ["n", {"log1p": {"/": [1, "n"]}}]}
+    stable_expression = {"exp": log_expression}
+    axis_expression = {"log": "n"}
     rows = []
     for n in samples:
         if type(n) is not int or n <= 0:
             raise ValueError("n must be a positive integer")
-        value = evaluate_expression(expression, {"n": n})
-        rows.append({"n": n, "value": value, "absolute_error": abs(math.e - value)})
-    return {"expression": expression, "reference": math.e,
+        bindings = {"n": n}
+        natural_log_n = evaluate_expression(axis_expression, bindings)
+        scaled_natural_log = evaluate_expression(log_expression, bindings)
+        value = evaluate_expression({"exp": scaled_natural_log})
+        rows.append({"n": n, "natural_log_n": natural_log_n,
+                     "scaled_natural_log": scaled_natural_log,
+                     "natural_log_error": abs(1 - scaled_natural_log),
+                     "value": value, "absolute_error": abs(math.e - value)})
+    return {"expression": expression, "log_expression": log_expression,
+            "stable_expression": stable_expression, "axis_expression": axis_expression,
+            "natural_log_reference": 1, "reference": math.e,
             "scope": "numerical_samples_not_proof", "rows": rows}
 
 
@@ -137,5 +149,5 @@ def build_cases():
             "cumulative": [cumulative_case("sum", [3, -2, 5, 4]),
                            cumulative_case("product", [2, -3, 4, 0])],
             "matrix": matrix_case([[4, 0, 0], [0, 2, 0], [0, 0, 1]], budget=1.0),
-            "limit": limit_case([1, 2, 4, 8, 16, 32, 64, 128]),
+            "limit": limit_case([1, 2, 4, 8, 16, 32, 64, 128, 1024, 1048576]),
             "ising": ising_case()}

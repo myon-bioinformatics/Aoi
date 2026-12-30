@@ -16,7 +16,7 @@ MAX_STEPS = 240
 MAX_DEPTH = 16
 MAX_NODES = 128
 MAX_NAME = 32
-_FUNCTIONS = frozenset(("sin", "cos", "tan", "exp", "log", "sqrt", "abs"))
+_FUNCTIONS = frozenset(("sin", "cos", "tan", "exp", "log", "log1p", "sqrt", "abs"))
 _BINARY = frozenset(("+", "-", "*", "/", "^", "frac"))
 _CONSTANTS = {"pi": math.pi, "e": math.e}
 
@@ -149,6 +149,10 @@ def _apply(name, values):
         if values[0] <= 0.0:
             raise _Undefined
         return math.log(values[0])
+    if name == "log1p":
+        if values[0] <= -1.0:
+            raise _Undefined
+        return math.log1p(values[0])
     if name == "sqrt":
         if values[0] < 0.0:
             raise _Undefined

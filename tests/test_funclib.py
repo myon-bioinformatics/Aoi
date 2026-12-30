@@ -25,6 +25,18 @@ def _ssis_ready():
 
 
 class FunclibTests(unittest.TestCase):
+    def test_log1p_preserves_small_arguments_and_real_domain(self):
+        x = 1e-16
+        self.assertEqual(math.log(1 + x), 0.0)
+        self.assertEqual(parse_formula("log1p(x)"), {"log1p": "x"})
+        self.assertEqual(evaluate_expression(parse_formula("log1p(x)"), {"x": x}), math.log1p(x))
+        self.assertEqual(evaluate_expression({"log1p": -0.5}), math.log(0.5))
+        for invalid in (-1, -2, float("nan"), float("inf"), True):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                evaluate_expression({"log1p": invalid})
+        sampled = sample_named_function("log1p", start=-2, stop=0, steps=2)
+        self.assertEqual(sampled["y"], [None, None, 0.0])
+
     def test_greek_variable_names_are_accepted(self):
         row = sample_plot({
             "function": "sin",

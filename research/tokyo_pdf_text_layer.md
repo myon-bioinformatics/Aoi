@@ -520,3 +520,30 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "npo-budget-no-other","活動予算書・その他事業なし（書式第9号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/011-shoshiki9.pdf","bf0e5919596d1f99f28fc106ea939b702d04ccfe4b53932bf85d5ccbf7242a5d",125894,1,582,70,257,0,0,326088,21836,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
   "npo-budget-other","活動予算書・その他事業あり（書式第10号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/012-shoshiki10.pdf","dfcfc0312365c3962e3a4042066758e7e49aa1f0ee0128ebbb94d9d0ebfb3c10",151591,1,649,76,422,0,0,434010,26242,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
 ```
+
+## 2026-12-30 15:15 JST 都市整備局・開発行為許可関係の追加（10 PDF）
+
+- [東京都都市整備局ホームページ](https://www.toshiseibi.metro.tokyo.lg.jp/index.html) の開発許可制度・開発行為許可及び変更許可等申請様式から、許可・協議・変更・地位承継・工事着手・完了・廃止の未記入原本10件を取得し、全頁を目視確認した。
+- サイトポリシーに基づき、再配布許諾は確認できないため下記の出典識別子・ハッシュ・測定値のみ公開する。原PDF・全文・座標・枠・画像・個人情報を公開せず、提出可否の判断や代行ではない。
+- 10原本 828,844 B、対象 10 頁、文字 4,789、スパン 832、描画辞書 891、除外画像ブロック 0、置換文字 0、AcroForm widget 0。抽出構造TOON 2,125,156 B → zlib9 160,054 B、10/10バイト列・解析構造往復一致。原PDF・OCR・表示再現の一致ではない。
+- 既登録123原本とのURL・SHA256重複なし、累計133原本の参照。食品衛生資料は引用・リンク条件が別のため今回は登録しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T15:22:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/kenchiku_kaihatsu/jyutaku/kaihatsu/kaihatsu02"
+reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
+forms[10]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "development-permit","開発行為許可申請書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02a","68f18e0036b9e330307ba4f0e4182644d39f4d4612568098e7e6d19393fbb68e",141179,1,903,83,165,0,0,354439,27586,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-consult","開発行為協議申出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02b","d66719dd62dbc574e096554be423f013beb235670191e876fc1fc28959d78244",83013,1,592,111,153,0,0,289090,21004,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-permit-change","開発行為変更許可申請書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02f","027af2e6703ab8d199f63fc295ea627a7c6f946660c419669817ae6a0f307027",89122,1,831,83,150,0,0,328457,22166,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-change-notice","開発行為変更届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02h","eabbc334552c11976f8e18f9837115fb0761a2a5de84051b866e89cec71dfc5d",70058,1,224,66,12,0,0,100848,8873,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-change-consult","開発行為変更協議申出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02g","88c6d6600812c496f35b9a577ce7d1f30c0443435ef0f8cc1aa6c1105ac40ff9",83834,1,506,132,119,0,0,262303,18404,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-succession-notice","地位の承継届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02n","0ab16b237522a78c6bcb447daee6a62b446335365dc148e168e386670404cdd7",80509,1,378,98,67,0,0,183668,13885,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-succession-approval","地位の承継の承認申請書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02q","a24f3bfd56f40fadc7da5bbd95f7042d73c3ce4c7da13ad8fa306ee8a5540272",60528,1,346,43,81,0,0,154598,12071,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-start-notice","工事着手届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02s","14de5b8a07402edfd28dbd8faf90c0a4ee34212ea6f9344ab678ec9a4b1ee070",53657,1,348,69,83,0,0,175153,12502,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-completion-notice","工事完了届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02t","dac1add5a1f58f814551ef7fd72d232e4294158a71a8ba1dc297db61175011d3",102358,1,412,98,61,0,0,185807,14380,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+  "development-discontinuation","開発行為に関する工事の廃止の届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02v","5bd01fe220fc389c0afdc57a978f51ab56d0c32ee84a0731b03aba4728e6b9fb",64586,1,249,49,0,0,0,90793,9183,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
+```

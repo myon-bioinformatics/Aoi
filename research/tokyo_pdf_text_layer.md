@@ -495,3 +495,28 @@ forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "passport-consent","旅券申請（届出）同意書","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/2025-03-24-125356-786","09ba62b33b0b5ee92850433e392056bb7cca8b32498d2b727805db038d627fc8",30005,1,353,21,10,0,0,103742,9492,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
   "passport-damage-explanation","事情説明書（旅券損傷）","https://www.seikatubunka.metro.tokyo.lg.jp/documents/d/seikatubunka/sonsho5","48a91e581fc80287cb22e6fb5b8457c4fc1e149835a789f03f2dda83c6deabc7",81716,1,524,61,14,0,0,167738,13430,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
 ```
+
+## 2026-12-30 14:15 JST 生活文化局・NPO法人設立認証関係の追加（8 PDF）
+
+- [東京都生活文化局の法人設立認証申請様式一覧](https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/0000001161.html)から設立認証申請、補正、役員名簿、確認書、設立趣旨書、事業計画書、活動予算書2種の未記入原本8件を取得し、全頁を目視確認した。記入例、実在法人の提出書類、個人の記録は対象外。申請書・補正書の2頁目は説明頁である。
+- [サイトポリシー](https://www.seikatubunka.metro.tokyo.lg.jp/info/sitepolicy.html)で再配布許諾が確認できないため公式出典・ハッシュ・実測値のみ公開する。原PDF・全文・座標・枠・画像・個人情報は公開しない。法的判断や代理提出は対象外。
+- 8原本 911,134 B、対象 10 頁、文字 4,081、スパン 637、描画辞書 1,475、除外画像ブロック 0、置換文字 0、AcroForm widget 0。抽出構造TOON 2,165,289 B → zlib9 152,994 B、8/8バイト列・解析構造往復一致。原PDFのバイト一致、OCR、表示再現の保証ではない。
+- 既登録115原本とのURL・SHA256重複なし、累計123原本の参照。添付様式を独立した行政手続数とはみなさない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T14:14:23+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/0000001161.html"
+reuse_policy: "https://www.seikatubunka.metro.tokyo.lg.jp/info/sitepolicy.html"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "npo-establishment","設立認証申請書（第1号様式）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/001-youshiki1.pdf","2163a95af61ace31ca9e613aa7969cf989190a4dedc65fa1eaa9865bc5c6f497",150828,2,827,150,85,0,0,327861,28025,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-correction","補正書（第1号様式の2）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/001-youshiki1no2.pdf","a267c1de64b856ddab8828e2ffa6f496dbc42b06db84f4cfc720215a5d0a5e1f",203665,2,998,75,23,0,0,301033,28501,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-officer-list","役員名簿（書式第1号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/003-shoshiki1.pdf","cb028d289d6b741bc6454781469733cde25f331b69932859bc1523ad02c9206e",96308,1,402,104,428,0,0,388346,21195,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-confirmation","確認書（書式第5号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/007-shoshiki5.pdf","046b379ebb8b3ac2a5a1d74c957dc6e145282626f6cbdf9e9bfc9ea9e6bce850",51606,1,191,25,21,0,0,73921,7294,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-purpose","設立趣旨書（書式第6号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/008-shoshiki6.pdf","6ddbdacff2bdf0463fd51061b9fa8cebda1211d1fd3fa083c61e812a5759acca",40051,1,97,17,23,0,0,47366,4182,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-business-plan","事業計画書（書式第8号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/010-shoshiki8.pdf","4e27f86e5325e2ee0253b56e79169303ba5ae1c021acb475f965f79edb6d8f50",91191,1,335,120,216,0,0,266664,15719,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-budget-no-other","活動予算書・その他事業なし（書式第9号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/011-shoshiki9.pdf","bf0e5919596d1f99f28fc106ea939b702d04ccfe4b53932bf85d5ccbf7242a5d",125894,1,582,70,257,0,0,326088,21836,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+  "npo-budget-other","活動予算書・その他事業あり（書式第10号）","https://www.seikatubunka1.metro.tokyo.lg.jp/houjin/npo_houjin/documents/form/files/0000001161/012-shoshiki10.pdf","dfcfc0312365c3962e3a4042066758e7e49aa1f0ee0128ebbb94d9d0ebfb3c10",151591,1,649,76,422,0,0,434010,26242,true,"reference-only; visually checked blank form/instruction pages; no full text or geometry distributed"
+```

@@ -24,10 +24,11 @@ python -m pytest tests/test_unitcalc.py -q
 
 ## 🧰 単位付き算出工房の入口（SSIS・FFSS の関数を単位つきで呼ぶ）
 
-SciSeqInfSuites（SSIS）と FluidFullSpeedSimulation（FFSS）は、引数名と戻り値のキーの末尾に単位を書く（`length_m`、`sound_speed_mps`、`heat_capacity_j_per_kg_k`）。unitcalc はこの末尾を単位として読み、好きな単位で書いた引数を**その単位へ厳密に換算してから**関数に渡し、戻り値に単位と SI 基本単位での次元を付ける。式の計算（上の規則）と同じ単位表を使い、別の表は持たない。
+一般の名前入力 `--names` では、固定単位フィールドを完全英語単位名（`length_meters`、`specific_heat_capacity_joules_per_kilogram_per_kelvin`）で書く。旧略記は受理しない。SciSeqInfSuites（SSIS）と FluidFullSpeedSimulation（FFSS）の現役関数を直接呼ぶ `--call` は、提供元の実際の引数名（例: 音響管の `length_m`、`sound_speed_mps`）を使う別の境界である。単位付き引数を**その単位へ厳密に換算してから**関数に渡し、戻り値に単位と SI 基本単位での次元を付ける。式の計算と同じ単位表を使い、別の表は持たない。提供元の移行後は実際の完全名で呼ぶ。
 
 ```bash
-python research/unitcalc.py --names length_m heat_capacity_j_per_kg_k spring_k      # 🏷 名前 → 単位
+python research/unitcalc.py --names length_meters specific_heat_capacity_joules_per_kilogram_per_kelvin  # 🏷 名前 → 単位（0）
+python research/unitcalc.py --names spring_k  # 規則外の名前は拒否（65）
 python research/unitcalc.py --path ../SciSeqInfSuites \
   --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm' 'radius_m=20 mm' 'sound_speed_mps=1224 km/h'
 python research/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation Aoi=.   # 🔎 JSON（表は stderr）
@@ -35,10 +36,11 @@ python research/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib           
 ```
 
 ```text
-$ unitcalc --names length_m heat_capacity_j_per_kg_k spring_k
-🏷 length_m → m  🧭 m
-🏷 heat_capacity_j_per_kg_k → J/(kg*K)  🧭 m²·s⁻²·K⁻¹
-❌ 🏷 spring_k: 末尾に単位がない                              （ばね定数の k は K ではない。終了コード 65）
+$ unitcalc --names length_meters specific_heat_capacity_joules_per_kilogram_per_kelvin
+🏷 length_meters → m  🧭 m
+🏷 specific_heat_capacity_joules_per_kilogram_per_kelvin → J/(kg*K)  🧭 m²·s⁻²·K⁻¹
+$ unitcalc --names spring_k
+❌ 🏷 spring_k: 末尾に規則どおりの完全英語単位名がない
 $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm' 'radius_m=20 mm' 'sound_speed_mps=1224 km/h'
 ▸ acoustic_pipe_harmonics(length_m=0.5, radius_m=0.02, sound_speed_mps=340.0)
   effective_length_m ≈ 0.524 m  🧭 m
@@ -72,7 +74,9 @@ olnm aoi research.unitcalc --sweep ssislib
 
 戻り値は辞書のキー（入れ子は `親.子`。子に単位がなければ親の名前の単位）ごとに 1 行。SI 以外の単位は SI での値も添える（`pressure_mmhg ≈ 760 mmHg  = 101325.014435 SI  🧭 kg·m⁻¹·s⁻²`）。数を返す関数は docstring 1 行目の `[J/mol]` を単位として読む。**関数の中は float の計算なので、結果は `≈` で出し、δ は出さない**（引数の換算までが厳密）。
 
-### 名前の読み方
+### 現行提供元の旧名の読み方（`--call`・`--survey`・`--sweep` の移行境界のみ）
+
+一般入力の `--names` の規則は後述の完全英語単位名であり、以下は移行前の実在する提供元名についての説明である。
 
 | 並び | 読み方 | 例 |
 |---|---|---|
@@ -83,7 +87,7 @@ olnm aoi research.unitcalc --sweep ssislib
 | 1 文字（`k` `a` `c` `v` `n` `t` `h` `l` `g` `w` `f`） | 語幹に合う語があるときだけ単位 | `temperature_k` → K、`spring_k` → 読まない、`current_a` → A、`k_a` → 読まない |
 | 語幹で読み替える | 濃度・モーメント・コンダクタンス・摂氏 | `acid_conc_m` → M、`ic50_nm` → nM、`bending_moment_nm` → N·m、`g_m_s` → S、`temp_c` → °C |
 
-読めない名前は単位なしとして扱う（黙って当てはめない）。読み違いに気づいたら `tests/test_unitcalc.py` の表（読む名前 / 読まない名前）に 1 行足して直す。
+現行提供元で読めない名前は単位なしとして扱う（黙って当てはめない）。実量の名前が未解決なら提供元で完全名に直す。読み違いに気づいたら `tests/test_unitcalc.py` の表（読む名前 / 読まない名前）に 1 行足して直す。
 
 ### 🔎 使われている単位（2026-12-25 に数えた）
 

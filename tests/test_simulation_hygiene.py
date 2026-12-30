@@ -9,6 +9,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
+from blueprobe import observe_inline_scripts
 from probelib.simulation_hygiene import SIMULATION_HYGIENE_SCHEMA, audit_simulation_hygiene, main
 
 CLEAN_HTML = """<!doctype html>
@@ -44,6 +45,42 @@ export function unmount() {
 
 
 class SimulationHygieneTests(unittest.TestCase):
+    def test_inline_script_declaration_scope(self) -> None:
+        # Same declared source, mutated type/src only; both consumers must agree.
+        source = 'requestAnimationFrame(loop); node.style.setProperty("--x", 1);'
+        for attrs, expected in (
+            ("", True), (' type=""', True), (' type="module"', True),
+            (' type="MODULE"', True), (' type="text/javascript"', True),
+            (' type=" TEXT/JAVASCRIPT "', True),
+            (' type="application/ecmascript"', True), (' type="text/javascript1.5"', True),
+            (' language="javascript"', True),
+            (' type="" language="vbscript"', True),
+            (' type="application/json"', False), (' type="application/ld+json"', False),
+            (' type="importmap"', False), (' type="speculationrules"', False),
+            (' type="text/x-template"', False), (' type="text/javascript; charset=utf-8"', False),
+            (' type=" module "', False), (' language="vbscript"', False),
+            (' src="external.js"', False), (' type="module" src="external.js"', False),
+        ):
+            with self.subTest(attrs=attrs):
+                html = f"<script{attrs}>{source}</script>"
+                result = audit_simulation_hygiene(html)
+                self.assertEqual(result["counts"]["raf_detected"], expected, result)
+                self.assertEqual(observe_inline_scripts(html)["set_property_calls"], int(expected))
+                self.assertEqual(result["signals"], (
+                    ["missing_raf_cancel_on_unmount", "missing_reduced_motion_guard"] if expected else []
+                ))
+
+    def test_data_block_cannot_supply_raf_guards(self) -> None:
+        loop = "<script>requestAnimationFrame(loop);</script>"
+        guards = 'matchMedia("prefers-reduced-motion"); function cleanup(){cancelAnimationFrame(id);}'
+        for attrs in (' type="application/json"', ' type="text/x-template"', ' src="external.js"'):
+            with self.subTest(attrs=attrs):
+                result = audit_simulation_hygiene(loop + f"<script{attrs}>{guards}</script>")
+                self.assertEqual(result["signals"], [
+                    "missing_raf_cancel_on_unmount", "missing_reduced_motion_guard",
+                ])
+        self.assertTrue(audit_simulation_hygiene(loop, scripts=[guards])["ok"])
+
     def test_clean_magsafe_fixture_passes(self) -> None:
         result = audit_simulation_hygiene(CLEAN_HTML, scripts=[CLEAN_SCRIPT], layer="ui")
         self.assertEqual(result["schema"], SIMULATION_HYGIENE_SCHEMA)

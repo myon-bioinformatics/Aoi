@@ -130,11 +130,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "3959c4bf9ed91897a42cd4a0b05956faa2eb5086",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/NagoyAction.md",
       "destination": "AGENTS.md",
-      "blob_sha": "bfa39a2c7d3607cf97cfd0e5dc975792ec34fc3d",
-      "sha256": "7b4fea678e79b31e8b7a6910e8b66445efde0f00ff0eaa801e515be9c00a6195"
+      "blob_sha": "cf6abcb53418bfc13465d2df2bef0dbb62e4ca9d",
+      "sha256": "f4f8f6e9d38bbfe5bc427f0d8ef02c2b75e90af30613acb493c2ca177cc9e606"
     },
     {
       "repository": "myon-bioinformatics/yourself",

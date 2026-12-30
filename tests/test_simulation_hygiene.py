@@ -136,6 +136,13 @@ class SimulationHygieneTests(unittest.TestCase):
         result = audit_simulation_hygiene(html, layer="portfolio")
         self.assertTrue(result["ok"], result)
 
+    def test_svg_labelledby_reuses_control_label_associations(self) -> None:
+        html = ('<label for="x">First</label><input id="x"><label for="x">Second</label>'
+                '<div data-drag style="touch-action: pan-y"><svg role="img" aria-labelledby="x"></svg></div>')
+        result = audit_simulation_hygiene(html)
+        self.assertTrue(result["ok"], result)
+
+
     def test_missing_or_auto_touch_action_flagged(self) -> None:
         missing = '<div class="magsafe-stage"><svg role="img" aria-label="ok"></svg></div>'
         res_missing = audit_simulation_hygiene(missing)

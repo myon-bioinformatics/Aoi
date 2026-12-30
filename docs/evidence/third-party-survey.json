@@ -1290,7 +1290,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1994,
+      "attribute_uses": 1998,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1302,11 +1302,11 @@
         "hookimpl": 1,
         "importorskip": 9,
         "mark.parametrize": 422,
-        "mark.skipif": 22,
+        "mark.skipif": 24,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 867,
-        "skip": 8
+        "raises": 868,
+        "skip": 9
       },
       "by_tree": {
         "aoi": {
@@ -1337,15 +1337,16 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 138,
+          "attribute_uses": 142,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 8,
             "importorskip": 1,
             "mark.parametrize": 33,
-            "mark.skipif": 12,
-            "raises": 80
+            "mark.skipif": 14,
+            "raises": 81,
+            "skip": 1
           },
           "dynamic_import_sites": 0,
           "files": 18,
@@ -2048,7 +2049,7 @@
       "attributes": {
         "fixture": 2,
         "mark.parametrize": 3,
-        "mark.skipif": 8,
+        "mark.skipif": 10,
         "raises": 1
       },
       "dynamic_lines": [],
@@ -2060,7 +2061,8 @@
     {
       "attributes": {
         "mark.parametrize": 2,
-        "raises": 2
+        "raises": 3,
+        "skip": 1
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_icon_svg.py",

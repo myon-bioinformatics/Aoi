@@ -579,11 +579,11 @@ SCRIPT = r"""(() => {
     writeNamed(names, sheet.raw);
   }
 
-  // a formula follows its cells when a row or column comes or goes; what pointed at a removed one says so (#REF!)
-  const refShift = (written, rows, at, delta) => !isFormula(written) ? written
+  // a formula follows its cells when a row or column comes or goes; `gone` hears of a reference to the removed one
+  const refShift = (written, rows, at, delta, gone = () => {}) => !isFormula(written) ? written
     : written.replace(/(?<![A-Za-z0-9.])([A-Za-z]{1,3})([0-9]+)(?![A-Za-z0-9(])/g, (all, letters, digits) => {
       const col = [...letters.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1, here = rows ? digits - 1 : col;
-      if (delta < 0 && here === at) return "#REF!";
+      if (delta < 0 && here === at) gone();
       if (here < at || delta < 0 && here === at) return all;
       return rows ? letters + (Number(digits) + delta) : colName(col + delta) + digits;
     });
@@ -594,7 +594,15 @@ SCRIPT = r"""(() => {
     if (delta > 0 && (rows ? (size + 1) * width : sheet.raw.length * (size + 1)) > 4096) return setStatus("表は 4096 セルまでです", true);
     const edit = (line, blank) => { delta > 0 ? line.splice(at, 0, blank) : line.splice(at, 1); return line; };
     const reshaped = matrix => rows ? edit(matrix, Array(width).fill(null)) : matrix.map(row => edit(row, null));
-    const raw = reshaped(sheet.raw.map(row => row.map(v => refShift(v, rows, at, delta))));
+    // ➖ a row or column a formula elsewhere still reads stays: the formula is the writer's to change first (nothing is
+    // rewritten into an error for them)
+    const readers = [];
+    const shifted = sheet.raw.map((row, r) => row.map((v, c) => refShift(v, rows, at, delta, () => {
+      const name = colName(c) + (r + 1);
+      if ((rows ? r : c) !== at && !readers.includes(name)) readers.push(name);
+    })));
+    if (readers.length) return setStatus(`${readers.join("・")} の式がこの${rows ? "行" : "列"}を使っています。式を直してから消してください`, true);
+    const raw = reshaped(shifted);
     edit(rows ? names.y : names.x, "");
     if (paint) paint = reshaped(paint.map(row => [...row]));
     if (delta < 0) pick = null;
@@ -1133,10 +1141,10 @@ SCRIPT = r"""(() => {
       // Render and persist only established matrix fields in XLSX. The editable
       // original retains its optional presentation metadata in TOON/JSON.
       // 🎨 colors is the workbook's own cell fill too (Ironmate's matrix_workbook); the appearance stays in TOON/JSON.
-      const workbook = paint ? { ...rawMatrix, colors: clone(paint) } : rawMatrix;
-      // 🏷️ the table's name is the editable original's (TOON/JSON) and the corner of the CSV / Markdown; the workbook keeps Ironmate's fields
-      const original = { ...(tableName ? { name: tableName } : {}), ...workbook,
-                         ...(Object.keys(tableAppearance).length ? { appearance: { ...tableAppearance } } : {}) };
+      // 🏷️ the table's name is Ironmate's matrix `name`: the workbook's A1 corner and its sheet name, the corner of the CSV /
+      // Markdown, and a field of the editable original (TOON/JSON)
+      const workbook = { ...(tableName ? { name: tableName } : {}), ...rawMatrix, ...(paint ? { colors: clone(paint) } : {}) };
+      const original = Object.keys(tableAppearance).length ? { ...workbook, appearance: { ...tableAppearance } } : workbook;
       const visible = { z: data.z, x: data.xlabels, y: data.ylabels };
       lastState = { csvText, mdText: toMarkdown(data, tableName), rawMatrix, workbook, original, visible };
       refreshIntermediate();

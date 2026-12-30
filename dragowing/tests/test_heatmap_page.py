@@ -338,7 +338,7 @@ def test_names_are_typed_beside_the_cells_and_never_become_cells(page_html):
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 def test_rows_and_columns_come_and_go_with_their_names_formulas_and_paint(page_html):
     """➕ ➖ A new row or column is empty and unnamed; a removed one takes its name and 🎨 with it; formulas follow their
-    cells, and one that pointed at a removed cell says #REF!."""
+    cells, and a row or column that a formula elsewhere still reads is not removed: the message names those cells."""
     script = page_html.rsplit('<script type="module">', 1)[-1]
     week = "曜日,朝,昼,夜\n月,1,2,=SUM(A1:B1)\n火,3,4,=A2*sqrt(B2)+C1\n水,5,6,=A1+A3"
     paint = [[None, "#FFCC00", None], [None, None, None], ["#00AA88", None, None]]
@@ -351,13 +351,15 @@ def test_rows_and_columns_come_and_go_with_their_names_formulas_and_paint(page_h
         ["1\n2", ["reshapeSheet", False, 0, -1]],
         ["[[1,\"=A1+1\"]]", ["reshapeSheet", False, 0, 1]],
         ['{"y":["月","火"],"z":[[1],[2]]}', ["reshapeSheet", True, 0, -1], ["reshapeSheet", True, 1, 1]],
+        [week, ["paint", paint], ["reshapeSheet", False, 2, -1]],               # ➖ 夜, the column of formulas
     ]
     run = subprocess.run(["node", "-e", NAMES, script, json.dumps(cases)], capture_output=True, text=True, check=True)
     got = json.loads(run.stdout)
     assert got[0][:3] == ["曜日,朝,昼,夜\n月,1,2,=SUM(A1:B1)\n水,5,6,=A1+A2", {"name": "曜日", "x": ["朝", "昼", "夜"], "y": ["月", "水"]},
                           [[None, "#FFCC00", None], ["#00AA88", None, None]]]
-    assert got[1][:3] == ['曜日,昼,夜\n月,2,=SUM(#REF!:A1)\n火,4,=#REF!*sqrt(A2)+B1\n水,6,=#REF!+#REF!', {"name": "曜日", "x": ["昼", "夜"], "y": ["月", "火", "水"]},
-                          [["#FFCC00", None], [None, None], [None, None]]]
+    assert got[1] == "ERR C1・C2・C3 の式がこの列を使っています。式を直してから消してください"
+    assert got[8][:3] == ["曜日,朝,昼\n月,1,2\n火,3,4\n水,5,6", {"name": "曜日", "x": ["朝", "昼"], "y": ["月", "火", "水"]},
+                          [[None, "#FFCC00"], [None, None], ["#00AA88", None]]]      # the formulas' own column goes with them
     assert got[2][:3] == ["曜日,朝,昼,夜\n月,1,2,=SUM(A1:B1)\n,,,\n火,3,4,=A3*sqrt(B3)+C1\n水,5,6,=A1+A4",
                           {"name": "曜日", "x": ["朝", "昼", "夜"], "y": ["月", "", "火", "水"]},
                           [[None, "#FFCC00", None], [None, None, None], [None, None, None], ["#00AA88", None, None]]]

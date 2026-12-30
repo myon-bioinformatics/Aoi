@@ -4,6 +4,14 @@ Stdlib only. Does not reimplement SSIS physics sampling ownership; wave
 round-trip here is the reversible math transform (synthesize → recover).
 """
 
+from triglib.magsafe import (
+    angle_diff_deg,
+    classify_magsafe_state,
+    magsafe_force_2d,
+    magsafe_potential,
+    normalize_angle_deg,
+    normalize_angle_rad,
+)
 from triglib.primitives import (
     angle_roundtrip,
     angle_to_trig,
@@ -32,4 +40,10 @@ __all__ = (
     "clamp",
     "quantize",
     "degenerate_extent",
+    "normalize_angle_deg",
+    "normalize_angle_rad",
+    "angle_diff_deg",
+    "magsafe_potential",
+    "magsafe_force_2d",
+    "classify_magsafe_state",
 )

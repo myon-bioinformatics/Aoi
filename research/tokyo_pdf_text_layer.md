@@ -311,3 +311,28 @@ forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "travel-refund","営業保証金の取戻しに係る証明書交付申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/koufushinsei","6371e944c59ee2502e78d8cf28017453aaf5b97aecaddb94b486027af50842cc",91054,1,806,173,414,0,0,504817,32089,true,"reference-only; no full text or geometry distributed"
   "travel-trade-report","取引額報告書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/f5de8f17e3582dfaf3359164189f539a","197591c3c5c12b0527667087aa6ab6ff9e376260d8a6fb065907c7990b22329d",118771,1,790,141,256,0,0,405406,26331,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 2026-12-30 09:15 JST 産業労働局・家畜商免許関連の追加（8 PDF）
+
+- 公式の[家畜商免許申請手続一覧](https://www.sangyo-rodo.metro.tokyo.lg.jp/application/nourin/kachiku)から、法人・個人の新規、再交付、書換、取消・返納、紛失、証明請求、同意書の未記入原本を選定。法人・個人・再交付・書換の第1頁の説明は対象外、各PDFのフォーム頁のみを抽出。公式手続案内と直接PDF URLを区分する。
+- [サイトポリシー](https://www.sangyo-rodo.metro.tokyo.lg.jp/policy)は再配布に制限があるため参照・測定値のみ公開する。原本PDF・全文・座標・描画データ・個人情報・記入済み例は公開しない。
+- 8原本は合計 1,505,178 B。対象 26 頁、文字 4,994、スパン 1,139、描画辞書 266、除外画像ブロック 0、置換文字 0、AcroForm widget 0。文字層・座標・描画辞書の抽出構造TOON 2,095,462 B → zlib9 152,141 B、8件全件バイト列・解析構造の往復一致。OCR精度、画面の一致、原本PDF再生成を証明するものではない。
+- 既登録82件とURL・SHA256の重複なし。累計90件の原本参照。法人・個人の添付様式等は共通なので、独立した申請手続や固有頁数を90件と数えない。申請手続は公式案内を参照する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T09:15:43+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.sangyo-rodo.metro.tokyo.lg.jp/application/nourin/kachiku"
+reuse_policy: "https://www.sangyo-rodo.metro.tokyo.lg.jp/policy"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "livestock-consent","法定代理人同意書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/9000-consentletter-1","3c0aff3ca65bf6deebf9a872d2eb89dec75526edc6e26fdd5caf8705bc525bb4",56162,1,184,45,5,0,0,73053,5209,true,"reference-only; no full text or geometry distributed"
+  "livestock-corporate","家畜商免許申請書（法人・添付様式含む）","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/kachikusyou-shinki_pdf-pdf","8842e8d34a7b8275b0ed2960b350509774a85e0d5b1688ddaf2c60cb26e736d4",352086,5,827,254,50,0,0,399253,29212,true,"reference-only; blank form pages 2-6, instructions excluded; no full text or geometry distributed"
+  "livestock-individual","家畜商免許申請書（個人・添付様式含む）","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/2025-02-04-172103-001","e9e13283f3d2143f0c04369a91cb7317d047c3d1ee50fe94b132ea32824d2fe3",180746,5,827,254,161,0,0,451963,31138,true,"reference-only; blank form pages 2-6, instructions excluded; no full text or geometry distributed"
+  "livestock-reissue","家畜商免許証再交付申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/2025-02-04-172429-866","eed4b32e12eb4cd8cad41029082a8c91de43047520eae545cadb31a14bc929bd",203576,2,583,82,0,0,0,191427,12788,true,"reference-only; blank form pages 2-3, instructions excluded; no full text or geometry distributed"
+  "livestock-change","家畜商免許証書換交付申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/kachikusyou-kakikae_pdf-pdf","23eb8abf82c3c245b710f8b0d450b3ccbde4bfe605fa5bd1993b1c3562cdc5e0",505395,9,1666,358,50,0,0,664917,49132,true,"reference-only; blank form pages 2-10, instructions excluded; no full text or geometry distributed"
+  "livestock-closure","家畜商免許取消申請書・返納届","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/8500-withdrawal-1","1c64fe4c7dd83a15b942e68f5ccd4ffb01db4ed56109e5d67c564b9e59b216aa",73534,2,386,64,0,0,0,138169,11034,true,"reference-only; no full text or geometry distributed"
+  "livestock-loss","家畜商免許証紛失届","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/8500-lost-1","1539c5bdbc0747d008dbd5502aecc48a6ae9c630b6b60ed5d4e3d3a010f7ca2a",68094,1,304,41,0,0,0,98457,6645,true,"reference-only; no full text or geometry distributed"
+  "livestock-certificate","家畜商営業保証金規則第9条証明請求書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/8700-syoumeiseikyuu-1","bb473eafea36cf7e257d849df88cbaaf88b8e847decf1ae85f36b5c77fc87510",65585,1,217,41,0,0,0,78223,6983,true,"reference-only; no full text or geometry distributed"
+```

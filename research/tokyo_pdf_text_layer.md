@@ -547,3 +547,30 @@ forms[10]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawin
   "development-completion-notice","工事完了届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02t","dac1add5a1f58f814551ef7fd72d232e4294158a71a8ba1dc297db61175011d3",102358,1,412,98,61,0,0,185807,14380,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
   "development-discontinuation","開発行為に関する工事の廃止の届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_bosai_kaihatsu_data_kaihatsu02v","5bd01fe220fc389c0afdc57a978f51ab56d0c32ee84a0731b03aba4728e6b9fb",64586,1,249,49,0,0,0,90793,9183,true,"reference-only; visually checked blank pages; no full text or geometry distributed"
 ```
+
+## 2026-12-30 16:15 JST 都市整備局・景観計画区域内の届出・通知・事前協議（9 PDF）
+
+- [東京都都市整備局ホームページ](https://www.toshiseibi.metro.tokyo.lg.jp/index.html) の「東京都景観条例に基づく届出または事前協議の提出及び関係様式等」から、当初・変更・完了（中止）の9原本を取得。3種の手続群の様式を分け、全15頁を目視し未記入と確認。第8号様式の第3頁は目視上白紙で、文字層は空白1文字のみ、描画・画像0。省略せず記録する。
+- 公式サイトの再利用条件を確認し、原PDF・全文・座標・枠・画像・個人情報を公開しない。出典、ハッシュ、観測値だけを公開。看護師修学資金等は保健医療局サイトの途中リンクの事前許諾条件により、この回には登録しない。
+- 原本 2,420,492 B、15 頁、文字 7,467、スパン 943、描画辞書 2,276、除外画像 0、置換文字 0。抽出構造TOON 3,608,247 B → zlib9 258,378 B、9/9 バイト列・解析構造往復一致。
+- 全頁の文字有無を区別し、必須項目名・注意書き・選択肢の完全性は未判定。OCRを白紙に適用して文字を推測しない。微小座標差とは別に、原本にある必要な情報の網羅性・復元後の読順・訂正状態を今後日次で検証する。再現と公式受理可否は別。
+- 既登録133原本に対するURL/SHA256重複なし、累計142原本の参照候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T16:17:52+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.toshiseibi.metro.tokyo.lg.jp/ryokuchi_keikan/kekan_kese/keikan/machinami_05"
+reuse_policy: "https://www.toshiseibi.metro.tokyo.lg.jp/policy"
+forms[9]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "landscape-action-notice","景観計画区域内における行為の届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_01","60f4a78ff767f413ded03afdf9443870c61283fd79a32db761f1167959fff3ee",178336,3,1834,241,700,0,0,964298,63462,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-action-change-notice","景観計画区域内における行為の変更届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_38","d5fd792d0de87ea3e02b03078b4ca1f16d090e79ea4efdc7b77651461a1a7be3",112910,1,440,51,116,0,0,200807,15709,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-action-finish-notice","景観計画区域内における行為の完了（中止）届出書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_40","3e84316f27b3491642eef3c649b0cf8bebb463a628ad74a980c776f07da13438",383880,1,663,75,142,0,0,283805,22694,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-public-action-notification","景観計画区域内における行為の通知書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_02","921aceca5b154ffece4165e5feca6fa9ae73fe2ce7271c4fff9142409b3d5f99",174965,3,1741,240,694,0,0,937859,60719,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-public-action-change","景観計画区域内における行為の変更通知書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_41","403c2c622b3341151e64bdf2cfd85b821d534b9898d1fcbaca1d3d43c8fdef9e",338531,1,412,55,115,0,0,196692,15327,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-public-action-finish","景観計画区域内における行為の完了（中止）通知書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_42","ee05931c5342f57220ec282ceb1ed2ab01ffc60084d55bd45137cd4eed1c0eed",384513,1,664,75,142,0,0,283967,22673,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-large-building-consultation","大規模建築物等の建築等に係る事前協議書","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_03","9e6b89c7cebbaba2f9c6c01af6b92c04c867e388f08ec1f861f7a5ed96b6827c",189977,3,1041,129,281,0,0,479646,34561,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-large-building-change","大規模建築物等の建築等に係る事前協議書（変更報告書）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_43","c62f1cc70f1bc5670ac2e83b76f679dd8d43387b39ba9ca19a9f7d5c84ba70d8",319259,1,320,35,42,0,0,122843,11000,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+  "landscape-large-building-finish","大規模建築物等の建築等に係る事前協議書（完了（中止）報告書）","https://www.toshiseibi.metro.tokyo.lg.jp/documents/d/toshiseibi/pdf_kenchiku_keikan_machinami_05_44?1=","ac824ee355d96169c39337385273d0c00d42095b19f054383f029ff8298a494e",338121,1,352,42,44,0,0,138330,12233,true,"reference-only; fully visually checked blank source pages; no full text or geometry distributed"
+```

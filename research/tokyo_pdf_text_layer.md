@@ -336,3 +336,24 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "livestock-loss","家畜商免許証紛失届","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/8500-lost-1","1539c5bdbc0747d008dbd5502aecc48a6ae9c630b6b60ed5d4e3d3a010f7ca2a",68094,1,304,41,0,0,0,98457,6645,true,"reference-only; no full text or geometry distributed"
   "livestock-certificate","家畜商営業保証金規則第9条証明請求書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/8700-syoumeiseikyuu-1","bb473eafea36cf7e257d849df88cbaaf88b8e847decf1ae85f36b5c77fc87510",65585,1,217,41,0,0,0,78223,6983,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 2026-12-30 10:15 JST 産業労働局・蜜蜂飼育届等の追加（4 PDF）
+
+- [蜜蜂飼育の申請書類一覧](https://www.sangyo-rodo.metro.tokyo.lg.jp/application/nourin/mitsubachi)から、飼育・変更届、転飼許可申請、土地貸与承諾書、補足の飼育状況調査を選定。飼育届の裏面説明は対象外。別配布の記載例PDFは取得せず、未記入の様式頁を目視確認した。調査書の印刷済み例は記入済み回答と区別する。
+- [サイトポリシー](https://www.sangyo-rodo.metro.tokyo.lg.jp/policy)の再利用条件に従い参照・測定値のみ公開する。原PDF・全文・座標・枠・画像・個人情報を配布しない。申請方法は公式案内を参照する。
+- 4原本は合計 439,462 B。対象 5 頁、文字 3,358、スパン 315、描画辞書 360、除外画像ブロック 0、置換文字 0、AcroForm widget 0。文字層・座標・描画辞書の抽出構造 TOON 1,206,499 B → zlib9 93,196 B、4/4 バイト列・解析構造の往復一致。原本PDF・OCR・表示再現性の一致を意味しない。
+- 既登録90原本とURL・SHA256の重複なし、累計94原本の参照。申請書・添付・調査を別の手続数として数えない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T10:18:22+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.sangyo-rodo.metro.tokyo.lg.jp/application/nourin/mitsubachi"
+reuse_policy: "https://www.sangyo-rodo.metro.tokyo.lg.jp/policy"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "bee-notification","蜜蜂飼育届・飼育変更届","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/04-1_-pdf","4950fb5c3ec40b693e5c3b32051ed059759a55fbd7e97328a2543e24c674ba70",102224,1,759,68,144,0,0,301434,22029,true,"reference-only; blank p1; reverse instructions omitted; no full text or geometry distributed"
+  "bee-survey","蜜蜂等に関する調査","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/2026-12-21-094838-814","afdea35139fbd8a4f42564bedf5f3d0938f2b4c3332895ac633b952e83f7767e",138298,2,1424,114,8,0,0,429271,35589,true,"reference-only; blank survey form, printed examples not filled responses; no full text or geometry distributed"
+  "bee-transfer","蜜蜂転飼許可申請書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/05-1_-pdf","82a6f2f57e78a52e35291ccc01f47f7f53782c9a6789064d2d74b16229c8ba9d",92546,1,844,79,142,0,0,327310,24735,true,"reference-only; blank form; no full text or geometry distributed"
+  "bee-land-consent","土地貸与承諾書","https://www.sangyo-rodo.metro.tokyo.lg.jp/documents/d/sangyo-rodo/30-ground-approval-1","2d37c68de37f6e576d188eeaf0582b8bb055aa8c2f3153b802030100d4107c58",106394,1,331,54,66,0,0,148484,10843,true,"reference-only; blank consent form; no full text or geometry distributed"
+```

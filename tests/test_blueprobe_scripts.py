@@ -310,6 +310,24 @@ def test_hygiene_autoplay_media_is_observed_statically():
     assert clean["autoplay_media"] == 0 and clean["autoplay_media_by_tag"] == {}
 
 
+def test_hygiene_inline_styles_and_duplicate_style_elements():
+    # BlueProbe #208: duplicated CSS in a generated page must be visible statically.
+    page = """<head><style>.a{color:red}</style><style> .a{color:red} </style>
+    <style>.b{margin:0}</style><style></style></head><body>
+    <div style="color:red"></div><p style="  "></p><span STYLE="margin:0"></span>
+    <template><div style="x:1"></div><style>.a{color:red}</style></template></body>"""
+    report = blueprobe.observe_html_hygiene(page)
+    assert report["inline_style_attributes"] == 2  # blank and template styles skipped
+    assert report["style_elements"] == 4
+    assert report["duplicate_style_elements"] == 1  # exact text repeat, template copy skipped
+    assert [(row["kind"], row.get("tag"), row["chars"]) for row in report["records"]] == [
+        ("duplicate-style-element", None, 13), ("inline-style", "div", 9),
+        ("inline-style", "span", 8)]
+    assert report["complete"] is True and report["omitted_records"] == 0
+    clean = blueprobe.observe_html_hygiene(HYGIENE)
+    assert clean["inline_style_attributes"] == 0 and clean["duplicate_style_elements"] == 0
+
+
 def test_hygiene_rejects_bad_limits_and_cli_reports_parts(tmp_path):
     for observe in (blueprobe.observe_css_hygiene, blueprobe.observe_html_hygiene, blueprobe.observe_inline_scripts):
         try:

@@ -3851,6 +3851,10 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     grammar via ``emoji_sequences``). ``landmarks``: element counts of header/nav/main/footer.
     ``buttons_without_type``: ``<button>`` elements with no ``type`` attribute (they submit inside a form).
     ``inline_event_handlers``: ``on*`` event-handler content attributes (template content skipped).
+    ``inline_style_attributes``: non-empty ``style`` attributes (value not kept, only its length).
+    ``style_elements`` / ``duplicate_style_elements``: ``<style>`` elements, and how many repeat
+    an earlier element's exact non-empty text (stripped; hash and length only, CSS not kept), so a
+    generated page that embeds the same stylesheet twice is visible in the HTML part alone.
     ``external_subresources`` / ``external_subresource_origins``: subresource attributes
     (script/link/img/iframe/media/embed/object/input) whose value is an absolute http(s) or
     protocol-relative URL, counted per origin (scheme and host only, path not kept); relative,
@@ -3872,6 +3876,10 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     images = Counter()
     url_titles = 0
     inline_handlers = 0
+    inline_styles = 0
+    style_elements = 0
+    duplicate_style_elements = 0
+    seen_styles = set()
     external_subresources = Counter()
     autoplay_media = Counter()
     for node_index, node in enumerate(_walk_elements(tree.root)):
@@ -3889,6 +3897,21 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
             if "type" not in attrs:
                 untyped += 1
                 bounded.add({"kind": "button-without-type", "node": node_index})
+        style_value = attrs.get("style")
+        if isinstance(style_value, str) and style_value.strip():
+            inline_styles += 1
+            bounded.add({"kind": "inline-style", "node": node_index, "tag": tag,
+                         "chars": len(style_value.strip())})
+        if tag == "style":
+            style_elements += 1
+            text = node.text().strip()
+            if text:
+                digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                if digest in seen_styles:
+                    duplicate_style_elements += 1
+                    bounded.add({"kind": "duplicate-style-element", "node": node_index,
+                                 "sha256": digest, "chars": len(text)})
+                seen_styles.add(digest)
         for name in sorted(attrs):
             if name.lower() in _HYGIENE_EVENT_HANDLERS:
                 inline_handlers += 1
@@ -3932,7 +3955,8 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
                 head[key] += 1
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             head["canonical"] += 1
-    omitted = untyped + url_titles + inline_handlers + sum(external_subresources.values()) \
+    omitted = untyped + url_titles + inline_handlers + inline_styles \
+        + duplicate_style_elements + sum(external_subresources.values()) \
         + sum(autoplay_media.values()) - len(bounded.records)
     return {
         "schema": "blueprobe-html-hygiene/1",
@@ -3946,6 +3970,9 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
         "buttons": buttons,
         "buttons_without_type": untyped,
         "inline_event_handlers": inline_handlers,
+        "inline_style_attributes": inline_styles,
+        "style_elements": style_elements,
+        "duplicate_style_elements": duplicate_style_elements,
         "external_subresources": sum(external_subresources.values()),
         "external_subresource_origins": dict(sorted(external_subresources.items())),
         "autoplay_media": sum(autoplay_media.values()),

@@ -21,3 +21,4 @@ math-buff の提供元 `Aoi` として使う、stdlib のみの三角関数 API�
 
 SSIS `sample_wave` が物理・標本化契約の正規提供元である。現状の内部合成は往復検査のためだけに使い、標本化 API の移管はこの変更に含めない。命題側は
 `research/trig-core`。
+| `regular_polygon_geometry` / `spherical_meridian_point` / `double_shell_section` / `thrust_line_section_check` | 八角（正 n 角）平面・球面子午線（接線/法線/曲率）・二重殻断面・推力線偏心の断面内/中核（middle third）判定（`triglib/octagonal_dome.py`、github.io #1118 の Aoi 層。膜力閉形式は SSIS、リング積層は FFS） |

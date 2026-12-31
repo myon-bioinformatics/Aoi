@@ -51,6 +51,9 @@ __all__ = (
     "mesh3d_to_glb",
     "parse_glb_summary",
     "mesh3d_export_payload",
+    "silhouette_edges_mesh3d",
+    "mesh3d_vertex_centroid",
+    "move_mesh3d_preserving_contour",
 )
 
 
@@ -369,6 +372,227 @@ def _face_normal(a, b, c):
     if length <= _NORMAL_EPS:
         return (0.0, 0.0, 0.0)
     return (_zero(cross[0] / length), _zero(cross[1] / length), _zero(cross[2] / length))
+
+def _unit_view_direction(view_direction):
+    vx, vy, vz = _vec3(view_direction, "view_direction")
+    length = math.sqrt(vx * vx + vy * vy + vz * vz)
+    if length == 0.0:
+        raise ValueError("view_direction must be a non-zero vector")
+    return (vx / length, vy / length, vz / length)
+
+
+def _check_epsilon(epsilon):
+    value = _finite(epsilon, "epsilon")
+    if value < 0.0 or value >= 1.0:
+        raise ValueError("epsilon must satisfy 0 <= epsilon < 1")
+    return value
+
+
+def silhouette_edges_mesh3d(mesh, view_direction, *, epsilon=1e-12):
+    """Extract the visible silhouette (contour) edges of a ``mesh3d`` dict.
+
+    ``view_direction`` points from the mesh **toward the viewer** (the
+    negation of a camera forward vector), in the same frame as the mesh
+    coordinates; it need not be unit length but must be non-zero. A face is
+    front-facing when ``dot(unit_normal, unit_view) > epsilon``, back-facing
+    when the dot is ``< -epsilon``, and edge-on (including degenerate faces,
+    whose normal is zero) otherwise. Winding therefore matters: outward CCW
+    winding, as ``inspect_mesh3d`` assumes, gives the outer contour.
+
+    An undirected edge is a contour edge when at least one incident face is
+    front-facing and at least one is not (back-facing or edge-on), or when it
+    is a boundary edge (exactly one incident face, included regardless of
+    facing so open sheets keep their outline). The front-inclusive tie-break
+    makes axis-aligned views exact: a cube viewed along ``+Z`` yields its 4
+    top perimeter edges, not the hidden bottom square. Non-manifold edges
+    (3+ incident faces) follow the same any-front / any-non-front rule and
+    are counted in ``non_manifold_edge_count``.
+
+    Returns a dict with sorted ``edges`` / ``boundary_edges`` as ``(u, v)``
+    index tuples with ``u < v``, their total ``perimeter`` length in mesh
+    units, and front/back/edge-on/degenerate face counts. This is the
+    combinatorial contour only: no projection, occlusion, or hidden-line
+    removal beyond face facing.
+    """
+    data = validate_mesh3d(mesh)
+    view = _unit_view_direction(view_direction)
+    eps = _check_epsilon(epsilon)
+    xs, ys, zs = data["x"], data["y"], data["z"]
+
+    signs = []
+    front = back = edge_on = degenerate = 0
+    for ia, ib, ic in zip(data["i"], data["j"], data["k"]):
+        a = (xs[ia], ys[ia], zs[ia])
+        b = (xs[ib], ys[ib], zs[ib])
+        c = (xs[ic], ys[ic], zs[ic])
+        normal = _face_normal(a, b, c)
+        if normal == (0.0, 0.0, 0.0):
+            degenerate += 1
+            signs.append(0)
+            edge_on += 1
+            continue
+        facing = _dot(normal, view)
+        if facing > eps:
+            signs.append(1)
+            front += 1
+        elif facing < -eps:
+            signs.append(-1)
+            back += 1
+        else:
+            signs.append(0)
+            edge_on += 1
+
+    incident = {}
+    for face_idx, (ia, ib, ic) in enumerate(zip(data["i"], data["j"], data["k"])):
+        for u, v in ((ia, ib), (ib, ic), (ic, ia)):
+            edge = (u, v) if u < v else (v, u)
+            incident.setdefault(edge, []).append(signs[face_idx])
+
+    edges = []
+    boundary_edges = []
+    non_manifold = 0
+    perimeter = 0.0
+    for edge in sorted(incident):
+        face_signs = incident[edge]
+        if len(face_signs) > 2:
+            non_manifold += 1
+        is_boundary = len(face_signs) == 1
+        if is_boundary:
+            boundary_edges.append(edge)
+        if is_boundary or (1 in face_signs and any(s != 1 for s in face_signs)):
+            edges.append(edge)
+            u, v = edge
+            perimeter += math.sqrt(
+                (xs[u] - xs[v]) ** 2 + (ys[u] - ys[v]) ** 2 + (zs[u] - zs[v]) ** 2
+            )
+
+    return {
+        "edges": edges,
+        "boundary_edges": boundary_edges,
+        "perimeter": _zero(perimeter),
+        "front_face_count": front,
+        "back_face_count": back,
+        "edge_on_face_count": edge_on,
+        "degenerate_face_count": degenerate,
+        "non_manifold_edge_count": non_manifold,
+    }
+
+
+def mesh3d_vertex_centroid(mesh):
+    """Return the mean of the mesh vertices as an ``(x, y, z)`` tuple.
+
+    This is the vertex centroid (every vertex weighted equally), not the
+    volume centroid and not the bounds center from ``inspect_mesh3d``.
+    """
+    data = validate_mesh3d(mesh)
+    n = len(data["x"])
+    return (
+        _zero(sum(data["x"]) / n),
+        _zero(sum(data["y"]) / n),
+        _zero(sum(data["z"]) / n),
+    )
+
+
+def move_mesh3d_preserving_contour(mesh, delta, view_direction, *, epsilon=1e-12, tolerance=1e-9):
+    """Rigidly translate a selected object and verify its contour is preserved.
+
+    The move itself is delegated to ``transform_mesh3d(translate=delta)``;
+    topology, winding, and face normals are unchanged by translation, so the
+    silhouette edge set for a fixed ``view_direction`` must be identical
+    before and after. The returned report proves it instead of assuming it:
+
+    - ``contour_edges_before`` / ``contour_edges_after`` and
+      ``perimeter_before`` / ``perimeter_after`` from
+      ``silhouette_edges_mesh3d``;
+    - ``max_relative_offset_error``: largest change in any vertex offset from
+      the vertex centroid (shape preservation, O(n));
+    - ``max_edge_length_error``: largest change over all unique mesh edges;
+    - ``vertex_centroid_before`` / ``vertex_centroid_after`` (the latter is
+      the former plus ``delta`` up to ``max_centroid_error``);
+    - ``contour_preserved``: edge sets equal and every error within
+      ``tolerance * max(1, coordinate scale)``.
+
+    Returns ``{"mesh": moved_mesh, ...report...}``. ``delta`` and
+    ``view_direction`` are validated strictly (finite, non-bool; view
+    non-zero); ``tolerance`` must be finite and ``>= 0``.
+    """
+    data = validate_mesh3d(mesh)
+    dx, dy, dz = _vec3(delta, "delta")
+    tol = _finite(tolerance, "tolerance")
+    if tol < 0.0:
+        raise ValueError("tolerance must be >= 0")
+    # Validate view/epsilon once here so bad input fails before any move.
+    _unit_view_direction(view_direction)
+    _check_epsilon(epsilon)
+
+    moved = transform_mesh3d(data, translate=(dx, dy, dz))
+    before = silhouette_edges_mesh3d(data, view_direction, epsilon=epsilon)
+    after = silhouette_edges_mesh3d(moved, view_direction, epsilon=epsilon)
+    centroid_before = mesh3d_vertex_centroid(data)
+    centroid_after = mesh3d_vertex_centroid(moved)
+
+    max_offset_error = 0.0
+    for axis, center_before, center_after in zip(
+        ("x", "y", "z"), centroid_before, centroid_after
+    ):
+        for old, new in zip(data[axis], moved[axis]):
+            error = abs((new - center_after) - (old - center_before))
+            if error > max_offset_error:
+                max_offset_error = error
+
+    unique_edges = set()
+    for ia, ib, ic in zip(data["i"], data["j"], data["k"]):
+        for u, v in ((ia, ib), (ib, ic), (ic, ia)):
+            unique_edges.add((u, v) if u < v else (v, u))
+    max_edge_error = 0.0
+    for u, v in unique_edges:
+        old_len = math.sqrt(
+            (data["x"][u] - data["x"][v]) ** 2
+            + (data["y"][u] - data["y"][v]) ** 2
+            + (data["z"][u] - data["z"][v]) ** 2
+        )
+        new_len = math.sqrt(
+            (moved["x"][u] - moved["x"][v]) ** 2
+            + (moved["y"][u] - moved["y"][v]) ** 2
+            + (moved["z"][u] - moved["z"][v]) ** 2
+        )
+        error = abs(new_len - old_len)
+        if error > max_edge_error:
+            max_edge_error = error
+
+    centroid_error = max(
+        abs(centroid_after[0] - (centroid_before[0] + dx)),
+        abs(centroid_after[1] - (centroid_before[1] + dy)),
+        abs(centroid_after[2] - (centroid_before[2] + dz)),
+    )
+    scale = max(
+        [1.0]
+        + [abs(v) for axis in ("x", "y", "z") for v in data[axis]]
+        + [abs(dx), abs(dy), abs(dz)]
+    )
+    perimeter_error = abs(after["perimeter"] - before["perimeter"])
+    preserved = (
+        before["edges"] == after["edges"]
+        and max_offset_error <= tol * scale
+        and max_edge_error <= tol * scale
+        and perimeter_error <= tol * scale
+        and centroid_error <= tol * scale
+    )
+    return {
+        "mesh": moved,
+        "delta": (dx, dy, dz),
+        "contour_edges_before": before["edges"],
+        "contour_edges_after": after["edges"],
+        "perimeter_before": before["perimeter"],
+        "perimeter_after": after["perimeter"],
+        "vertex_centroid_before": centroid_before,
+        "vertex_centroid_after": centroid_after,
+        "max_relative_offset_error": _zero(max_offset_error),
+        "max_edge_length_error": _zero(max_edge_error),
+        "max_perimeter_error": _zero(perimeter_error),
+        "max_centroid_error": _zero(centroid_error),
+        "contour_preserved": preserved,
+    }
 
 
 def _scaled_for_stl(mesh, unit, target_unit, ground_to_floor):

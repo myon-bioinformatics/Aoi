@@ -346,3 +346,26 @@ def test_hygiene_rejects_bad_limits_and_cli_reports_parts(tmp_path):
     assert sorted(report) == ["css", "scripts"]
     assert report["css"]["duplicate_selector_extra"] == 2
     assert blueprobe.hygiene.observe_html is blueprobe.observe_html_hygiene
+
+
+def test_hygiene_compare_reports_counter_deltas_and_increases():
+    # BlueProbe #208: "violations must not increase" needs a mechanical before/after delta.
+    before = '<head><style>.a{}</style></head><body><button type="button">x</button></body>'
+    after = ('<head><style>.a{}</style><style>.a{}</style>'
+             '<script src="https://cdn.example.test/x.js"></script></head><body>'
+             '<button onclick="go()" style="left:1%">x</button>'
+             '<script>navigator.mediaDevices.getUserMedia({})</script></body>')
+    report = blueprobe.compare_hygiene(before, after)
+    assert report["schema"] == "blueprobe-hygiene-compare/1"
+    assert report["counters"]["inline_event_handlers"] == {"before": 0, "after": 1, "delta": 1}
+    assert report["counters"]["duplicate_style_elements"]["delta"] == 1
+    assert report["counters"]["device:getUserMedia"] == {"before": 0, "after": 1, "delta": 1}
+    assert report["counters"]["origin:https://cdn.example.test"]["delta"] == 1
+    assert report["counters"]["autoplay_media"] == {"before": 0, "after": 0, "delta": 0}
+    assert set(report["increased"]) == {
+        "buttons_without_type", "inline_event_handlers", "inline_style_attributes",
+        "duplicate_style_elements", "external_subresources",
+        "origin:https://cdn.example.test", "device:getUserMedia", "device:mediaDevices"}
+    same = blueprobe.compare_hygiene(before, before)
+    assert same["increased"] == [] and all(row["delta"] == 0 for row in same["counters"].values())
+    assert blueprobe.hygiene.compare is blueprobe.compare_hygiene

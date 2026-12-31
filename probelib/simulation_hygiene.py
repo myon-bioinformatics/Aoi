@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Dict, List
@@ -278,16 +277,21 @@ def audit_simulation_hygiene(
     nodes, _, _, _, _ = _static_reference_scope(html)
     elements = [el for _, el in nodes]
     live_elements = set(elements)
-    labels = _associated_labels(elements)
-    # Exact, unique light-tree ID declarations only; do not trim IDs or
-    # silently choose one of several ambiguous reference targets.
-    id_counts = Counter(el.attributes["id"] for el in elements if el.attributes.get("id"))
-    ids = {
-        el.attributes["id"]: el
-        for el in elements
-        if el.attributes.get("id") and id_counts[el.attributes["id"]] == 1
-        and not _ASCII_ID_SPACE.search(el.attributes["id"])
-    }
+    # Label associations use the first live ID, just like accessible names.
+    # But strict SVG references accept only unique, ASCII-space-free IDs.
+    # Observe both scopes in one pass; a duplicate never re-enters the latter.
+    first_ids, ids = {}, {}
+    for el in elements:
+        identifier = el.attributes.get("id")
+        if not identifier:
+            continue
+        if identifier in first_ids:
+            ids.pop(identifier, None)
+        else:
+            first_ids[identifier] = el
+            if not _ASCII_ID_SPACE.search(identifier):
+                ids[identifier] = el
+    labels = _associated_labels(elements, first_ids)
 
     style_elements = [el for el in elements if el.tag == "style"]
     # Keep conditional live sheets as reduced-motion hints, but not as

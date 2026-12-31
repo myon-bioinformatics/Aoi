@@ -19,22 +19,23 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/PythDRagoras.git\ncd PythDRagoras"
           - type: section
             title: ▶️ 実行
-            blocks[3]:
-              - type: card
-                title: 🧮 指標
-                text: TP FP FN TN の4つの数から指標を計算します。 下の数値は練習用です。まず結果の fn が 56 かを入力と見比べます。入力の取り違えがないと分かってから、正解率と見逃しの件数を読みます。
-                blocks[1]{type,text}:
-                  output,"$ python pythdragoras.py 16 0 56 72\n{\"accuracy\": 0.6111111111111112, \"balanced_accuracy\": 0.6111111111111112, \"f1\": 0.36363636363636365, \"fn\": 56, \"fp\": 0, \"mcc\": 0.3535533905932738, \"n\": 144, ..., \"precision\": 1.0, \"recall\": 0.2222222222222222, \"tn\": 72, \"tp\": 16}"
-              - type: card
-                title: 🧩 LittleBit
-                text: 行列を標準入力から渡します。
-                blocks[1]{type,text}:
-                  output,"$ echo '[[1,0,1],[0,1,1],[1,1,0]]' | python pythdragoras.py littlebit --rank 2"
-              - type: card
-                title: 📦 コマンドとして導入
-                text: uv があれば、クローンせずに導入できます。
-                blocks[1]{type,text}:
-                  output,"$ uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git\n$ pythdragoras 16 0 56 72"
+            blocks[1]:
+              - type: gallery
+                label: 実行の例
+                look: wide
+                items[3]:
+                  - title: 🧮 指標
+                    note: TP FP FN TN の4つの数から指標を計算します。 下の数値は練習用です。まず結果の fn が 56 かを入力と見比べます。入力の取り違えがないと分かってから、正解率と見逃しの件数を読みます。
+                    blocks[1]{type,text}:
+                      output,"$ python pythdragoras.py 16 0 56 72\n{\"accuracy\": 0.6111111111111112, \"balanced_accuracy\": 0.6111111111111112, \"f1\": 0.36363636363636365, \"fn\": 56, \"fp\": 0, \"mcc\": 0.3535533905932738, \"n\": 144, ..., \"precision\": 1.0, \"recall\": 0.2222222222222222, \"tn\": 72, \"tp\": 16}"
+                  - title: 🧩 LittleBit
+                    note: 行列を標準入力から渡します。
+                    blocks[1]{type,text}:
+                      output,"$ echo '[[1,0,1],[0,1,1],[1,1,0]]' | python pythdragoras.py littlebit --rank 2"
+                  - title: 📦 コマンドとして導入
+                    note: uv があれば、クローンせずに導入できます。
+                    blocks[1]{type,text}:
+                      output,"$ uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git\n$ pythdragoras 16 0 56 72"
       - label: 🔬 検証ガイド
         blocks[1]:
           - type: runbook
@@ -44,36 +45,18 @@ blocks[3]:
                 intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
                 runbook:
                   key: pythdragoras/python
-                  steps[4]:
-                    - id: get
-                      title: 📥 ファイルを置く
-                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/PythDRagoras/main/pythdragoras.py"
-                      needs: 🌐 ネットワーク
-                    - id: metrics
-                      title: 🧮 指標
-                      command: python pythdragoras.py 16 0 56 72
-                      run: true
-                    - id: littlebit
-                      title: 🧩 LittleBit
-                      command: "echo '[[1,0,1],[0,1,1],[1,1,0]]' | python pythdragoras.py littlebit --rank 2"
-                      run: true
-                    - id: tool
-                      title: 📦 コマンドとして導入
-                      command: "uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git"
-                      needs: 🌐 ネットワーク
+                  steps[4]{id,title,command,needs,run}:
+                    get,📥 ファイルを置く,"curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/PythDRagoras/main/pythdragoras.py",🌐 ネットワーク,false
+                    metrics,🧮 指標,python pythdragoras.py 16 0 56 72,"",true
+                    littlebit,🧩 LittleBit,"echo '[[1,0,1],[0,1,1],[1,1,0]]' | python pythdragoras.py littlebit --rank 2","",true
+                    tool,📦 コマンドとして導入,"uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git",🌐 ネットワーク,false
               - label: ⚡ uv
                 intro: uv があれば Python の版を気にせず動きます。
                 runbook:
                   key: pythdragoras/uv
-                  steps[2]:
-                    - id: get
-                      title: 📥 ファイルを置く
-                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/PythDRagoras/main/pythdragoras.py"
-                      needs: 🌐 ネットワーク
-                    - id: metrics
-                      title: 🧮 指標
-                      command: uv run --no-project python pythdragoras.py 16 0 56 72
-                      run: true
+                  steps[2]{id,title,command,needs,run}:
+                    get,📥 ファイルを置く,"curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/PythDRagoras/main/pythdragoras.py",🌐 ネットワーク,false
+                    metrics,🧮 指標,uv run --no-project python pythdragoras.py 16 0 56 72,"",true
   - type: section
     title: 🔗 リンク
     blocks[1]:

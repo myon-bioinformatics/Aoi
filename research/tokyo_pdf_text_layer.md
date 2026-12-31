@@ -1080,3 +1080,47 @@ reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   setagaya-national-health-qualification,世田谷区 資格確認書等交付等申請書,"https://www.city.setagaya.lg.jp/documents/291/saikouhu.pdf",8759d340ea2cdd3b13c4bfb77e33ce45face9e24f273a1b0a8b1f5d5bb8e0ac3,306886,2,915,116,13,3,0,418325,35258,true,"reference-only; page 1 blank submission; page 2 filled example excluded; office-only section not applicant input; no full text or geometry distributed"
 ```
+
+## 2026-12-31 12:15 JST 巡回 — 世田谷区の国保異動・介護認定・負担限度額
+
+[国民健康保険加入の届出](https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/288.html)、[要介護・要支援認定申請様式](https://www.city.setagaya.lg.jp/02061/2254.html)、[介護保険負担限度額認定証](https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2237.html) の4原本。原本全6頁を目視確認し、国保異動届の第2頁の記入見本を除く5頁だけを観測。第57・59号の新様式は2026年8月以降の公式案内に掲載されるもの。第28号は申請書・同意書の両頁を観測し、職員記入欄は申請者の入力項目にしない。国保異動届には自筆の条件があり、本人確認・資格喪失証明等は別途必要。介護認定の必要書類は[公式案内](https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2252.html)を参照し、第28号は通帳等・本人確認資料の写しを別途確認する。国保脱退届は[公式案内](https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/295.html)の本文と添付欄で異なる版を案内しているため追加を保留した。
+
+原PDF 1,768,039 B、抽出文字5,507、スパン826、描画辞書1,936、画像ブロック536除外、置換文字0。固定Ironmate TOON 2,943,709 B → zlib9 194,375 B。4/4抽出構造・TOONバイト・圧縮復元完全一致。第28号は画像ブロックが多く、文字情報の網羅性と画像領域のOCR・目視確認が必要。既登録278原本とのID・URL・SHA重複なし、累計282原本候補。 [世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い原本・全文・座標・画像は再配布せず公式参照・SHA256・測定値だけを公開する。申請受理・電子入力への置換可否・制度適用は未確認。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T12:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/288.html"
+source_title: 世田谷区 国民健康保険加入の届出
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-nhi-change,世田谷区 国民健康保険異動届,"https://www.city.setagaya.lg.jp/documents/288/idou.pdf",03011fda84083bcb6a49334e60cc1f36bf99e43149463967017890c71a564c31,1246350,2,1098,164,27,3,0,443127,37278,true,"reference-only; page 1 blank submission; page 2 filled example excluded; office-only section not applicant input; official instructions require handwriting; no full text or geometry distributed; images excluded"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T12:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02061/2254.html"
+source_title: 世田谷区 要介護・要支援認定申請様式
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-care-recognition,世田谷区 介護保険 要介護認定・要支援認定／要介護更新認定・要支援更新認定申請書（第57号様式）,"https://www.city.setagaya.lg.jp/documents/2254/2254_260801_2.pdf",847e50ff6828c7095482efb835b00d76eb5a23957c7f72e10a340ddd62be942c,143748,1,1293,204,652,1,0,782229,46584,true,"reference-only; current August 2026 blank application; consent and office-only fields distinct; no full text or geometry distributed; image excluded"
+  setagaya-care-level-change,世田谷区 介護保険 要介護認定・要支援認定区分変更申請書（第59号様式）,"https://www.city.setagaya.lg.jp/documents/2254/2254_260801_4.pdf",f4eb00b7381d022bbeb1523da8744e530c2644f0296627ed89b71fc8c7952a26,137625,1,1197,194,664,0,0,760015,44095,true,"reference-only; current August 2026 blank application; consent and office-only fields distinct; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T12:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2237.html"
+source_title: 世田谷区 介護保険負担限度額認定証
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-care-limit,世田谷区 介護保険負担限度額認定申請書・同意書（第28号様式）,"https://www.city.setagaya.lg.jp/documents/2237/2.pdf",781d427a2cd29bc95cf5cabfbcf3b4499aa079212e1a645feb2ca8dc9444ae2f,240316,2,1919,264,593,532,0,958338,66418,true,"reference-only; pages 1 and 2 blank application and consent; office-only section not applicant input; no full text or geometry distributed; many image blocks excluded; OCR and visual review required"
+```
+

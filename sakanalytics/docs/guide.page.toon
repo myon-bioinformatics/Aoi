@@ -19,22 +19,23 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/SakAnalytics.git\ncd SakAnalytics"
           - type: section
             title: ▶️ 実行
-            blocks[3]:
-              - type: card
-                title: 🧱 境界の値をずらす
-                text: 下限に当たる値を ε だけ内側へ動かします（既定のコマンド）。
-                blocks[1]{type,text}:
-                  output,"$ python sakanalytics.py 0 --lo 0 --eps 0.1\n{\"original\": 0.0, \"value\": 0.1, \"boundary\": true}"
-              - type: card
-                title: 📈 要約統計
-                text: 数値の列を要約します。 1、2、3 は練習用の値です。count が 3、sum が 6 なら、3件を読んで合計できたと確認できます。そのあとで mean を 6 ÷ 3 と照合します。
-                blocks[1]{type,text}:
-                  output,"$ python sakanalytics.py describe 1 2 3\n{\"count\": 3, \"sum\": 6.0, \"mean\": 2.0, \"median\": 2.0, \"min\": 1.0, \"max\": 3.0, \"population_stddev\": 0.816496580927726}"
-              - type: card
-                title: 📦 コマンドとして導入
-                text: uv があれば、クローンせずに導入できます。
-                blocks[1]{type,text}:
-                  output,"$ uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git\n$ sakanalytics 0 --lo 0"
+            blocks[1]:
+              - type: gallery
+                label: 実行の例
+                look: wide
+                items[3]:
+                  - title: 🧱 境界の値をずらす
+                    note: 下限に当たる値を ε だけ内側へ動かします（既定のコマンド）。
+                    blocks[1]{type,text}:
+                      output,"$ python sakanalytics.py 0 --lo 0 --eps 0.1\n{\"original\": 0.0, \"value\": 0.1, \"boundary\": true}"
+                  - title: 📈 要約統計
+                    note: 数値の列を要約します。 1、2、3 は練習用の値です。count が 3、sum が 6 なら、3件を読んで合計できたと確認できます。そのあとで mean を 6 ÷ 3 と照合します。
+                    blocks[1]{type,text}:
+                      output,"$ python sakanalytics.py describe 1 2 3\n{\"count\": 3, \"sum\": 6.0, \"mean\": 2.0, \"median\": 2.0, \"min\": 1.0, \"max\": 3.0, \"population_stddev\": 0.816496580927726}"
+                  - title: 📦 コマンドとして導入
+                    note: uv があれば、クローンせずに導入できます。
+                    blocks[1]{type,text}:
+                      output,"$ uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git\n$ sakanalytics 0 --lo 0"
       - label: 🔬 検証ガイド
         blocks[1]:
           - type: runbook

@@ -82,44 +82,20 @@ blocks[3]:
                 intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
                 runbook:
                   key: nagoyaction/python
-                  steps[6]:
-                    - id: get
-                      title: 📥 リポジトリを取得して移動
-                      command: "git clone https://github.com/myon-bioinformatics/NagoyAction.git && cd NagoyAction"
-                      needs: 🌐 ネットワークと git
-                    - id: doctor
-                      title: 🩺 doctor
-                      command: python nagoyaction.py doctor pipelines/inbox.toml
-                      run: true
-                    - id: show
-                      title: 👀 show
-                      command: python nagoyaction.py show pipelines/inbox.toml
-                      run: true
-                    - id: dry
-                      title: ▶️ run（試すだけ）
-                      command: python nagoyaction.py run pipelines/inbox.toml --dry-run
-                      run: true
-                    - id: lint
-                      title: 🔍 actionlint
-                      command: python nagoyaction.py actionlint
-                      needs: 🌐 ネットワーク
-                    - id: hub
-                      title: 🏠 hub
-                      command: python nagoyaction.py hub status
-                      needs: 🏠 ローカルの forge
+                  steps[6]{id,title,command,needs,run}:
+                    get,📥 リポジトリを取得して移動,"git clone https://github.com/myon-bioinformatics/NagoyAction.git && cd NagoyAction",🌐 ネットワークと git,false
+                    doctor,🩺 doctor,python nagoyaction.py doctor pipelines/inbox.toml,"",true
+                    show,👀 show,python nagoyaction.py show pipelines/inbox.toml,"",true
+                    dry,▶️ run（試すだけ）,python nagoyaction.py run pipelines/inbox.toml --dry-run,"",true
+                    lint,🔍 actionlint,python nagoyaction.py actionlint,🌐 ネットワーク,false
+                    hub,🏠 hub,python nagoyaction.py hub status,🏠 ローカルの forge,false
               - label: ⚡ uv
                 intro: uv で Python 3.12 以上を選んで実行します。
                 runbook:
                   key: nagoyaction/uv
-                  steps[2]:
-                    - id: get
-                      title: 📥 リポジトリを取得して移動
-                      command: "git clone https://github.com/myon-bioinformatics/NagoyAction.git && cd NagoyAction"
-                      needs: 🌐 ネットワークと git
-                    - id: doctor
-                      title: 🩺 doctor
-                      command: "uv run --no-project --python \">=3.11\" python nagoyaction.py doctor pipelines/inbox.toml"
-                      run: true
+                  steps[2]{id,title,command,needs,run}:
+                    get,📥 リポジトリを取得して移動,"git clone https://github.com/myon-bioinformatics/NagoyAction.git && cd NagoyAction",🌐 ネットワークと git,false
+                    doctor,🩺 doctor,"uv run --no-project --python \">=3.11\" python nagoyaction.py doctor pipelines/inbox.toml","",true
   - type: section
     title: 🔗 リンク
     blocks[1]:

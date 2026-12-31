@@ -3831,6 +3831,14 @@ _HYGIENE_EVENT_HANDLERS = frozenset((
     "onpointermove", "onpointerout", "onpointerover", "onpointerup", "ontransitioncancel", "ontransitionend",
     "ontransitionrun", "ontransitionstart",
 ))
+# Subresource-bearing attributes: an absolute http(s) or protocol-relative URL here is fetched
+# by the page itself (unlike <a href> navigation), so a new external dependency shows up here.
+_HYGIENE_SUBRESOURCE_ATTRS = {
+    "script": ("src",), "link": ("href",), "img": ("src", "srcset"), "iframe": ("src",),
+    "video": ("src", "poster"), "audio": ("src",), "source": ("src", "srcset"),
+    "track": ("src",), "embed": ("src",), "object": ("data",), "input": ("src",),
+}
+_HYGIENE_EXTERNAL_URL = re.compile(r"^(?:(https?):)?//([^/?#\s]+)", re.IGNORECASE)
 # Device-capture / speech APIs whose mere reference a workshop page must justify (camera, mic, screen).
 _HYGIENE_DEVICE_APIS = ("getUserMedia", "getDisplayMedia", "mediaDevices", "MediaRecorder",
                         "SpeechRecognition", "webkitSpeechRecognition", "speechSynthesis")
@@ -3843,6 +3851,19 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     grammar via ``emoji_sequences``). ``landmarks``: element counts of header/nav/main/footer.
     ``buttons_without_type``: ``<button>`` elements with no ``type`` attribute (they submit inside a form).
     ``inline_event_handlers``: ``on*`` event-handler content attributes (template content skipped).
+    ``inline_style_attributes``: non-empty ``style`` attributes (value not kept, only its length).
+    ``style_elements`` / ``duplicate_style_elements``: ``<style>`` elements, and how many repeat
+    an earlier element's exact non-empty text (stripped; hash and length only, CSS not kept), so a
+    generated page that embeds the same stylesheet twice is visible in the HTML part alone.
+    ``external_subresources`` / ``external_subresource_origins``: subresource attributes
+    (script/link/img/iframe/media/embed/object/input) whose value is an absolute http(s) or
+    protocol-relative URL, counted per origin (scheme and host only, path not kept); relative,
+    ``data:`` and ``blob:`` values and ``<a href>`` navigation are not counted, and a
+    ``rel=canonical`` link is metadata, not a fetch.
+    ``autoplay_media`` / ``autoplay_media_by_tag``: ``<video>``/``<audio>`` elements carrying the
+    boolean ``autoplay`` attribute (presence counts, any value), with ``muted``/``playsinline``
+    presence in each record — a live-preview-shaped element must be visible statically, since
+    camera/mic use is explicit-only and raw video is not displayed. Facts only, no verdict.
     ``url_titles``: ``title`` attributes whose whole value is a fragment or URL (``#``, ``#x``, ``https:…``,
     ``/x``). ``images``: counts of missing ``width``/``height``, ``loading=lazy``, ``decoding=async``,
     ``alt=""`` and missing ``alt``. ``head``: description, ``og:*``, ``twitter:card``, canonical and
@@ -3855,6 +3876,12 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     images = Counter()
     url_titles = 0
     inline_handlers = 0
+    inline_styles = 0
+    style_elements = 0
+    duplicate_style_elements = 0
+    seen_styles = set()
+    external_subresources = Counter()
+    autoplay_media = Counter()
     for node_index, node in enumerate(_walk_elements(tree.root)):
         if any(a.tag == "template" for a in _ancestors(node)):
             continue
@@ -3870,11 +3897,46 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
             if "type" not in attrs:
                 untyped += 1
                 bounded.add({"kind": "button-without-type", "node": node_index})
+        style_value = attrs.get("style")
+        if isinstance(style_value, str) and style_value.strip():
+            inline_styles += 1
+            bounded.add({"kind": "inline-style", "node": node_index, "tag": tag,
+                         "chars": len(style_value.strip())})
+        if tag == "style":
+            style_elements += 1
+            text = node.text().strip()
+            if text:
+                digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                if digest in seen_styles:
+                    duplicate_style_elements += 1
+                    bounded.add({"kind": "duplicate-style-element", "node": node_index,
+                                 "sha256": digest, "chars": len(text)})
+                seen_styles.add(digest)
         for name in sorted(attrs):
             if name.lower() in _HYGIENE_EVENT_HANDLERS:
                 inline_handlers += 1
                 bounded.add({"kind": "inline-event-handler", "node": node_index, "tag": tag,
                              "attribute": name.lower()})
+        if not (tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split()):
+            for attr in _HYGIENE_SUBRESOURCE_ATTRS.get(tag, ()):
+                raw = attrs.get(attr)
+                if not isinstance(raw, str):
+                    continue
+                candidates = [part.strip().split()[0] for part in raw.split(",") if part.strip()] \
+                    if attr == "srcset" else [raw.strip()]
+                for candidate in candidates:
+                    match = _HYGIENE_EXTERNAL_URL.match(candidate)
+                    if match:
+                        origin = f"{match.group(1).lower()}://{match.group(2).lower()}" \
+                            if match.group(1) else f"//{match.group(2).lower()}"
+                        external_subresources[origin] += 1
+                        bounded.add({"kind": "external-subresource", "node": node_index,
+                                     "tag": tag, "attribute": attr, "origin": origin})
+        if tag in ("video", "audio") and any(name.lower() == "autoplay" for name in attrs):
+            autoplay_media[tag] += 1
+            lowered = {name.lower() for name in attrs}
+            bounded.add({"kind": "autoplay-media", "node": node_index, "tag": tag,
+                         "muted": "muted" in lowered, "playsinline": "playsinline" in lowered})
         value = attrs.get("title")
         if isinstance(value, str) and _TITLE_URL.match(value.strip()):
             url_titles += 1
@@ -3893,7 +3955,9 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
                 head[key] += 1
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             head["canonical"] += 1
-    omitted = untyped + url_titles + inline_handlers - len(bounded.records)
+    omitted = untyped + url_titles + inline_handlers + inline_styles \
+        + duplicate_style_elements + sum(external_subresources.values()) \
+        + sum(autoplay_media.values()) - len(bounded.records)
     return {
         "schema": "blueprobe-html-hygiene/1",
         "scope": "static-html",
@@ -3906,6 +3970,13 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
         "buttons": buttons,
         "buttons_without_type": untyped,
         "inline_event_handlers": inline_handlers,
+        "inline_style_attributes": inline_styles,
+        "style_elements": style_elements,
+        "duplicate_style_elements": duplicate_style_elements,
+        "external_subresources": sum(external_subresources.values()),
+        "external_subresource_origins": dict(sorted(external_subresources.items())),
+        "autoplay_media": sum(autoplay_media.values()),
+        "autoplay_media_by_tag": dict(sorted(autoplay_media.items())),
         "url_titles": url_titles,
         "images": {key: images[key] for key in ("total", "missing_width", "missing_height", "loading_lazy",
                                                  "decoding_async", "alt_empty", "alt_missing")},

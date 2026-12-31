@@ -1811,7 +1811,9 @@ def _accessibility_nodes(html: str):
             ancestors.append((node, hidden, aria_hidden, closed_above_parent or parent_closed, inert))
         nodes.append(node)
         if not inert and node.attributes.get("id"):
-            ids[node.attributes["id"]] = node
+            # Match the first live ID in document order for name observation.
+            # The separate reference contract still reports duplicate IDs.
+            ids.setdefault(node.attributes["id"], node)
     return nodes, ids, visibility
 
 

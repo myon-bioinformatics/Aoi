@@ -24,7 +24,7 @@
   "dynamic_nonliteral": [
     {
       "file": "aoi_paths.py",
-      "line": 85
+      "line": 91
     },
     {
       "file": "blueprobe/blueprobe.py",

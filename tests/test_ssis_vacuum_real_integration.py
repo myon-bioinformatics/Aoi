@@ -49,7 +49,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.nagoya = load_cli_args().load_vendored("aoi_c004_nagoyaction", ROOT / "nagoyaction/nagoyaction.py")
-        cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
+        cls.ssis_root = Path(os.environ["AOI_SSIS_ROOT"]).resolve(strict=True)
         cls.ffss_root = Path(os.environ["AOI_C004_FFSS_ROOT"]).resolve(strict=True)
         cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
         cls.talk_root = Path(os.environ["AOI_C004_TALK_ROOT"]).resolve(strict=True)

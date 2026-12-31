@@ -8,16 +8,19 @@ import os
 import subprocess
 import sys
 import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from pathlib import Path
 
 import aoi  # noqa: F401 — activate sibling path layout
+from aoi_paths import ssis_root
 from funclib import evaluate_expression, figure_request, parse_formula, sample_named_function, sample_plot
 from funclib.plot import plot_html, plot_markdown, read_plot_request
 from triglib import angle_to_trig
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SSIS = Path(os.environ.get("AOI_SSIS_ROOT", os.environ.get("AOI_C004_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
+SSIS = ssis_root()
 
 
 def _ssis_ready():
@@ -25,6 +28,18 @@ def _ssis_ready():
 
 
 class FunclibTests(unittest.TestCase):
+    def test_ssis_root_has_one_environment_key(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.dict(os.environ, {"AOI_SSIS_ROOT": tmp}, clear=True):
+                self.assertEqual(ssis_root(), root)
+                # A configured but missing checkout must not fall through to another checkout.
+                with self.assertRaisesRegex(ValueError, "closed-form sampling requires SciSeqInfSuites"):
+                    sample_plot({"closed-form": "first_order_relaxation",
+                                 "from": 0.0, "to": 1.0, "steps": 2})
+            with patch.dict(os.environ, {"AOI_C004_SSIS_ROOT": tmp}, clear=True):
+                self.assertEqual(ssis_root(), ROOT.parent / "SciSeqInfSuites")
+
     def test_log1p_preserves_small_arguments_and_real_domain(self):
         x = 1e-16
         self.assertEqual(math.log(1 + x), 0.0)
@@ -208,7 +223,7 @@ class FunclibTests(unittest.TestCase):
         self.assertEqual(row["x_title"], "t")
         sys.path.append(str(SSIS))
         from ssislib.math_primitives import first_order_relaxation
-        self.assertEqual(row["y"][1], first_order_relaxation(1.0, 0.0, 1.0, row["x"][1]))
+        self.assertEqual(row["y"], [first_order_relaxation(1.0, 0.0, 1.0, t) for t in row["x"]])
 
     def test_toon_request_round_trips_and_cli_samples(self):
         from aoi_paths import load_cli_args

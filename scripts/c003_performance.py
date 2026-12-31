@@ -290,6 +290,7 @@ def suite_trial(probe, parent, arm, repetition, facts, runner_label, modules, so
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from ci_checks import C004_SOURCES, c004_environment
+    from aoi_paths import SSIS_ROOT_ENV
     from scripts import c004_evidence
     backend, workers = arm
     directory = parent / f"{repetition}-{backend}-{workers}"
@@ -322,7 +323,8 @@ def suite_trial(probe, parent, arm, repetition, facts, runner_label, modules, so
         verified = f"{type(error).__name__}: {error}"
     receipts = producer_receipts(evidence)
     roots = {key.lower(): value for key, value in env.items()
-             if key.startswith("AOI_C004_") and key != "AOI_C004_REAL_INTEGRATION"}
+             if key == SSIS_ROOT_ENV or
+             (key.startswith("AOI_C004_") and key != "AOI_C004_REAL_INTEGRATION")}
     semantic = receipt_semantics(evidence, roots)
     kept = directory / "c004"
     shutil.copytree(evidence, kept)

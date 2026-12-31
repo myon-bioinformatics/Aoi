@@ -18,6 +18,7 @@ from pathlib import Path
 from threading import RLock
 
 DEFAULT_CYCLE = "c001-chunichi"
+SSIS_ROOT_ENV = "AOI_SSIS_ROOT"
 _CLI_ARGS_LOCK = RLock()
 
 
@@ -62,9 +63,14 @@ def resolve_aoi_root(explicit: Path | str | None = None, *, anchor: Path | None 
 
 
 def ssis_root() -> Path:
-    """The SciSeqInfSuites checkout: AOI_C004_SSIS_ROOT, else AOI_SSIS_ROOT, else Aoi's sibling directory."""
+    """The SciSeqInfSuites checkout: AOI_SSIS_ROOT, otherwise Aoi's sibling directory."""
     sibling = Path(__file__).resolve().parent.parent / "SciSeqInfSuites"
-    return Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(sibling))))
+    return Path(os.environ.get(SSIS_ROOT_ENV, str(sibling)))
+
+
+def c004_checkout_env(key: str) -> str:
+    """Environment key for a pinned C004 external checkout."""
+    return SSIS_ROOT_ENV if key == "SSIS" else f"AOI_C004_{key}_ROOT"
 
 
 def load_ssis(ssis_root: Path, *names: str, label: str | None = None):

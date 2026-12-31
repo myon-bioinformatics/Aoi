@@ -987,3 +987,35 @@ forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   setagaya-child-syometu,世田谷区 児童手当受給事由消滅届,"https://www.city.setagaya.lg.jp/documents/18187/syometu.pdf",30e77c3b9b37996515711cec544b7a03e3678fffe37372d37f73d35d5ec8fb55,47465,1,702,71,115,0,0,275888,23384,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
   setagaya-child-zyukyusyomei,世田谷区 児童手当受給証明交付願,"https://www.city.setagaya.lg.jp/documents/18187/zyukyusyomei.pdf",af5b3be40c483452bc6017e0195e870076c80f0e8f49d88c40a35d7a25b97cc0,53703,1,415,53,177,0,0,222221,14717,true,reference-only; blank submission pages and integral instructions; no full text or geometry distributed
 ```
+
+## 2026-12-31 09:15 JST巡回 — 世田谷区の子ども等医療費助成（認定・再交付・保険変更・払い戻し）
+
+[世田谷区公式・子ども等医療費助成制度](https://www.city.setagaya.lg.jp/02413/1305.html) と [子ども等医療助成費の払い戻しの申請](https://www.city.setagaya.lg.jp/02413/1302.html) に掲載する4原本。全4頁を目視し、未記入申請書・保険変更届・支給申請書を確認。記入例や説明資料は対象外。第6号様式はひとり親家庭等にも使用される共通の区様式。自治体独自の条件・必要書類・提出方法は公式案内で確認する。
+
+原PDF 1,542,517 B、抽出文字2,517、スパン396、描画辞書2,761、画像ブロック0、置換文字0。固定Ironmate TOON 10,394,942 B → zlib9 1,196,478 B、4/4抽出構造とTOONバイト完全往復。認定申請書は見えている項目に比べ文字層が少なく、描画辞書を含めた圧縮が元PDFより大きい（941,377 B → 1,095,428 B）ため、OCR・目視で情報補完する候補とする。画像0は文字の網羅性を意味しない。 [世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い、原本・全文・座標・画像を再配布せず公式参照・SHA256・実測値のみ公開する。既登録269原本とのURL・SHA・ID重複なし、累計273原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T09:21:20+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02413/1305.html"
+source_title: 世田谷区 子ども等医療費助成制度
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-medical-recognition,世田谷区 子ども等医療費助成制度受給資格認定申請書,"https://www.city.setagaya.lg.jp/documents/1305/kodomoiryousinseisho.pdf",cf2c854859224606b49a7846fe72cdd69ae0e4afbc89d21b6053f322a2412ab0,941377,1,384,90,979,0,0,8723545,1095428,true,reference-only; blank submission page verified visually; no full text or geometry distributed; sparse text layer relative to visible labels; OCR and visual review required
+  setagaya-medical-reissue,世田谷区 子ども等医療費助成制度医療証再交付申請書,"https://www.city.setagaya.lg.jp/documents/1305/6_2.pdf",ee100998889b81e15e89707d43e8c7235ced82529929df7183f06d304b1ba4b3,239843,1,527,73,189,0,0,281932,20074,true,reference-only; blank submission page verified visually; no full text or geometry distributed
+  setagaya-medical-insurance,世田谷区 子ども等医療費助成制度申請事項変更届（加入保険変更）,"https://www.city.setagaya.lg.jp/documents/1305/7.pdf",8d5937a49c9030c286716c1af5dfa9ba70cc795b9589c0e0d9e3c5d144d0a029,241598,1,553,93,275,0,0,343858,22029,true,reference-only; blank submission page verified visually; no full text or geometry distributed
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T09:21:20+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02413/1302.html"
+source_title: 世田谷区 子ども等医療助成費の払い戻し
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-medical-reimbursement,世田谷区 子ども等・ひとり親家庭等医療助成費支給申請書,"https://www.city.setagaya.lg.jp/documents/1302/1.pdf",ec920159bcf10e022e3123a174b10323d45a7bef53c8dde5ae1dcec159ae8b96,119699,1,1053,140,1318,0,0,1045607,58947,true,reference-only; blank submission page verified visually; no full text or geometry distributed; drawing dictionaries may include outlined glyphs; compare visible text before use
+```

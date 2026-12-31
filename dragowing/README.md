@@ -452,24 +452,32 @@ source = figure_markdown("graph", nodes=["OLNM", *spokes],
 辺の色・破線・注釈を使う。交差する辺や同名表示の節点を別IDで保持し、
 対応関係を推測しない。専用の描画器・HTML・SVG記述は不要。
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["before-a","before-b","after-b","after-a"],
-    "edges": [["before-a","after-a"],["before-b","after-b"]],
-    "positions": {"before-a":[0,1],"before-b":[0,0],"after-b":[2,1],"after-a":[2,0]},
-    "node_labels": {"before-a":"A","before-b":"B","after-b":"B","after-a":"A"},
-    "node_colors": ["#16a34a","#2563eb","#2563eb","#16a34a"],
-    "edge_colors": ["#16a34a","#2563eb"],
-    "edge_dashes": ["dash","dash"],
-    "annotations": [{"x":0.1,"y":0.95,"text":"変更前"},{"x":0.9,"y":0.95,"text":"変更後"}]
-  }
-}
+```toon
+graph:
+  nodes[4]: before-a,before-b,after-b,after-a
+  edges[2]:
+    - [2]: before-a,after-a
+    - [2]: before-b,after-b
+  positions:
+    before-a[2]: 0,1
+    before-b[2]: 0,0
+    after-b[2]: 2,1
+    after-a[2]: 2,0
+  node_labels:
+    before-a: A
+    before-b: B
+    after-b: B
+    after-a: A
+  node_colors[4]: "#16a34a","#2563eb","#2563eb","#16a34a"
+  edge_colors[2]: "#16a34a","#2563eb"
+  edge_dashes[2]: dash,dash
+  annotations[2]{x,y,text}:
+    0.1,0.95,変更前
+    0.9,0.95,変更後
 ```
 
 この図は画像比較の対応条件を表すもので、比較の成功や実際の画素一致を
-証明するものではない。両方とも既存のJSONフェンスとSVG/Plotly経路を再利用する。
+証明するものではない。両方とも既存のフェンス（JSON・TOON）とSVG/Plotly経路を再利用する。
 
 ### 関係グラフの表示名と辺ラベル
 
@@ -640,15 +648,9 @@ graph:
     pc[2]: 0,0
     dhcp[2]: 4,0
   directed: true
-  steps[2]:
-    - from: pc
-      to: dhcp
-      text: Discover 探す・全員へ
-      color: "#f97316"
-    - from: dhcp
-      to: pc
-      text: Offer このIPどう？
-      color: "#2563eb"
+  steps[2]{from,to,text,color}:
+    pc,dhcp,Discover 探す・全員へ,"#f97316"
+    dhcp,pc,Offer このIPどう？,"#2563eb"
 ```
 
 ## Rich Markdown: 既存の図を文書に渡す

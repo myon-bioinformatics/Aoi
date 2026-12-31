@@ -47,6 +47,14 @@ from triglib.primitives import (
     trig_to_angle,
     wave_roundtrip,
 )
+from triglib.workspace_geometry import (
+    clamp_forward_rotation,
+    classify_stash_drop,
+    equal_spacing_positions,
+    forward_rotation_deg,
+    polar_angle_deg,
+    stopper_reached,
+)
 from triglib.steiner_curvature import (
     convex_body_measures,
     gauss_bonnet_total_curvature,
@@ -102,4 +110,10 @@ __all__ = (
     "silhouette_edges_mesh3d",
     "mesh3d_vertex_centroid",
     "move_mesh3d_preserving_contour",
+    "polar_angle_deg",
+    "forward_rotation_deg",
+    "clamp_forward_rotation",
+    "stopper_reached",
+    "classify_stash_drop",
+    "equal_spacing_positions",
 )

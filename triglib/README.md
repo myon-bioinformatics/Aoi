@@ -14,6 +14,7 @@ math-buff の提供元 `Aoi` として使う、stdlib のみの三角関数 API�
 | `clamp` / `quantize` | 区間への切り詰め／小数 `places` 桁への四捨五入（零から遠い側、`-0` を出さない） |
 | `degenerate_extent` | 幅・高さのうち `<= eps` の辺（`0×0` 等の退化寸法）を返す。負の寸法はエラー |
 | `normalize_angle_deg` / `normalize_angle_rad` / `angle_diff_deg` / `magsafe_potential` / `magsafe_force_2d` / `classify_magsafe_state` | MagSafe 磁気リングの周期角度正規化 `(-180°, 180°]`、有効ポテンシャル `U(r, Δθ)` と解析勾配・トルク（`1/r` なし）、捕捉・`snapped` の `ε` 判定（`triglib/magsafe.py`） |
+| `polar_angle_deg` / `forward_rotation_deg` / `clamp_forward_rotation` / `stopper_reached` / `classify_stash_drop` / `equal_spacing_positions` | 3D工房（AR作業空間）の感覚的操作判定: 真上から時計回りの極座標角・順方向回転クランプ・ストッパー到達ε判定・視界外/フリック退避判定・等間隔整列座標（`triglib/workspace_geometry.py`、UI/描画非依存の純粋関数） |
 
 視線などの CSS 変数は `normalize_2d` → 倍率 → `clamp` → `quantize` の順に組む（例: `--gaze-x`）。`eps` は呼び出し側が決め、ここでは定数を持たない。
 

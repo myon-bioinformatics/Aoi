@@ -17,7 +17,10 @@ from triglib import (
     mesh3d_to_glb,
     mesh3d_to_stl_ascii,
     mesh3d_to_stl_binary,
+    mesh3d_vertex_centroid,
+    move_mesh3d_preserving_contour,
     parse_glb_summary,
+    silhouette_edges_mesh3d,
     transform_mesh3d,
     unit_scale_to_meters,
     validate_mesh3d,
@@ -273,6 +276,71 @@ class Mesh3DTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mesh3d_export_payload(pyr, "obj")
 
+    def test_silhouette_edges_cube_axis_and_diagonal_views(self):
+        cube = _cube(10.0)
+        top = silhouette_edges_mesh3d(cube, (0, 0, 1))
+        self.assertEqual(top["edges"], [(4, 5), (4, 7), (5, 6), (6, 7)])
+        self.assertEqual(top["boundary_edges"], [])
+        self.assertAlmostEqual(top["perimeter"], 40.0)
+        self.assertEqual(
+            (top["front_face_count"], top["back_face_count"], top["edge_on_face_count"]),
+            (2, 2, 8),
+        )
+        bottom = silhouette_edges_mesh3d(cube, (0, 0, -2.0))
+        self.assertEqual(bottom["edges"], [(0, 1), (0, 3), (1, 2), (2, 3)])
+        diagonal = silhouette_edges_mesh3d(cube, (1, 1, 1))
+        self.assertEqual(len(diagonal["edges"]), 6)
+        self.assertAlmostEqual(diagonal["perimeter"], 60.0)
+        pyramid = silhouette_edges_mesh3d(_pyramid(), (0, 0, 1))
+        self.assertEqual(pyramid["edges"], [(0, 1), (0, 3), (1, 2), (2, 3)])
+        self.assertAlmostEqual(pyramid["perimeter"], 4.0)
+
+    def test_silhouette_edges_open_sheet_boundary(self):
+        sheet = {
+            "type": "mesh3d",
+            "x": [0, 1, 1, 0],
+            "y": [0, 0, 1, 1],
+            "z": [0, 0, 0, 0],
+            "i": [0, 0],
+            "j": [1, 2],
+            "k": [2, 3],
+        }
+        result = silhouette_edges_mesh3d(sheet, (0, 0, 1))
+        self.assertEqual(result["edges"], [(0, 1), (0, 3), (1, 2), (2, 3)])
+        self.assertEqual(result["boundary_edges"], result["edges"])
+        self.assertAlmostEqual(result["perimeter"], 4.0)
+
+    def test_move_mesh3d_preserving_contour_invariants(self):
+        cube = _cube(10.0)
+        self.assertEqual(mesh3d_vertex_centroid(cube), (5.0, 5.0, 5.0))
+        result = move_mesh3d_preserving_contour(cube, (3, -2, 5), (1, 2, 3))
+        self.assertTrue(result["contour_preserved"])
+        self.assertEqual(result["contour_edges_before"], result["contour_edges_after"])
+        self.assertAlmostEqual(result["perimeter_before"], result["perimeter_after"])
+        self.assertEqual(result["vertex_centroid_after"], (8.0, 3.0, 10.0))
+        self.assertLessEqual(result["max_relative_offset_error"], 1e-12)
+        self.assertLessEqual(result["max_edge_length_error"], 1e-12)
+        self.assertEqual(result["mesh"]["i"], cube["i"])
+        # Zero move is the identity and still proves preservation.
+        identity = move_mesh3d_preserving_contour(cube, (0, 0, 0), (0, 0, 1))
+        self.assertTrue(identity["contour_preserved"])
+        self.assertEqual(identity["mesh"]["x"], [float(v) for v in cube["x"]])
+
+    def test_contour_move_rejects_bad_inputs_and_stays_standalone(self):
+        cube = _cube(10.0)
+        for bad_view in [(0, 0, 0), (0, 0), (0, 0, math.nan), (0, 0, True)]:
+            with self.assertRaises(ValueError):
+                silhouette_edges_mesh3d(cube, bad_view)
+        with self.assertRaises(ValueError):
+            silhouette_edges_mesh3d(cube, (0, 0, 1), epsilon=1.0)
+        with self.assertRaises(ValueError):
+            move_mesh3d_preserving_contour(cube, (1, 0, math.inf), (0, 0, 1))
+        with self.assertRaises(ValueError):
+            move_mesh3d_preserving_contour(cube, (1, 0, 0), (0, 0, 1), tolerance=-1)
+        path = Path(__file__).resolve().parents[1] / "triglib" / "mesh3d.py"
+        ns = runpy.run_path(str(path))
+        moved = ns["move_mesh3d_preserving_contour"](cube, (1, 1, 1), (0, 0, 1))
+        self.assertTrue(moved["contour_preserved"])
 
 if __name__ == "__main__":
     unittest.main()

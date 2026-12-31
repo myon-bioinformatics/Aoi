@@ -19,7 +19,10 @@ from triglib.mesh3d import (
     mesh3d_to_glb,
     mesh3d_to_stl_ascii,
     mesh3d_to_stl_binary,
+    mesh3d_vertex_centroid,
+    move_mesh3d_preserving_contour,
     parse_glb_summary,
+    silhouette_edges_mesh3d,
     transform_mesh3d,
     unit_scale_to_meters,
     validate_mesh3d,
@@ -96,4 +99,7 @@ __all__ = (
     "mesh3d_to_glb",
     "parse_glb_summary",
     "mesh3d_export_payload",
+    "silhouette_edges_mesh3d",
+    "mesh3d_vertex_centroid",
+    "move_mesh3d_preserving_contour",
 )

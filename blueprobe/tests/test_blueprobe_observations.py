@@ -132,6 +132,84 @@ def test_image_input_observes_author_alt_without_changing_name_precedence(html, 
     assert ("empty_name" in row["flags"]) == (not name)
 
 
+@pytest.mark.parametrize("html,name,source", [
+    ('<label for="x">外部 Label</label><button id="x">Inner</button>', "外部 Label", "label"),
+    ('<label for="renamed">外部 Label</label><button id="renamed">Inner</button>', "外部 Label", "label"),
+    ('<label for="x">Label</label><button id="x"></button>', "Label", "label"),
+    ('<label>Wrapped <button>Inner</button></label>', "Wrapped", "label"),
+    ('<label>Wrapped <span><button>Inner</button></span></label>', "Wrapped", "label"),
+    ('<label>Wrapped <button></button></label>', "Wrapped", "label"),
+    ('<label for="x">Label</label><button id="x" aria-label="ARIA">Inner</button>', "ARIA", "aria-label"),
+    ('<label for="x">Label</label><span id="r">Reference</span><button id="x" aria-labelledby="r">Inner</button>', "Reference", "aria-labelledby"),
+    ('<label for="other">Not mine <button>Own</button></label><input id="other">', "Own", "content"),
+    ('<label for="x">Label</label><div id="x" role="button">Own</div>', "Own", "content"),
+    ('<button title="Title"></button>', "Title", "title"),
+    ('<button>Own</button>', "Own", "content"),
+])
+def test_native_button_label_evidence(html, name, source):
+    records = [r for r in names.observe(html)["records"] if r["role"] == "button"]
+    assert len(records) == 1
+    assert (records[0]["name"], records[0]["name_source"]) == (name, source)
+
+
+@pytest.mark.parametrize("html,expected", [
+    ('<label for="x">第一 First</label><button id="x">Inner</button><label for="x">第二 Second</label>', [("第一 First 第二 Second", "label")]),
+    ('<label for="renamed">第一 First</label><button id="renamed">Inner</button><label for="renamed">第二 Second</label>', [("第一 First 第二 Second", "label")]),
+    ('<label for="x">Before</label><label>Wrapped <button id="x">Inner</button></label><label for="x">After</label>', [("Before Wrapped After", "label")]),
+    ('<label for="x">Explicit <button id="x">Inner</button></label><label for="x">After</label>', [("Explicit After", "label")]),
+    ('<label for="x"> </label><button id="x">Inner</button><label for="x">After</label>', [("After", "label")]),
+    ('<label for="x">Before</label><button id="x" aria-label="ARIA">Inner</button><label for="x">After</label>', [("ARIA", "aria-label")]),
+    ('<label for="x">Before</label><input id="x"><label for="x">After</label>', [("Before After", "label")]),
+    ('<label>Wrapped <input type="hidden"><button id="x">Inner</button></label><label for="x">After</label>', [("Wrapped After", "label")]),
+    ('<label>Wrapped <button id="x">First</button><button>Second</button></label>', [("Wrapped Second", "label"), ("Second", "content")]),
+    ('<span id="x"></span><label for="x">Wrong</label><button id="x">Own</button>', [("Own", "content")]),
+    ('<label for="x">First</label><button id="x">One</button><button id="x">Two</button>', [("First", "label"), ("Two", "content")]),
+    ('<template><label for="x">Fake</label></template><label for="x">Real</label><button id="x">Own</button>', [("Real", "label")]),
+])
+def test_label_associations_follow_document_order(html, expected):
+    assert [(r["name"], r["name_source"]) for r in names.observe(html)["records"]] == expected
+
+
+def test_label_index_shared_by_combined_observation():
+    html = ('<label for="x">First</label><input id="x"><label for="x">Second</label>'
+            '<nav aria-labelledby="x"><h1>Heading</h1></nav>')
+    nodes, ids, visibility = blueprobe._accessibility_nodes(html)
+    labels = blueprobe._live_labels(nodes, visibility)
+    assert blueprobe._names_from_nodes(nodes, ids, visibility, None, labels)["records"][0]["name"] == "First Second"
+    outline = blueprobe._headings_from_nodes(nodes, ids, visibility, None, labels)
+    assert outline["records"][0]["label"] == "First Second"
+
+
+@pytest.mark.parametrize("prefix,identifier,expected,source", [
+    ('<span id="r">第一 First</span><span id="r">Last</span>', "r", "第一 First", "aria-labelledby"),
+    ('<span id="renamed">第一 First</span><span id="renamed">Last</span>', "renamed", "第一 First", "aria-labelledby"),
+    ('<span id="r">Last</span><span id="r">First</span>', "r", "Last", "aria-labelledby"),
+    ('<span id="r"></span><span id="r">Last</span>', "r", "Own", "content"),
+    ('<template><span id="r">Fake</span></template><span id="r">Real</span>', "r", "Real", "aria-labelledby"),
+    ('<span id="r" hidden>Hidden first</span><span id="r">Last</span>', "r", "Hidden first", "aria-labelledby"),
+])
+def test_names_idref_uses_first_live_target(prefix, identifier, expected, source):
+    html = prefix + f'<button aria-labelledby="{identifier}">Own</button>'
+    row, = names.observe(html)["records"]
+    assert (row["name"], row["name_source"]) == (expected, source)
+
+
+def test_landmark_name_and_reference_ambiguity_are_independent():
+    html = ('<span id="r">First</span><span id="r">Last</span>'
+            '<button aria-labelledby="r">Own</button>'
+            '<nav aria-labelledby="r"><h1>Heading</h1></nav>')
+    nodes, ids, visibility = blueprobe._accessibility_nodes(html)
+    labels = blueprobe._live_labels(nodes, visibility)
+    assert blueprobe._names_from_nodes(nodes, ids, visibility, None, labels)["records"][0]["name"] == "First"
+    outline = blueprobe._headings_from_nodes(nodes, ids, visibility, None, labels)
+    assert outline["records"][0]["label"] == "First"
+    refs = blueprobe.references.observe(html)["records"]
+    assert sum(row["status"] == "duplicate_id" for row in refs) == 1
+    ambiguous = [row for row in refs if row["status"] == "ambiguous"]
+    assert len(ambiguous) == 2
+    assert all(row["target_count"] == 2 and row["target_node"] is None for row in ambiguous)
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

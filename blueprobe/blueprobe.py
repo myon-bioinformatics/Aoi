@@ -1645,10 +1645,12 @@ def _hidden(node):
     return "hidden" in node.attributes or node.attributes.get("aria-hidden") == "true"
 
 
-def _text(node, ids, depth=0):
-    """Name from content: text, img alt, nested aria-label; hidden subtrees skipped."""
+def _text(node, ids, depth=0, *, exclude=None):
+    """Name from content, skipping hidden subtrees and an optional labelled control."""
     parts = []
     for child in node.children:
+        if child is exclude:
+            continue
         if isinstance(child, _TextNode):
             parts.append(child.data)
         elif (not _hidden(child) and child.tag not in _NAMES_SKIP
@@ -1662,7 +1664,7 @@ def _text(node, ids, depth=0):
             elif child.tag in ("br",):
                 parts.append(" ")
             else:
-                parts.append(" " + _text(child, ids, depth + 1) + " ")
+                parts.append(" " + _text(child, ids, depth + 1, exclude=exclude) + " ")
     return _flat("".join(parts))
 
 
@@ -1693,6 +1695,31 @@ def _role(node):
     return None
 
 
+def _associated_labels(elements):
+    """Index live HTML label associations once, in document order."""
+    first_ids = {}
+    labelable = set()
+    label_nodes = []
+    for node in elements:
+        identifier = node.attributes.get("id")
+        if identifier:
+            first_ids.setdefault(identifier, node)
+        if node.tag == "label":
+            label_nodes.append(node)
+        if node.tag in ("button", "input", "select", "textarea", "meter", "output", "progress"):
+            if node.tag != "input" or (node.attributes.get("type") or "").lower() != "hidden":
+                labelable.add(node)
+    result = {}
+    for label in label_nodes:
+        if "for" in label.attributes:
+            control = first_ids.get(label.attributes["for"])
+        else:
+            control = next((node for node in _walk_elements(label) if node in labelable), None)
+        if control in labelable:
+            result.setdefault(control, []).append(label)
+    return result
+
+
 def _name(node, role, ids, labels, *, referenced=False):
     attrs = node.attributes
     if referenced and (node.tag in _NAMES_SKIP or (
@@ -1709,17 +1736,13 @@ def _name(node, role, ids, labels, *, referenced=False):
             return _flat(" ".join(parts)), "aria-labelledby"
     if (attrs.get("aria-label") or "").strip():
         return _flat(attrs["aria-label"]), "aria-label"
-    if node.tag in ("input", "select", "textarea"):
+    if node.tag in ("button", "input", "select", "textarea"):
         if node.tag == "input" and (attrs.get("type") or "").lower() in ("button", "submit", "reset") and attrs.get("value"):
             return _flat(attrs["value"]), "value"
-        label = labels.get(attrs.get("id")) if attrs.get("id") else None
-        wrapper = node.parent
-        while label is None and wrapper is not None:
-            if isinstance(wrapper, _Element) and wrapper.tag == "label":
-                label = wrapper
-            wrapper = wrapper.parent
-        if label is not None and _text(label, ids):
-            return _text(label, ids), "label"
+        text = _flat(" ".join(_text(label, ids, exclude=node)
+                              for label in labels.get(node, ())))
+        if text:
+            return text, "label"
     if (node.tag == "img" or (node.tag == "input" and (attrs.get("type") or "").lower() == "image")) and (attrs.get("alt") or "").strip():
         return _flat(attrs["alt"]), "alt"
     if referenced or role in _NAME_FROM_CONTENT or node.tag == "button":
@@ -1788,7 +1811,9 @@ def _accessibility_nodes(html: str):
             ancestors.append((node, hidden, aria_hidden, closed_above_parent or parent_closed, inert))
         nodes.append(node)
         if not inert and node.attributes.get("id"):
-            ids[node.attributes["id"]] = node
+            # Match the first live ID in document order for name observation.
+            # The separate reference contract still reports duplicate IDs.
+            ids.setdefault(node.attributes["id"], node)
     return nodes, ids, visibility
 
 
@@ -1805,9 +1830,14 @@ def _names_observe(html: str, url: str | None = None) -> dict:
     return _names_from_nodes(*_accessibility_nodes(html), url)
 
 
-def _names_from_nodes(nodes, ids, visibility, url):
-    labels = {n.attributes["for"]: n for index, n in enumerate(nodes)
-              if not visibility[index] & 4 and n.tag == "label" and n.attributes.get("for")}
+def _live_labels(nodes, visibility):
+    return _associated_labels(node for index, node in enumerate(nodes)
+                              if not visibility[index] & 4)
+
+
+def _names_from_nodes(nodes, ids, visibility, url, labels=None):
+    if labels is None:
+        labels = _live_labels(nodes, visibility)
     report = new_report()
     for index, node in enumerate(nodes):
         if visibility[index] & 4:
@@ -1974,7 +2004,7 @@ def _is_inside_sectioning(node):
     return False
 
 
-def _landmark_role(node, ids):
+def _landmark_role(node, ids, labels):
     explicit = node.attributes.get("role", "").split()
     if explicit and explicit[0] in _LANDMARK_ROLES:
         return explicit[0]
@@ -1990,7 +2020,7 @@ def _landmark_role(node, ids):
     if tag == "footer":
         return "contentinfo" if not _is_inside_sectioning(node) else None
     if tag == "section":
-        return "region" if _landmark_label(node, ids) else None
+        return "region" if _landmark_label(node, ids, labels) else None
     return None
 
 
@@ -2008,17 +2038,17 @@ def _heading_level(node):
     return level if level >= 1 else fallback
 
 
-def _landmark_label(node, ids):
+def _landmark_label(node, ids, labels):
     """Same name computation as accessible_names (aria-labelledby, aria-label, then title)."""
-    return _name(node, None, ids, {})[0]
+    return _name(node, None, ids, labels)[0]
 
 
-def _find_enclosing_landmark(node, ids):
+def _find_enclosing_landmark(node, ids, labels):
     cursor = node.parent
     while cursor is not None and cursor.tag != "#document":
-        role = _landmark_role(cursor, ids)
+        role = _landmark_role(cursor, ids, labels)
         if role is not None:
-            label = _landmark_label(cursor, ids)
+            label = _landmark_label(cursor, ids, labels)
             return {"tag": cursor.tag, "role": role, "label": label, "element": _path(cursor)}
         cursor = cursor.parent
     return None
@@ -2038,7 +2068,9 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
     return _headings_from_nodes(*_accessibility_nodes(html), url)
 
 
-def _headings_from_nodes(nodes, ids, visibility, url):
+def _headings_from_nodes(nodes, ids, visibility, url, labels=None):
+    if labels is None:
+        labels = _live_labels(nodes, visibility)
     report = new_report()
 
     last_visible_level = 0
@@ -2051,11 +2083,11 @@ def _headings_from_nodes(nodes, ids, visibility, url):
         is_hidden = bool(visibility[index])
 
         # Check if node is a landmark
-        role = _landmark_role(node, ids)
+        role = _landmark_role(node, ids, labels)
         if role is not None:
             if role == "main" and not is_hidden:
                 has_main_landmark = True
-            label = _landmark_label(node, ids)
+            label = _landmark_label(node, ids, labels)
             landmark_flags = []
             if role in ("region", "navigation") and not label:
                 landmark_flags.append("unlabelled_landmark")
@@ -2070,7 +2102,7 @@ def _headings_from_nodes(nodes, ids, visibility, url):
         if node.tag in _HEADINGS or node.attributes.get("role") == "heading":
             level = _heading_level(node)
             text = _text(node, ids)
-            enclosing = _find_enclosing_landmark(node, ids)
+            enclosing = _find_enclosing_landmark(node, ids, labels)
             heading_flags = []
             if not text:
                 heading_flags.append("empty_heading")
@@ -2116,9 +2148,10 @@ def observe_accessibility(capture: dict) -> dict:
     html = _capture_html(capture)
     nodes, ids, visibility = _accessibility_nodes(html)
     url = capture.get("url")
+    labels = _live_labels(nodes, visibility)
     return {
-        "names": _compare_captured_names(_names_from_nodes(nodes, ids, visibility, url), capture),
-        "headings": _headings_from_nodes(nodes, ids, visibility, url),
+        "names": _compare_captured_names(_names_from_nodes(nodes, ids, visibility, url, labels), capture),
+        "headings": _headings_from_nodes(nodes, ids, visibility, url, labels),
     }
 
 

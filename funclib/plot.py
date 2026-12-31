@@ -8,10 +8,10 @@ TOON text is read with Ironmate ``parse_toon`` (Aoi's vendored copy, aoi_paths.p
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 
+from aoi_paths import load_ssis, ssis_root
 from funclib.expressions import formula_variable, parse_formula, sample_expression, sample_named_function
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,20 +52,10 @@ def read_plot_request(source):
 
 
 def _ssis_sampler():
-    candidates = []
-    configured = os.environ.get("AOI_SSIS_ROOT") or os.environ.get("AOI_C004_SSIS_ROOT")
-    if configured:
-        candidates.append(Path(configured))
-    candidates.append(ROOT.parent / "SciSeqInfSuites")
-    for root in candidates:
-        source = root / "ssislib" / "closed_form_samples.py"
-        if source.is_file():
-            root_text = str(root)
-            if root_text not in sys.path:
-                sys.path.append(root_text)
-            from ssislib.closed_form_samples import sample_closed_form
-            return sample_closed_form
-    raise ValueError("closed-form sampling requires SciSeqInfSuites")
+    module, reason = load_ssis(ssis_root(), "closed_form_samples")
+    if module is None:
+        raise ValueError("closed-form sampling requires SciSeqInfSuites: " + reason)
+    return module.sample_closed_form
 
 
 def _label(value, name):

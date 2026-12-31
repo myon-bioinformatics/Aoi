@@ -446,16 +446,17 @@ def test_c004_sync_uses_verified_matrix_sources_and_separate_attempts(repositori
         assert ci_checks.SHA.fullmatch(revision)
         assert (f"repository: myon-bioinformatics/{name}\n"
                 f"          ref: ${{{{ steps.sources.outputs.{key} }}}}") in lane
-        assert f"AOI_C004_{key}_ROOT: ${{{{ github.workspace }}}}/.integration/{name}" in lane
+        env_key = "AOI_SSIS_ROOT" if key == "SSIS" else f"AOI_C004_{key}_ROOT"
+        assert f"{env_key}: ${{{{ github.workspace }}}}/.integration/{name}" in lane
     monkeypatch.setattr(ci_checks, "C004_SOURCES", {"SSIS": ("fixture", tip)})
     first = ci_checks.c004_environment(tmp_path)
     assert first["AOI_C004_REAL_INTEGRATION"] == "1"
-    assert git(first["AOI_C004_SSIS_ROOT"], "rev-parse", "HEAD") == tip
+    assert git(first["AOI_SSIS_ROOT"], "rev-parse", "HEAD") == tip
     path = Path(first["AOI_C004_EVIDENCE_ROOT"])
     assert path.parent == tmp_path / "follow-main-attempts"
     assert git(parent, "rev-parse", "HEAD") in path.name
     assert ci_checks.c004_environment(tmp_path)["AOI_C004_EVIDENCE_ROOT"] != str(path)
-    staged = Path(first["AOI_C004_SSIS_ROOT"])
+    staged = Path(first["AOI_SSIS_ROOT"])
     (staged / "child.txt").write_text("modified")
     with pytest.raises(ValueError, match="dirty C004"):
         ci_checks.c004_environment(tmp_path)

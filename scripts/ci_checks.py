@@ -17,6 +17,7 @@ import tomllib
 import xml.etree.ElementTree as ET
 
 import repo_checks
+from aoi_paths import c004_checkout_env
 
 ROOT = Path(__file__).resolve().parents[1]
 PARENT = "myon-bioinformatics/myon-bioinformatics"
@@ -60,7 +61,7 @@ def c004_environment(temp):
         verify_checkout(root, revision)
         if not repo_checks.github_identity().git_status(root)["clean"]:
             raise ValueError(f"dirty C004 checkout: {name}")
-        env[f"AOI_C004_{key}_ROOT"] = str(root)
+        env[c004_checkout_env(key)] = str(root)
     return env
 
 

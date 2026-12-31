@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from aoi_paths import load_cli_args
+from aoi_paths import c004_checkout_env, load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLES = {"SSIS": "ssis", "FFSS": "ffss", "ONTO": "ontautology", "TALK": "talkcompress"}
@@ -61,7 +61,7 @@ def source_identity(env):
     return {
         "aoi_scope": scope,
         "external_checkouts": {
-            role: ghi.checkout_tree_identity(Path(env[f"AOI_C004_{key}_ROOT"]).resolve(strict=True))
+            role: ghi.checkout_tree_identity(Path(env[c004_checkout_env(key)]).resolve(strict=True))
             for key, role in ROLES.items()
         },
     }

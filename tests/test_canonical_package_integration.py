@@ -1519,7 +1519,7 @@ print(json.dumps({"cases":reports,"synthetic_periodic":periodic_error,"observed_
     def test_pixel_art_material_recipe_fourier_and_lossless_storage(self):
         """A derived spectrum/material view never replaces the editable grid."""
         from ci_checks import C004_SOURCES, verify_checkout
-        ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
+        ssis_root = Path(os.environ["AOI_SSIS_ROOT"]).resolve(strict=True)
         verify_checkout(ssis_root, C004_SOURCES["SSIS"][1])
         report = json.loads(self.run_python("-c", r'''
 import copy, hashlib, json, math, sys, tempfile

@@ -2637,7 +2637,6 @@ def _references_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py references", description="Observe explicit saved DOM ID references offline")
     ap.add_argument("path", type=Path, help="HTML/SVG or btk-browser-dom/1 / html-snapshot/1 JSON")
     ap.add_argument("--format", choices=_FORMATS, default="text")
-    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require nonempty, complete and resolved static ID references with no ID anomalies")
     args = ap.parse_args(argv)
@@ -2821,7 +2820,6 @@ def _structure_main(argv=None) -> int:
     ap.add_argument("before", type=Path)
     ap.add_argument("after", type=Path)
     ap.add_argument("--format", choices=_FORMATS, default="text")
-    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true",
                     help="Require complete, nonempty, unambiguous anchor observations (not unchanged content)")
@@ -3053,7 +3051,6 @@ def _assets_main(argv=None) -> int:
     ap.add_argument("--url", help="Absolute HTTP(S) document URL; required for saved HTML/SVG, optional if a capture JSON already has a URL")
     ap.add_argument("--manifest", type=Path, help="📥 JSON or TOON array of declared absolute asset URLs")
     ap.add_argument("--format", choices=_FORMATS, default="text")
-    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require complete, nonempty and declared asset observations")
     args = ap.parse_args(argv)
@@ -3622,7 +3619,6 @@ def _scripts_main(argv=None) -> int:
                                  description="Observe script elements in saved HTML offline")
     ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
     ap.add_argument("--format", choices=_FORMATS, default="text")
-    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     args = ap.parse_args(argv)
 
@@ -4134,9 +4130,10 @@ def _hygiene_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py hygiene",
                                  description="🧼 CSS / HTML / inline-script hygiene facts in saved HTML, offline")
     ap.add_argument("path", type=Path, help="HTML, CSS or btk-browser-dom/1 / html-snapshot/1 JSON")
-    ap.add_argument("--part", choices=("css", "html", "scripts"), action="append",
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--part", choices=("css", "html", "scripts"), action="append",
                     help="observe only this part (repeatable; default all three)")
-    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
+    mode.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--format", choices=_FORMATS[1:], default="json", help="📤 output format (default: json)")
     args = ap.parse_args(argv)

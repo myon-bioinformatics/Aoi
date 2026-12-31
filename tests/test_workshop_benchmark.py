@@ -147,7 +147,7 @@ class TestPrecisionComparison(unittest.TestCase):
 import assert from 'node:assert/strict';
 import {comparePrecision} from './runner.mjs';
 const events=[],cases=[{id:"one",premise:"q",hypotheses:{a:"h"}}];
-let level="full";
+let level="full",failWarm=false;
 const mock={
  makeJudge({dtype,source}){events.push([dtype,source]);return {
   warm:async()=>{events.push("judge warm")},close(){events.push("judge close")},
@@ -156,13 +156,15 @@ const mock={
  makeLocal(runtime,{nCtx,judge}){events.push(["context",nCtx]);
   const gen=async()=>({output:"ok"});
   gen.plan=()=>({level,n_ctx:nCtx});
-  gen.warm=async()=>{events.push("llm warm");await judge.warm()};
+  gen.warm=async(_messages,show)=>{events.push("llm warm");show("initializing");if(failWarm)throw Error("WASM compile failed");await judge.warm()};
   gen.unload=async(target="all")=>{events.push(target);if(target!=="llm")judge.close()};
   return gen;
  }
 };
 const row=await comparePrecision({dtype:"q8",source:"community",runtime:{},nCtx:1024},cases,mock);
 assert.equal(row.status,"measured");
+assert.equal(row.runtime_evidence.phase,"completed");
+assert.equal(row.runtime_evidence.last_warm_status,"initializing");
 assert.equal(row.selective_release.llm_still_answers,true);
 assert.deepEqual(row.selective_release.nli_scores,{a:.9});
 assert.equal(row.total_process_peak_ram_bytes,null);
@@ -171,6 +173,23 @@ level="none";events.length=0;
 const blocked=await comparePrecision({dtype:"fp32",source:"original",runtime:{},nCtx:2048},cases,mock);
 assert.equal(blocked.status,"blocked");
 assert.deepEqual(events,[["fp32","original"],["context",2048]]);
+assert.equal(blocked.runtime_evidence.phase,"memory_guard");
+assert.equal(blocked.runtime_evidence.last_warm_status,null);
+level="full";failWarm=true;
+Object.defineProperty(performance,"getEntriesByType",{value:()=>[
+ {name:"https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm?cache=1",duration:12,responseStatus:200},
+ {name:"https://example.test/other.wasm",duration:1,responseStatus:200},
+ {name:"https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm",duration:3,responseStatus:0}
+]});
+const failure=await comparePrecision({dtype:"q8",source:"community",runtime:{},nCtx:1024},cases,mock);
+assert.equal(failure.status,"failed");
+assert.match(failure.error,/WASM compile failed/);
+assert.equal(failure.runtime_evidence.phase,"llm_warm");
+assert.equal(failure.runtime_evidence.last_warm_status,"initializing");
+assert.deepEqual(failure.runtime_evidence.page_wasm_resources,[
+ {url:"https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm",duration_ms:12,response_status:200},
+ {url:"https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm",duration_ms:3,response_status:null}
+]);
 """)
             subprocess.run(['node',str(root/'test.mjs')],check=True)
 

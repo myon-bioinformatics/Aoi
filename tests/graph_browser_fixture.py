@@ -1096,6 +1096,60 @@ def check_spatial(browser, directory):
             source.unlink(missing_ok=True)
 
 
+def check_compact_series(browser, directory):
+    """Measure readable native series labels after responsive SVG scaling."""
+    from pswlib import theme as themelib
+    reports = []
+    args = dict(series=[
+        dict(name="z0", x=[1,0,-1,0,1], y=[0,1,0,-1,0], mode="lines+markers",
+             point_labels=["0/4","1","2","3",""]),
+        dict(name="z1", x=[0,0.5,0,-0.5,0], y=[0.5,0,-0.5,0,0.5], mode="lines+markers"),
+    ], title="座標平面", x_title="実部 Re", y_title="虚部 Im",
+       equal_axes=True, width=384, height=420, font_size=22)
+    for width, dark in product((320, 1280), (False, True)):
+        page = browser.new_page(viewport={"width": width, "height": 848},
+                                color_scheme="dark" if dark else "light")
+        try:
+            for spacing in figure_spacing_options():
+                spec = figure_fence_spec(json.dumps({"kind":"multi-series","args":{**args,"spacing":spacing}}))
+                page.set_content("<!doctype html><html lang=ja><meta charset=utf-8><style>"
+                                 + themelib.core_css("modern" if dark else "github-like")
+                                 + "body{margin:8px;padding:44px}svg{display:block;max-width:100%;height:auto}</style>"
+                                 + figure_themed_svg(spec,label=args["title"]))
+                report = page.locator("svg").evaluate("""s => {
+                    const q=s.getBoundingClientRect(), scale=q.width/s.viewBox.baseVal.width;
+                    const labels=[...s.querySelectorAll('text')].map(t=>{
+                        const r=t.getBoundingClientRect();
+                        return {label:t.textContent,x:r.left-q.left,y:r.top-q.top,
+                            right:r.right-q.left,bottom:r.bottom-q.top,
+                            font:parseFloat(getComputedStyle(t).fontSize)*scale};
+                    });
+                    const centers=[...s.querySelectorAll('g[style*="clip-path"] circle')].map(n=>{
+                        const r=n.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+                    return {width:q.width,height:q.height,labels,centers,
+                            document_width:document.documentElement.scrollWidth};
+                }""")
+                assert report["document_width"]<=width, report
+                assert all(row["font"]>=12 and row["x"]>=-1 and row["y"]>=-1
+                           and row["right"]<=report["width"]+1 and row["bottom"]<=report["height"]+1
+                           for row in report["labels"]),report
+                for i, a in enumerate(report["labels"]):
+                    assert not any(min(a["right"],b["right"])-max(a["x"],b["x"])>1 and
+                                   min(a["bottom"],b["bottom"])-max(a["y"],b["y"])>1
+                                   for b in report["labels"][i+1:]), report
+                labels = [row["label"] for row in report["labels"]]
+                assert all(label in labels for label in (args["title"],args["x_title"],args["y_title"],"z0","z1"))
+                centers=report["centers"]
+                assert len(centers)==10 and centers[0]==centers[4] and centers[5]==centers[9],report
+                dx=abs(centers[0][0]-centers[2][0]);dy=abs(centers[1][1]-centers[3][1])
+                assert dx>0 and abs(dx-dy)<0.1,report
+                reports.append(dict(viewport_width=width,dark=dark,spacing=spacing,**report))
+        finally:
+            page.close()
+    (directory / "compact-series-observations.json").write_text(json.dumps(reports, ensure_ascii=False, indent=2)+"\n",
+                                                               encoding="utf-8")
+
+
 def check_spacing(browser, directory):
     """The native chart and its full text remain readable through the existing scroll surface."""
     from pswlib import parts as partslib, sources as sourceslib, theme as themelib
@@ -1284,6 +1338,7 @@ def capture(directory):
             check_themes(browser, directory)
             check_native_graph(browser, directory)
             check_spacing(browser, directory)
+            check_compact_series(browser, directory)
             check_spatial(browser, directory)
         finally:
             browser.close()

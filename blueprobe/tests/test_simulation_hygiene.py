@@ -143,6 +143,35 @@ class SimulationHygieneTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
 
 
+    def test_label_first_id_and_strict_svg_reference_scopes_remain_distinct(self) -> None:
+        from unittest.mock import patch
+        from probelib import simulation_hygiene as hygiene
+
+        for identifier, duplicates, accepted in (
+            ("x", 0, True),
+            ("x", 2, False),  # a third duplicate must not become unique again
+            ("x y", 0, False),  # ASCII space disallows an SVG IDREF
+            ("x\u00a0y", 0, True),  # NBSP is not an ASCII space
+        ):
+            with self.subTest(identifier=identifier, duplicates=duplicates):
+                html = (f'<template><input id="{identifier}"></template>'
+                        f'<label for="{identifier}">First</label><input id="{identifier}">'
+                        + f'<span id="{identifier}">Other</span>' * duplicates
+                        + f'<label for="{identifier}">Second</label>'
+                        + '<div data-drag style="touch-action: pan-y">'
+                        + f'<svg role="img" aria-labelledby="{identifier}"></svg></div>')
+                associate = hygiene._associated_labels
+                with patch.object(hygiene, "_associated_labels", wraps=associate) as observed:
+                    result = audit_simulation_hygiene(html)
+                observed.assert_called_once()
+                elements, first_ids = observed.call_args.args
+                first = first_ids[identifier]
+                self.assertEqual(first.tag, "input")
+                self.assertIn(first, elements)
+                self.assertEqual(len(associate(elements, first_ids)[first]), 2)
+                self.assertEqual(result["ok"], accepted, result)
+                self.assertEqual("missing_stage_svg_a11y" in result["signals"], not accepted)
+
     def test_missing_or_auto_touch_action_flagged(self) -> None:
         missing = '<div class="magsafe-stage"><svg role="img" aria-label="ok"></svg></div>'
         res_missing = audit_simulation_hygiene(missing)

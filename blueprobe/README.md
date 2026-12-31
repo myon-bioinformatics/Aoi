@@ -40,15 +40,15 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🧰 | `python blueprobe.py …` | Python |
 |---|---|---|
 | 🔎 | `URL` · `--classify HTML` [--format toon] · `--source NAME --cache DIR` | `classify_document()`, `inspect()` |
-| 🏷️ | `names PAGE [--format json|toon]` | `blueprobe.names.observe()` |
-| 🧭 | `headings PAGE [--format json|toon]` | `blueprobe.headings.observe()` |
-| 🔗 | `references PAGE [--format json|toon] [--strict]` | `blueprobe.references.observe()` |
-| 🔍 | `structure BEFORE AFTER [--format json|toon] [--strict]` | `blueprobe.structure.compare()` |
+| 🏷️ | `names PAGE [--format json\|toon]` | `blueprobe.names.observe()` |
+| 🧭 | `headings PAGE [--format json\|toon]` | `blueprobe.headings.observe()` |
+| 🔗 | `references PAGE [--format json\|toon] [--strict]` | `blueprobe.references.observe()` |
+| 🔍 | `structure BEFORE AFTER [--format json\|toon] [--strict]` | `blueprobe.structure.compare()` |
 | 🔗 | `assets PAGE --url URL [--manifest FILE] [--format json\|toon] [--strict]` | `blueprobe.assets.observe()` |
-| 📜 | `scripts PAGE [--format json|toon]` | `blueprobe.scripts.observe()` |
-| 📖 | `content PAGE [--selector CSS] [--format json|toon] [--strict]` | `blueprobe.content.observe()` |
-| 💠 | `marks PAGE [--format json|toon]` | `blueprobe.marks.observe()` |
-| 😀 | `emoji PAGE [--url URL] [--format json|toon]` | `blueprobe.emoji.observe()` |
+| 📜 | `scripts PAGE [--format json\|toon]` | `blueprobe.scripts.observe()` |
+| 📖 | `content PAGE [--selector CSS] [--format json\|toon] [--strict]` | `blueprobe.content.observe()` |
+| 💠 | `marks PAGE [--format json\|toon]` | `blueprobe.marks.observe()` |
+| 😀 | `emoji PAGE [--url URL] [--format json\|toon]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR] [--format toon]` | `blueprobe.web.observe()` |
 | 🧼 | `hygiene PAGE [--part css\|html\|scripts] [--format toon]` | `observe_css_hygiene()` · `observe_html_hygiene()` · `observe_inline_scripts()` |
 

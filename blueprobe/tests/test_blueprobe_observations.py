@@ -174,10 +174,35 @@ def test_label_index_shared_by_combined_observation():
     html = ('<label for="x">First</label><input id="x"><label for="x">Second</label>'
             '<nav aria-labelledby="x"><h1>Heading</h1></nav>')
     nodes, ids, visibility = blueprobe._accessibility_nodes(html)
-    labels = blueprobe._live_labels(nodes, visibility)
+    labels = blueprobe._live_labels(nodes, ids, visibility)
     assert blueprobe._names_from_nodes(nodes, ids, visibility, None, labels)["records"][0]["name"] == "First Second"
     outline = blueprobe._headings_from_nodes(nodes, ids, visibility, None, labels)
     assert outline["records"][0]["label"] == "First Second"
+
+
+@pytest.mark.parametrize("identifier", ["x", "renamed-42"])
+@pytest.mark.parametrize("prefix,button_name,landmark_name", [
+    ("", "First Second", "First Second"),
+    ('<template><button id="{id}">Fake</button><label for="{id}">Fake</label></template>',
+     "First Second", "First Second"),
+    ('<span id="{id}">Other</span>', "Own", "Other"),
+])
+def test_live_id_index_shared_by_all_accessibility_entry_points(identifier, prefix, button_name, landmark_name):
+    html = prefix.format(id=identifier) + (
+        f'<label for="{identifier}">First</label><button id="{identifier}">Own</button>'
+        f'<label for="{identifier}">Second</label><nav aria-labelledby="{identifier}"><h1>Heading</h1></nav>')
+    nodes, ids, visibility = blueprobe._accessibility_nodes(html)
+    capture = {"schema": "html-snapshot/1", "html": html}
+    with patch.object(blueprobe, "_accessibility_nodes", return_value=(nodes, ids, visibility)), \
+         patch.object(blueprobe, "_associated_labels", wraps=blueprobe._associated_labels) as associate:
+        names_report = names.observe(html)
+        headings_report = ho.observe(html)
+        combined = blueprobe.observe_accessibility(capture)
+    assert associate.call_count == 3
+    assert all(call.args[1] is ids for call in associate.call_args_list)
+    assert combined == {"names": names_report, "headings": headings_report}
+    assert names_report["records"][0]["name"] == button_name
+    assert headings_report["records"][0]["label"] == landmark_name
 
 
 @pytest.mark.parametrize("prefix,identifier,expected,source", [
@@ -199,7 +224,7 @@ def test_landmark_name_and_reference_ambiguity_are_independent():
             '<button aria-labelledby="r">Own</button>'
             '<nav aria-labelledby="r"><h1>Heading</h1></nav>')
     nodes, ids, visibility = blueprobe._accessibility_nodes(html)
-    labels = blueprobe._live_labels(nodes, visibility)
+    labels = blueprobe._live_labels(nodes, ids, visibility)
     assert blueprobe._names_from_nodes(nodes, ids, visibility, None, labels)["records"][0]["name"] == "First"
     outline = blueprobe._headings_from_nodes(nodes, ids, visibility, None, labels)
     assert outline["records"][0]["label"] == "First"

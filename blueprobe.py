@@ -3831,6 +3831,14 @@ _HYGIENE_EVENT_HANDLERS = frozenset((
     "onpointermove", "onpointerout", "onpointerover", "onpointerup", "ontransitioncancel", "ontransitionend",
     "ontransitionrun", "ontransitionstart",
 ))
+# Subresource-bearing attributes: an absolute http(s) or protocol-relative URL here is fetched
+# by the page itself (unlike <a href> navigation), so a new external dependency shows up here.
+_HYGIENE_SUBRESOURCE_ATTRS = {
+    "script": ("src",), "link": ("href",), "img": ("src", "srcset"), "iframe": ("src",),
+    "video": ("src", "poster"), "audio": ("src",), "source": ("src", "srcset"),
+    "track": ("src",), "embed": ("src",), "object": ("data",), "input": ("src",),
+}
+_HYGIENE_EXTERNAL_URL = re.compile(r"^(?:(https?):)?//([^/?#\s]+)", re.IGNORECASE)
 # Device-capture / speech APIs whose mere reference a workshop page must justify (camera, mic, screen).
 _HYGIENE_DEVICE_APIS = ("getUserMedia", "getDisplayMedia", "mediaDevices", "MediaRecorder",
                         "SpeechRecognition", "webkitSpeechRecognition", "speechSynthesis")
@@ -3843,6 +3851,11 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     grammar via ``emoji_sequences``). ``landmarks``: element counts of header/nav/main/footer.
     ``buttons_without_type``: ``<button>`` elements with no ``type`` attribute (they submit inside a form).
     ``inline_event_handlers``: ``on*`` event-handler content attributes (template content skipped).
+    ``external_subresources`` / ``external_subresource_origins``: subresource attributes
+    (script/link/img/iframe/media/embed/object/input) whose value is an absolute http(s) or
+    protocol-relative URL, counted per origin (scheme and host only, path not kept); relative,
+    ``data:`` and ``blob:`` values and ``<a href>`` navigation are not counted, and a
+    ``rel=canonical`` link is metadata, not a fetch.
     ``url_titles``: ``title`` attributes whose whole value is a fragment or URL (``#``, ``#x``, ``https:…``,
     ``/x``). ``images``: counts of missing ``width``/``height``, ``loading=lazy``, ``decoding=async``,
     ``alt=""`` and missing ``alt``. ``head``: description, ``og:*``, ``twitter:card``, canonical and
@@ -3855,6 +3868,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     images = Counter()
     url_titles = 0
     inline_handlers = 0
+    external_subresources = Counter()
     for node_index, node in enumerate(_walk_elements(tree.root)):
         if any(a.tag == "template" for a in _ancestors(node)):
             continue
@@ -3875,6 +3889,21 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
                 inline_handlers += 1
                 bounded.add({"kind": "inline-event-handler", "node": node_index, "tag": tag,
                              "attribute": name.lower()})
+        if not (tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split()):
+            for attr in _HYGIENE_SUBRESOURCE_ATTRS.get(tag, ()):
+                raw = attrs.get(attr)
+                if not isinstance(raw, str):
+                    continue
+                candidates = [part.strip().split()[0] for part in raw.split(",") if part.strip()] \
+                    if attr == "srcset" else [raw.strip()]
+                for candidate in candidates:
+                    match = _HYGIENE_EXTERNAL_URL.match(candidate)
+                    if match:
+                        origin = f"{match.group(1).lower()}://{match.group(2).lower()}" \
+                            if match.group(1) else f"//{match.group(2).lower()}"
+                        external_subresources[origin] += 1
+                        bounded.add({"kind": "external-subresource", "node": node_index,
+                                     "tag": tag, "attribute": attr, "origin": origin})
         value = attrs.get("title")
         if isinstance(value, str) and _TITLE_URL.match(value.strip()):
             url_titles += 1
@@ -3893,7 +3922,8 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
                 head[key] += 1
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             head["canonical"] += 1
-    omitted = untyped + url_titles + inline_handlers - len(bounded.records)
+    omitted = untyped + url_titles + inline_handlers + sum(external_subresources.values()) \
+        - len(bounded.records)
     return {
         "schema": "blueprobe-html-hygiene/1",
         "scope": "static-html",
@@ -3906,6 +3936,8 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
         "buttons": buttons,
         "buttons_without_type": untyped,
         "inline_event_handlers": inline_handlers,
+        "external_subresources": sum(external_subresources.values()),
+        "external_subresource_origins": dict(sorted(external_subresources.items())),
         "url_titles": url_titles,
         "images": {key: images[key] for key in ("total", "missing_width", "missing_height", "loading_lazy",
                                                  "decoding_async", "alt_empty", "alt_missing")},

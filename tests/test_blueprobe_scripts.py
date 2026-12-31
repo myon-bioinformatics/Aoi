@@ -267,6 +267,31 @@ def test_hygiene_inline_event_handlers_and_device_access_references():
     assert blueprobe.observe_inline_scripts(HYGIENE)["device_access_references"] == {}
 
 
+def test_hygiene_external_subresources_by_origin():
+    # BlueProbe #208: a new CDN dependency (e.g. a tracking runtime) must be visible statically.
+    page = """<head><link rel="stylesheet" href="https://CDN.example.test/lib.css">
+    <link rel="canonical" href="https://example.test/page"></head><body>
+    <script src="//cdn.example.test/runtime.js"></script>
+    <script src="app.js"></script>
+    <img src="data:image/png;base64,AAAA" srcset="local.png 1x, https://img.example.test/a.png 2x">
+    <video poster="https://img.example.test/p.jpg"></video>
+    <a href="https://elsewhere.example.test/">navigation is not a subresource</a>
+    <template><script src="https://skip.example.test/x.js"></script></template></body>"""
+    report = blueprobe.observe_html_hygiene(page)
+    assert report["external_subresources"] == 4
+    assert report["external_subresource_origins"] == {
+        "//cdn.example.test": 1, "https://cdn.example.test": 1, "https://img.example.test": 2}
+    assert [(row["tag"], row["attribute"], row["origin"]) for row in report["records"]
+            if row["kind"] == "external-subresource"] == [
+        ("link", "href", "https://cdn.example.test"),
+        ("script", "src", "//cdn.example.test"),
+        ("img", "srcset", "https://img.example.test"),
+        ("video", "poster", "https://img.example.test")]
+    assert report["complete"] is True and report["omitted_records"] == 0
+    clean = blueprobe.observe_html_hygiene(HYGIENE)
+    assert clean["external_subresources"] == 0 and clean["external_subresource_origins"] == {}
+
+
 def test_hygiene_rejects_bad_limits_and_cli_reports_parts(tmp_path):
     for observe in (blueprobe.observe_css_hygiene, blueprobe.observe_html_hygiene, blueprobe.observe_inline_scripts):
         try:

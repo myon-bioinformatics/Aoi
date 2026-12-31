@@ -441,7 +441,7 @@ jobs:
 
   failure-identity:
     needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat, follow-main]
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
+    if: ${{ !cancelled() && (((github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *') || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -453,7 +453,7 @@ jobs:
       artifact-pattern: "junit-[pr]*"
       transport-artifacts: ${{ needs.heartbeat.result != 'skipped' && (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json","repo-heartbeat/repo-heartbeat.json"]' || '["repo-heartbeat/repo-heartbeat.json"]') || (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]') }}
       output-artifact: failure-identity
-      commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}
+      commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || github.event.pull_request.head.sha || github.sha }}
 
   actionlint:
     needs: [changes, follow-main]

@@ -179,8 +179,8 @@ class SharedFailureHandoffTests(unittest.TestCase):
     def test_all_ci_prerequisites_reach_parent_collector(self):
         with self.subTest(collector="failure-identity"):
             job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat]", job)
-            self.assertIn("if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}", job)
+            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat, follow-main]", job)
+            self.assertIn("if: ${{ !cancelled() && (((github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *') || contains(needs.*.result, 'failure')) }}", job)
             self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
             self.assertIn("reusable-junit-identity.yml@main", job)
             self.assertIn("contents: read", job)

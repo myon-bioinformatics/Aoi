@@ -95,7 +95,7 @@ blocks[3]:
                   key: nagoyaction/uv
                   steps[2]{id,title,command,needs,run}:
                     get,📥 リポジトリを取得して移動,"git clone https://github.com/myon-bioinformatics/NagoyAction.git && cd NagoyAction",🌐 ネットワークと git,false
-                    doctor,🩺 doctor,"uv run --no-project --python \">=3.11\" python nagoyaction.py doctor pipelines/inbox.toml","",true
+                    doctor,🩺 doctor,"uv run --no-project --python \">=3.12\" python nagoyaction.py doctor pipelines/inbox.toml","",true
   - type: section
     title: 🔗 リンク
     blocks[1]:

@@ -1871,3 +1871,70 @@ reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   nerima-care-insured-ratio-certificate-reissue,練馬区 介護保険 被保険者証・負担割合証再交付申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/saikoufu.files/0409saikouhu.sinnseisyo.pdf",80df7f235bcdede70f3f38f7d7a5aaebe135cf541694ca4f6c15193249fae567,23384,1,645,108,389,371,0,798724,39514,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 06:15 JST 巡回 — 練馬区 介護保険認定・資格異動・送付先・入所・住所地特例
+
+練馬区公式の要介護認定・要支援認定申請書案内（2026年10月27日更新、令和8年4月改訂様式）、介護保険資格取得・喪失届および住所地特例に係る届出書（2026年12月23日更新）、送付先設定（解除）申請書（2026年4月1日更新）、特別養護老人ホーム入所申込書（2022年4月1日更新、同月版標準様式）の現行リンクを確認した。資格異動届は公式案内に定める限定事由に用いる様式であり、通常の転入・転居等に一律提出を求めるものではない。公式PDFのページ描画で全7頁を確認し、送付先設定申請の裏面1頁は固定の注意事項で記入欄がないため集計対象外、残り6頁を未記入の申込・届出用として観測した。住所地特例届は検索側の描画で日本語文字が欠けたため公式PDFビューアでも確認し、文字と未記入欄が表示された。原本SHAは7頁を含む全原本の値、抽出値は6頁のみである。
+
+原PDF 1,640,811 B（5原本7頁中、測定6頁）、抽出文字5,318、スパン1,228、get_drawings辞書3,095、rawdict画像ブロック1,687、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 4,141,212 B → zlib9 239,924 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。画像部分・OCRは対象外であり、画像ブロック数と描画辞書数は意味上の図形・枠線数ではない。全必須項目・選択肢の完全性、原字形・印刷再現、提出適否は未検証。既登録360原本のID・URL・SHA256と重複なし、累計365原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録とし、原PDF・全文・画像・座標・フォント・個人情報は再配布せず、公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T06:26:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/nintei-shinsei.html"
+source_title: 練馬区 要介護認定・要支援認定申請書
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-support-certification-application,練馬区 要介護認定・要支援認定申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/nintei-shinsei.files/20260401sinnseishopdf2.pdf",23ef5ba075f24d240fb7e59a75b1759db49cac3f9c659c5fff636b4b7d6ed4dd,997857,1,1435,164,287,0,0,628176,50799,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T06:26:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/kaigo-shikaku.html"
+source_title: 練馬区 介護保険 資格取得・喪失届
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-insurance-qualification-status-notice,練馬区 介護保険資格取得・異動・喪失届,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/kaigo-shikaku.files/shikakusyutoku_PDF_0409.pdf",fc737ad05ee4d23255c704c28b8510caa494b2b961826484b2caa7a08091a132,122267,1,578,170,459,341,0,660054,34678,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T06:26:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/kaigo_souhusaki.html"
+source_title: 練馬区 介護保険 送付先設定（解除）申請書
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-mailing-destination-application,練馬区 介護保険送付先設定（解除）申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/kaigo_souhusaki.files/shinseisyo_R8.4.1.pdf",70fff4aab3357d9566812ce0b93b00ccd37862cda94244cc01b093fa2903fe56,219771,1,578,90,1318,9,0,1001542,46273,true,"reference-only; measured 1 blank page(s); original 2 pages, static caution page 2 excluded; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T06:26:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/nyuusho.html"
+source_title: 練馬区 特別養護老人ホーム入所申込書
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-nursing-home-admission-application,練馬区 特別養護老人ホーム入所申込書（練馬区標準様式）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/nyuusho.files/tokuyoumousikomisyo.pdf",bb5c9c98239b209a2c194d57dd2da92594c95ac243655352dd9f87fc63169783,267313,2,2134,652,576,595,0,1205684,76430,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T06:26:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/shinsei.html"
+source_title: 練馬区 介護保険 住所地特例に係る届出書（被保険者向け）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-address-exception-notice,練馬区 介護保険住所地特例適用・変更・終了届,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/shinsei.files/0409.pdf",07111a0ece850479bb1b1c023f557bd5707c0adda96e67d554cb07ea618216e9,33603,1,593,152,455,742,0,645756,31744,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

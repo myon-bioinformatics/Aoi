@@ -1555,3 +1555,49 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-disability-fuel-subsidy-status-change,練馬区 心身障害者自動車燃料費助成受給資格者異動届,"https://www.city.nerima.tokyo.jp/dl/shogai/nennryouhi2.files/idoutodoke2022.pdf",3571e540cd113e8a9e329b8f930d69113a67592f833aa0aa48e6a7509e0a61ef,9201,1,747,93,251,86,0,387192,24893,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
   nerima-disability-fuel-subsidy-bank-change,練馬区 心身障害者自動車燃料費助成 口座振込（変更）依頼書,"https://www.city.nerima.tokyo.jp/dl/shogai/nennryouhi2.files/kouzairai.pdf",a90cd4214e301fb4d730d141e87a75152f6dc4509c2a8305fde0b5e8359060bd,112965,1,699,129,494,1,0,535506,27343,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
 ```
+
+
+## 2026-12-31 23:15 JST 巡回 — 練馬区 心身障害者・ひとり親家庭等の医療費助成
+
+練馬区公式のマル障申請書類（2024年3月27日更新）、マル親医療証（2026年12月7日更新）、マル親の払い戻し申請（2026年8月1日更新）の現行PDFリンクから、マル障医療助成費支給、マル親健康保険変更・消滅・減員、マル親医療助成費支給兼請求の5原本を取得した。原本は各2頁。全10頁をローカル表示で確認し、マル障支給申請書の第1・2頁（未記入の申請書と診療別明細）及びマル親4原本の第1頁（未記入用）だけを計測対象とした。マル親4原本の第2頁は記入例のため抽出構造と集計から除外し、別リンクの記入例・手引きも登録しない。区の処理欄と申請者入力欄を区別する。変更・消滅・減員の届出を新規認定の代替とせず、対象、添付、窓口、提出期限は公式案内で確認する。
+
+原PDF 1,132,141 B（原本10頁）、未記入の観測対象6頁、抽出文字3,434、スパン458、get_drawings辞書3,422、rawdict画像ブロック0、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 3,213,639 B → zlib9 172,730 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。pagesは原本頁数であり、他の抽出集計は上記の未記入頁のみである。画像/OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録327原本のID・URL・SHA256と重複なし、累計332原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録として原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T23:23:05+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shogai/marusyou.html"
+source_title: 練馬区 心身障害者医療費助成における申請書類について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-disability-medical-reimbursement,練馬区 マル障医療助成費支給申請書,"https://www.city.nerima.tokyo.jp/dl/shogai/marusyou.files/marusyoushinnseisyo.pdf",91cf748c60548b9115fabbceeb9b5bf12386d0085a171b57395bc33252a707ea,155819,2,1444,192,2595,0,0,2049517,94174,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T23:23:05+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/iryo/iryojosei/hitorioya.html"
+source_title: 練馬区 ひとり親家庭等医療費助成（マル親医療証）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-single-parent-medical-insurance-change,練馬区 ひとり親家庭等医療費助成制度 健康保険変更届,"https://www.city.nerima.tokyo.jp/hokenfukushi/iryo/iryojosei/hitorioya.files/202412maruoya_hokenhenkou.pdf",8cceabd7ce1a6fe7befb1e0a49b973667d03bd60dab5aca7aadd7d2218bc4760,147281,2,431,64,131,0,0,218584,12978,true,reference-only; measured original p1 blank; p2 filled instruction sample excluded; no full text or geometry distributed
+  nerima-single-parent-medical-disqualification,練馬区 ひとり親家庭等医療費助成制度 消滅届,"https://www.city.nerima.tokyo.jp/hokenfukushi/iryo/iryojosei/hitorioya.files/202406maruoya_syoumetu.pdf",afe68a1a117c8c28ed3321b7c3bb38071a703bfbb9829daad28a9afec454e669,250091,2,295,44,70,0,0,144021,10825,true,reference-only; measured original p1 blank; p2 filled instruction sample excluded; no full text or geometry distributed
+  nerima-single-parent-medical-member-decrease,練馬区 ひとり親家庭等医療費助成制度 減員届,"https://www.city.nerima.tokyo.jp/hokenfukushi/iryo/iryojosei/hitorioya.files/202604maruoya_genin.pdf",8b7ac86aa4ebd180b3bf082fc808f35a39ad2d2a8bff3ebd8063efec5c262048,146268,2,362,60,101,0,0,195713,13999,true,reference-only; measured original p1 blank; p2 filled instruction sample excluded; no full text or geometry distributed
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T23:23:05+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/kosodatekyoiku/kodomo/teateiryo/haraimodoshi.html"
+source_title: 練馬区 ひとり親家庭等医療費助成（マル親）の払い戻し（償還払い）申請
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-single-parent-medical-reimbursement,練馬区 ひとり親家庭等医療助成費支給申請兼請求書,"https://www.city.nerima.tokyo.jp/kosodatekyoiku/kodomo/teateiryo/haraimodoshi.files/50603maruoya_haraimodoshi.pdf",517d8806c3af34bf84e5d1a5d0789df0f6bd45d5eb7294bc8c4d89bdf4191b7d,432682,2,902,98,525,0,0,605804,40754,true,reference-only; measured original p1 blank; p2 filled instruction sample excluded; no full text or geometry distributed
+```
+

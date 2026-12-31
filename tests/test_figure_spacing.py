@@ -71,6 +71,37 @@ class FigureSpacingTests(unittest.TestCase):
             multi_series_figure([dict(x=[0], y=[1])], equal_axes=True,
                                 axes={"x":{"label":"x","type":"category"},"y":{"label":"y","type":"continuous"}})
 
+    def test_native_series_size_font_and_geometry(self):
+        points = dict(x=[1, 0, -1, 0, 1], y=[0, 1, 0, -1, 0], mode="lines+markers")
+        for kind, args, build in (
+                ("series", points, series_figure),
+                ("multi-series", {"series": [dict(name="z0", **points),
+                                             dict(name="z1", **points)]}, multi_series_figure)):
+            args = dict(args, title="座標平面", x_title="実部 Re", y_title="虚部 Im", equal_axes=True)
+            ordinary = build(**args)
+            self.assertEqual(ordinary, build(**args, width=None, height=None, font_size=None))
+            for spacing in figure_spacing_options():
+                with self.subTest(kind=kind, spacing=spacing):
+                    compact = dict(args, width=384, height=420, font_size=22, spacing=spacing)
+                    source = body(kind, **compact)
+                    spec = figure_fence_spec(source)
+                    self.assertEqual(spec, figure_fence_spec("\n".join(figure_markdown(kind, to="toon", **compact).splitlines()[1:-1])))
+                    self.assertEqual(spec["data"], ordinary["data"])
+                    self.assertEqual(spec["layout"]["yaxis"]["scaleanchor"], "x")
+                    root = ET.fromstring(figure_svg(spec))
+                    self.assertEqual(root.get("viewBox"), "0 0 384 420")
+                    self.assertTrue(all(float(n.get("font-size")) == 22 for n in root.iter()
+                                        if n.tag.endswith("text")))
+                    rect = plot_rect(spec)
+                    self.assertGreaterEqual(float(rect.get("width")), 64)
+                    self.assertGreaterEqual(float(rect.get("height")), 64)
+                    self.assertEqual(figure_fence_text(source), figure_fence_text(body(kind, **args)))
+            for invalid in (dict(width=True), dict(width=0), dict(height=4097),
+                            dict(font_size=float("nan")), dict(font_size=49), dict(height=240.5),
+                            dict(width=240, height=240, font_size=48)):
+                with self.subTest(kind=kind, invalid=invalid), self.assertRaises(ValueError):
+                    build(**args, **invalid)
+
     def test_three_presets_measure_before_render_and_do_not_change_values(self):
         spec = multi_series_figure([
             dict(name="観測値", x=[0, 1, 2], y=[0, None, 2]),

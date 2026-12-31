@@ -138,3 +138,27 @@ Aoi の `inference_ram_budget()` は TalkCompress の推定トークン（o200k 
 `context_overhead_profile()` に1024と2048の2観測、ファイル容量を重みの代理値、FP16全注意KVの仮定12,288 B/tokenを渡すと、残差は704,331,872～765,247,584 Bとなった。最大残差を使った未使用1536の推定は1,347,158,016 B、観測は1,338,978,304 Bで、差は＋8,179,712 B（推定－観測）。単一留保例で合うことは保証上限ではない。ここから実機の2GB/4GBの適否を結論しない。
 
 全3回ともジュールのSI基本単位への回答は誤りを含み、正解は `kg·m²·s⁻²` である。推論が完了したことと正答を分ける。実RAM予算の適応は入力拒否ではなく動作モード選択に利用し、既存の厳密な単位算出APIで答えられる質問は生成への依存を避ける候補とする。実消費Jは観測していない。
+
+## 2026-12-31: Wllama 起動段階の証跡（Aoi #740、実Safari未測定）
+
+`comparePrecision()` の `runtime_evidence` に、実環境（Chromium / WebKit / iPhone Safari）を
+後から切り分けるための観測だけを追加した。ガードや同意の迂回、UA による RAM 推定、
+独自ランタイム・新規画面は無い。
+
+- `environment`: `user_agent` 原文、`userAgentData` の platform/mobile/brands（無い環境は null）、
+  `device_memory_gb` と `device_memory_observed`（ヒント欠測を null と false で明示）、
+  `hardware_concurrency`。識別用であり、モデル許可判定には使わない（判定は PSWB ガードのみ）。
+- `lite_specified`（runtime に lite が明示されたか）と `nli_combined`、既存の `plan` を併記し、
+  通常/明示 lite・NLI 併用の条件を分ける。
+- `stages`: `memory_guard`（モデル DL 前拒否は `blocked`）→ `llm_warm`（WASM/Worker/CDN 初期化と
+  GGUF 読み込み。内部の切り分けは PSWB の `last_warm_status` 原文）→ `judge_warm` → `judge_score` →
+  `first_inference`（初回推論、出力文字数のみ）→ `selective_release` の各段階で
+  `ok`/`failed`/`blocked` と原文エラーを残す。最後に到達した `phase` だけでは失敗段階が分からないため。
+- `page_wasm_resources[].variant`: ページから観測できた取得を `compat`/`normal`/`unknown` に分類。
+  `page_resource_is_execution_evidence: false` のとおり、取得観測は実行成功の証拠ではなく、
+  Worker 内で未観測でも「未取得」とは判定しない。
+
+未検証: 実 Safari/WebKit・iPhone 実機での compat WASM 起動可否とメモリ上限での失敗段階。
+Chromium 計測とモック回帰は Safari 動作証拠ではない。実機で同じ条件を回し、
+機種・iOS/Safari 版・通常/lite・NLI 併用と `stages` の原文エラーを #740 に記録して初めて
+修正要否（PSWB 正本か上流か）を判断できる。

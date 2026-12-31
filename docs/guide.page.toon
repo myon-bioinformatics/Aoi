@@ -44,36 +44,18 @@ blocks[3]:
                 intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
                 runbook:
                   key: sakanalytics/python
-                  steps[4]:
-                    - id: get
-                      title: 📥 リポジトリを取得
-                      command: "git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics"
-                      needs: 🌐 ネットワーク
-                    - id: edge
-                      title: 🧱 境界の値をずらす
-                      command: python sakanalytics.py 0 --lo 0 --eps 0.1
-                      run: true
-                    - id: describe
-                      title: 📈 要約統計
-                      command: python sakanalytics.py describe 1 2 3
-                      run: true
-                    - id: tool
-                      title: 📦 コマンドとして導入
-                      command: "uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git"
-                      needs: 🌐 ネットワーク
+                  steps[4]{id,title,command,needs,run}:
+                    get,📥 リポジトリを取得,"git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics",🌐 ネットワーク,false
+                    edge,🧱 境界の値をずらす,python sakanalytics.py 0 --lo 0 --eps 0.1,"",true
+                    describe,📈 要約統計,python sakanalytics.py describe 1 2 3,"",true
+                    tool,📦 コマンドとして導入,"uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git",🌐 ネットワーク,false
               - label: ⚡ uv
                 intro: uv があれば Python の版を気にせず動きます。
                 runbook:
                   key: sakanalytics/uv
-                  steps[2]:
-                    - id: get
-                      title: 📥 リポジトリを取得
-                      command: "git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics"
-                      needs: 🌐 ネットワーク
-                    - id: edge
-                      title: 🧱 境界の値をずらす
-                      command: uv run --no-project python sakanalytics.py 0 --lo 0 --eps 0.1
-                      run: true
+                  steps[2]{id,title,command,needs,run}:
+                    get,📥 リポジトリを取得,"git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics",🌐 ネットワーク,false
+                    edge,🧱 境界の値をずらす,uv run --no-project python sakanalytics.py 0 --lo 0 --eps 0.1,"",true
   - type: section
     title: 🔗 リンク
     blocks[1]:

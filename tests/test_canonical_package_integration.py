@@ -383,7 +383,7 @@ for relative, expected in (
     ("kinetic_theory_reference.py", "5d7f5c65d2b66b25b83df1fad4f878d0a5e6adbebd40243d790a470784274cde"),
     ("vacuum_validation.py", "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"),
     ("optimization_primitives.py", "eafe1e89f647640ba0801511aa4e5a1e6c6f1a4b8a3a0b5a76995e301c58883a"),
-    ("exam_science_common.py", "c7057f14decd2222a14ee58e5712a0a859fa079333170b4a39a5ae7c34b245da"),
+    ("exam_science_common.py", "672f29f6bec867fdd14ed139ef1820a1166a599ed845f0d794754c8a0c81bc0f"),
 ):
     assert hashlib.sha256((provider / "ssislib" / relative).read_bytes()).hexdigest() == expected, relative
 sys.path[:0] = [str(root / "pythdragoras"), str(root / "dragowing"), str(provider), str(root)]

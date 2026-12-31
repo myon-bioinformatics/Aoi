@@ -1218,3 +1218,71 @@ reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   setagaya-postpartum-checkup,世田谷区 産婦健康診査費用助成金申請書兼口座振替依頼書,"https://www.city.setagaya.lg.jp/documents/29565/sannpusinnseisyo.pdf",c415a04a09de5d757a16fe814892b5708ca4ff4c8f9ede9be81bc0d95ea4a12d,147719,1,1097,93,398,0,0,535656,41080,true,"reference-only; current R8 blank page; office-only section not applicant input; separate ticket or documented exception; no full text or geometry distributed"
 ```
+
+## 2026-12-31 14:15 JST 巡回 — 世田谷区 国保軽減・葬祭費・福祉用具・特定疾病
+
+[葬祭費](https://www.city.setagaya.lg.jp/02060/329.html)、[非自発的失業者の軽減](https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/10679.html)、[産前産後期間の国保保険料免除](https://www.city.setagaya.lg.jp/02060/296.html)、[福祉用具購入費](https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2250.html)、[後期高齢者医療特定疾病療養受療証](https://www.city.setagaya.lg.jp/02060/337.html) の5原本を現行公式添付欄から取得。原本9頁を目視し、非自発的失業・産前産後の各第2頁の記入見本は除外した（前者では文字検索で見本と判別できなかった）。葬祭費の裏面委任状は該当者用、福祉用具の裏面は条件付委任欄・理由欄・注意事項を含むため観測した。職員処理欄は申請者の入力対象外。非自発的失業は一般案内と個別手続のPDF、産前産後は本文と添付のPDFがそれぞれ異なるURLで同一SHA256のため、各1原本とした。国保脱退届の版不整合は引き続き保留。
+
+葬祭費は領収書等と口座資料、離職者軽減は雇用保険の受給資格資料、産前産後は時期に応じ母子健康手帳等の証明、福祉用具購入費は領収証原本・製品資料等、後期高齢者特定疾病は診断書等と本人確認資料等が別途必要。条件付追加資料、提出期限・経路は各公式案内を参照する。委任・本人確認・個人番号に関する資料はここで収集しない。制度適用・申請受理・電子入力の可否は未確認。
+
+原PDF 1,377,733 B、観測7頁、抽出文字4,492、スパン716、描画辞書2,269、画像ブロック905除外、置換文字0。固定Ironmate TOON 2,809,051 B → zlib9 185,383 B、5/5抽出構造・TOONバイト・圧縮復元完全一致。ただし後期高齢者特定疾病の1頁は画像のみで、文字層も描画辞書も0、TOON 68 B → 64 Bは空の抽出構造を保存しただけで、原本圧縮や内容復元を示さない。葬祭費と福祉用具でも多数の画像ブロックを除外しており、OCR・注意事項・選択肢・全必須項目の目視照合が必要。OCR精度は未測定。先行の資格確認書の空欄1頁を同条件で再検算（915文字、418,325 B → 35,258 B、一致）。既登録286原本とのID・URL・SHA重複なし、累計291原本候補。[世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い原本・全文・座標・画像は再配布せず公式参照・SHA256・測定値だけを公開する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T14:16:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02060/329.html"
+source_title: 世田谷区 国民健康保険 葬祭費の支給
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-nhi-funeral,世田谷区 国民健康保険葬祭費支給申請書,"https://www.city.setagaya.lg.jp/documents/329/kokuhosousaihishinseisho.pdf",16f26b3e5b5e616a87fae6158553f4f059f0a526f25268a269022fe97c6aad3d,162874,2,1160,279,481,564,0,711246,48352,true,"reference-only; page 1 blank claim and page 2 conditional blank delegation observed; office-only section not applicant input; images excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T14:16:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/10679.html"
+source_title: 世田谷区 国民健康保険 非自発的失業者の軽減
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-nhi-involuntary-unemployment,世田谷区 特例対象被保険者等に係る届書（非自発的失業者軽減用）,"https://www.city.setagaya.lg.jp/documents/10679/tegaki.pdf",f64961c412559825103b0e74ed0a184ccac5d7142b70a89a565156f432b56473,304846,2,344,60,30,0,0,198744,15543,true,"reference-only; page 1 blank notice; page 2 visually identified filled example excluded even though text search did not identify it; official alias same SHA; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T14:16:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02060/296.html"
+source_title: 世田谷区 産前産後期間の国民健康保険料免除
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-nhi-maternity-reduction,世田谷区 産前産後期間に係る保険料軽減届出書,"https://www.city.setagaya.lg.jp/documents/296/todokedesyo-tegaki.pdf",126621e69ae486dcb72f2470d72e1767d5bf06887f2c39282599ee88dfe9e47c,148430,2,826,86,956,0,0,767885,42532,true,"reference-only; page 1 blank notice; page 2 filled example excluded; official alias same SHA; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T14:16:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2250.html"
+source_title: 世田谷区 居宅介護・介護予防 福祉用具購入費の支給申請
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-care-equipment-reimbursement,世田谷区 介護保険居宅介護（介護予防）福祉用具購入費支給申請書,"https://www.city.setagaya.lg.jp/documents/2250/2250-3.pdf",ca87ec03649b3ac99382bf3fb55dfa063dad02fa0460d4b8e20f1d4eff9f9e75,275397,2,2162,291,802,340,0,1131108,78892,true,"reference-only; application and reverse conditional delegation and reasons/notes both observed; office-only section not applicant input; images excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T14:16:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02060/337.html"
+source_title: 世田谷区 後期高齢者医療特定疾病療養受療証の交付
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-late-elderly-specific-disease,世田谷区 後期高齢者医療特定疾病認定申請書,"https://www.city.setagaya.lg.jp/documents/337/tokuteisippei.pdf",eb4a7992b89338bd7ed7d83d48875fa560f1a4c0001a1387bfb5fb57a438c3b3,486186,1,0,0,0,1,0,68,64,true,"reference-only; image-only blank page; one image block excluded; zero text or geometry; no OCR or reconstruction; roundtrip concerns only empty extracted structure; no full text or geometry distributed"
+```

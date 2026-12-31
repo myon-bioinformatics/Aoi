@@ -1387,3 +1387,36 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   setagaya-disability-allowance-bank-change,世田谷区 口座振替依頼書（兼変更届）,"https://www.city.setagaya.lg.jp/documents/2692/kouzahurikae.pdf",4e9a68940ee289d21f16c979a9e42d6abc8ca88e6fe79f086500f0ec4da91632,115304,1,907,141,178,475,0,392746,28379,true,"reference-only; blank payment account instruction/change form; QR and image blocks excluded; not an initial entitlement claim; no full text or geometry distributed"
   setagaya-disability-allowance-recipient-change,世田谷区 心身障害者福祉手当受給者異動届,"https://www.city.setagaya.lg.jp/documents/2692/zyukyuusyaidoutodoke.pdf",cc99c1ca64abf45f6be5dd7b722c330d422c7433d3e175f94b40aa741f194008,54991,1,614,63,151,1,0,266245,20485,true,"reference-only; blank recipient change/withdrawal notification; QR image excluded; no full text or geometry distributed"
 ```
+
+## 2026-12-31 18:15 JST 巡回 — 練馬区 介護保険負担限度額認定・生計困難者の利用者負担軽減
+
+[負担限度額認定証](https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/futangendogaku.html) と [生計困難者等の利用者負担額軽減](https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.html) の現行公式添付欄から、空欄の申請書・再交付申請書・必要な申告書5原本を取得した。令和8年度認定・軽減は令和9年7月31日までの有効期間と原本を照合。再交付は年度指定のない現行リンクで、新規認定とは別手続。認定申請書の裏面は区の処理欄で、原本のページ順として含めるが申請者記入欄ではない。軽減申請には収入・預貯金等申告書と資産・扶養の有無の申告書の両方が必要であり、収入申告は令和7年1月～12月の前年収入と現時点の預貯金を区別する。認定申請には本人・配偶者の資産関連資料、軽減申請では世帯収入・預貯金などの確認資料も必要になる。具体的な添付・認定条件・窓口は公式案内を確認する。6頁全てを目視確認し、未記入であることを確認。提出受理・電子入力の可否・資格判定は未確認。
+
+原PDF 584,245 B、観測6頁、抽出文字4,301、スパン493、描画辞書2,946、画像ブロック0、置換文字0。固定Ironmate TOON 2,910,559 B → zlib9 186,903 B、5/5抽出構造・TOONバイト・圧縮復元完全一致。画像ブロックや置換文字が0でも、原本復元、全必須項目・注意事項・選択肢の完全性を保証しない。OCR精度未測定。先行の資格確認書の空欄1頁を同条件で再検算（915文字、418,325 B → 35,258 B、完全一致）。既登録302原本とのID・URL・SHA重複なし、累計307原本候補。[練馬区サイトポリシー](https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html) に従い、原本・全文・座標・画像・フォントは再配布せず、公式参照・SHA256・測定値のみ公開する。世田谷区の国保脱退届とさくら証の版不整合は引き続き保留。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T18:15:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/futangendogaku.html"
+source_title: 練馬区 介護保険負担限度額認定証
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-burden-limit-r8,練馬区 令和8年度介護保険負担限度額認定申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/futangendogaku.files/20260601sinnseisho20260522.pdf",d087d765b6477ca3d4d5f873ea5ec6f2ccceb0a17f1bb8af2178fb79254177f5,248750,2,2185,196,2294,0,0,1856345,106778,true,"reference-only; applicant page and reverse office processing page retained in original order; not an applicant field on reverse; assets documents required; no full text or geometry distributed"
+  nerima-care-burden-limit-reissue,練馬区 介護保険負担限度額認定証再交付申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/futangendogaku.files/20200601futan.saikouhu.pdf",e36cf086831597013018b771ae4208c86fc15b8d49fc605ead4837a7d3a9ddcf,73239,1,352,93,254,0,0,285212,18797,true,"reference-only; current official reissue form, not initial recognition; blank; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T18:15:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.html"
+source_title: 練馬区 生計困難者等に対する利用者負担額軽減対象確認証
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-hardship-reduction-r8,練馬区 令和8年度生計困難者等に対する利用者負担額軽減対象確認申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.files/20260601sinnseishoexcel.pdf",67d71b50345facf23b0ff4d078d4280bbb23335adee24abd229eeb620f624b86,113221,1,1004,100,340,0,0,483333,36927,true,"reference-only; application with two required declaration attachments and supporting evidence; office section excluded from applicant entry; no full text or geometry distributed"
+  nerima-care-hardship-income-assets-r8,練馬区 収入および預貯金等申告書（令和8年度用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.files/20260601shuunyuusinnkokusho.pdf",5f174a2c498ba5e54a5f2b80489492454f0f443f60d16347038ed52647814565,89415,1,510,87,54,0,0,211024,16666,true,"reference-only; mandatory attachment, prior-year R7 income and current deposits; supporting evidence required; no full text or geometry distributed"
+  nerima-care-hardship-assets-support-r8,練馬区 資産および扶養の有無に関する申告書（令和8年度用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.files/20260601sisannsikokushoexcel.pdf",7eba55f5d83a9df3aaa6f4581cc9e903e2847601622d945831090d4566c84e59,59620,1,250,17,4,0,0,74645,7735,true,"reference-only; mandatory separate declaration; no full text or geometry distributed"
+```

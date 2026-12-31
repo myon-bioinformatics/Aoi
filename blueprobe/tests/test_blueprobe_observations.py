@@ -180,6 +180,36 @@ def test_label_index_shared_by_combined_observation():
     assert outline["records"][0]["label"] == "First Second"
 
 
+@pytest.mark.parametrize("prefix,identifier,expected,source", [
+    ('<span id="r">第一 First</span><span id="r">Last</span>', "r", "第一 First", "aria-labelledby"),
+    ('<span id="renamed">第一 First</span><span id="renamed">Last</span>', "renamed", "第一 First", "aria-labelledby"),
+    ('<span id="r">Last</span><span id="r">First</span>', "r", "Last", "aria-labelledby"),
+    ('<span id="r"></span><span id="r">Last</span>', "r", "Own", "content"),
+    ('<template><span id="r">Fake</span></template><span id="r">Real</span>', "r", "Real", "aria-labelledby"),
+    ('<span id="r" hidden>Hidden first</span><span id="r">Last</span>', "r", "Hidden first", "aria-labelledby"),
+])
+def test_names_idref_uses_first_live_target(prefix, identifier, expected, source):
+    html = prefix + f'<button aria-labelledby="{identifier}">Own</button>'
+    row, = names.observe(html)["records"]
+    assert (row["name"], row["name_source"]) == (expected, source)
+
+
+def test_landmark_name_and_reference_ambiguity_are_independent():
+    html = ('<span id="r">First</span><span id="r">Last</span>'
+            '<button aria-labelledby="r">Own</button>'
+            '<nav aria-labelledby="r"><h1>Heading</h1></nav>')
+    nodes, ids, visibility = blueprobe._accessibility_nodes(html)
+    labels = blueprobe._live_labels(nodes, visibility)
+    assert blueprobe._names_from_nodes(nodes, ids, visibility, None, labels)["records"][0]["name"] == "First"
+    outline = blueprobe._headings_from_nodes(nodes, ids, visibility, None, labels)
+    assert outline["records"][0]["label"] == "First"
+    refs = blueprobe.references.observe(html)["records"]
+    assert sum(row["status"] == "duplicate_id" for row in refs) == 1
+    ambiguous = [row for row in refs if row["status"] == "ambiguous"]
+    assert len(ambiguous) == 2
+    assert all(row["target_count"] == 2 and row["target_node"] is None for row in ambiguous)
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

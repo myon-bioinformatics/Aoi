@@ -1,0 +1,3 @@
+# vendor.lock.json pins sha256 of exact bytes; never convert line endings (Windows core.autocrlf).
+vendor/** -text
+AGENTS.md -text

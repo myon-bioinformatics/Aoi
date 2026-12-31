@@ -335,8 +335,10 @@
       "import_sites": 1
     },
     "fluidlib": {
-      "attribute_uses": 13,
+      "attribute_uses": 15,
       "attributes": {
+        "cyclotomic_orbit_sim.simulate_complex_monomial_orbit": 1,
+        "cyclotomic_orbit_sim.simulate_cyclic_quantum_walk": 1,
         "epicycle_fourier_sim": 1,
         "generalized_exam_suite.simulate_exam_system": 1,
         "organ_system_network.default_human_organ_network": 1,
@@ -349,15 +351,17 @@
       },
       "by_tree": {
         "research": {
-          "attribute_uses": 3,
+          "attribute_uses": 5,
           "attributes": {
+            "cyclotomic_orbit_sim.simulate_complex_monomial_orbit": 1,
+            "cyclotomic_orbit_sim.simulate_cyclic_quantum_walk": 1,
             "generalized_exam_suite.simulate_exam_system": 1,
             "organ_system_network.default_human_organ_network": 1,
             "rotational_drag_sim.simulate_rotational_drag": 1
           },
           "dynamic_import_sites": 0,
-          "files": 3,
-          "import_sites": 3
+          "files": 4,
+          "import_sites": 4
         },
         "tests": {
           "attribute_uses": 10,
@@ -375,10 +379,10 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 9,
+      "distinct_attributes": 11,
       "dynamic_import_sites": 0,
-      "files": 5,
-      "import_sites": 8
+      "files": 6,
+      "import_sites": 9
     },
     "gradio": {
       "attribute_uses": 2,
@@ -3567,6 +3571,17 @@
       "file": "research/centrality_spine_math.py",
       "import_sites": 1,
       "package": "ontolib",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "cyclotomic_orbit_sim.simulate_complex_monomial_orbit": 1,
+        "cyclotomic_orbit_sim.simulate_cyclic_quantum_walk": 1
+      },
+      "dynamic_lines": [],
+      "file": "research/cyclotomic_replay.py",
+      "import_sites": 1,
+      "package": "fluidlib",
       "tree": "research"
     },
     {

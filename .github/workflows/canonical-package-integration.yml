@@ -25,6 +25,9 @@ on:
       - 'research/math_replay.md'
       - 'research/rotor_replay.py'
       - 'research/rotor_replay.md'
+      - 'research/cyclotomic_replay.py'
+      - 'research/cyclotomic_replay.md'
+      - 'grouplib/**'
       - 'research/estimate_transition_scrolls.py'
       - 'research/estimate_transition_scrolls.md'
       - 'research/stick_scene_replay.md'
@@ -161,22 +164,22 @@ jobs:
             ssislib/exam_science_common.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Check out reviewed SSIS rotor reference
+      - name: Check out reviewed SSIS replay references
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SciSeqInfSuites
-          ref: d17e439d75df280df96b2b862ac1008d04a7fe3a # 📌 reviewed signed angle and loss
+          ref: 6224fa7b3eba6b2affddeec9322abf7869525572 # 📌 reviewed rotor and lattice references
           path: .test-deps/rotor-replay-ssis
           sparse-checkout: |
             ssislib/
             vendor/
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Check out reviewed FFSS rotational drag integration
+      - name: Check out reviewed FFSS replay observations
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 8a341578c8dc4f340af5c1341b80d161248e30e6 # 📌 reviewed RK4 rotor observations
+          ref: c5cdea0903b68b1adb07fce0e7607ff971696de6 # 📌 reviewed rotor and cyclotomic observations
           path: .test-deps/rotor-replay-ffss
           sparse-checkout: |
             fluidlib/

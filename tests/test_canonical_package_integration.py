@@ -540,6 +540,84 @@ for spec, label in specs:
     assert svg.tag.endswith("svg") and label in " ".join(svg.itertext()), label
 ''', str(ROOT), provider)
 
+    def test_cyclotomic_replay_uses_actual_group_and_provider_observations(self):
+        ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
+        ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")
+        if not ssis and not ffss:
+            self.skipTest("requires both reviewed replay providers")
+        self.assertTrue(ssis and ffss)
+        self.run_python("-c", r"""
+import hashlib, math, sys
+from pathlib import Path
+root, ssis, ffss = map(lambda value: Path(value).resolve(), sys.argv[1:])
+for path, expected in (
+    (ssis/"ssislib/crystal_lattice_reference.py", "adf0decf1fdd422cae7cf39a047744f4ee2ee236164d8e3d4c6b3148f423e9be"),
+    (ffss/"fluidlib/cyclotomic_orbit_sim.py", "d9510309f22bfe8c97f857e430f9e2af7e1669002da23f6c2a5055c094c31b33"),
+    (ffss/"fluidlib/observation_axis.py", "18367c6595e12b756aa0c246aa6f83e6b84e313913ef161a672438172de23d7b"),
+    (ffss/"fluidlib/simulation_inputs.py", "be51c93732423d64250fdfdb39df05539c0fb672a979c83242af8704e405c690"),
+):
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
+sys.path[:0] = [str(root), str(ssis), str(ffss)]
+from research.cyclotomic_replay import build_record, manuscript
+from grouplib import cyclotomic
+from ssislib import crystal_lattice_reference
+from fluidlib import cyclotomic_orbit_sim
+from aoi_paths import load_cli_args
+assert Path(cyclotomic.__file__).resolve() == root/"grouplib/cyclotomic.py"
+assert Path(crystal_lattice_reference.__file__).resolve() == ssis/"ssislib/crystal_lattice_reference.py"
+assert Path(cyclotomic_orbit_sim.__file__).resolve() == ffss/"fluidlib/cyclotomic_orbit_sim.py"
+codec = load_cli_args().load_vendored("cyclotomic_replay_toon", root/"vendor/json_structure.py")
+data = build_record()
+assert data == codec.parse_toon(codec.dump_toon(data))
+stored = codec.parse_toon((root/"research/cyclotomic_replay.md").read_text(encoding="utf-8").split("```toon\n", 1)[1].split("\n```", 1)[0])
+# Numerical libm/RK4 roundoff is allowed, but no missing keys/rows or
+# arbitrary absolute clipping of tiny coordinates/levels.
+def same(a, b):
+    if type(a) in (int, float) and type(b) in (int, float):
+        return math.isclose(a, b, rel_tol=1e-10, abs_tol=1e-14)
+    if type(a) is not type(b): return False
+    if type(a) is list: return len(a)==len(b) and all(same(x,y) for x,y in zip(a,b))
+    if type(a) is dict: return a.keys()==b.keys() and all(same(a[k], b[k]) for k in a)
+    return a==b
+assert same(data, stored)
+assert data["schema"] == "aoi-cyclotomic-replay/1"
+assert [a["order"] for a in data["angles"]] == [6, 3, 4]
+for row in data["angles"]:
+    assert row["restriction"]["allowed"]
+    assert len(row["integer_points"]) == row["order"] + 1
+    assert len(set(map(tuple, row["integer_points"][:-1]))) == row["order"]
+    assert row["integer_points"][0] == row["integer_points"][-1] == [1,0]
+    assert row["points"][0] == row["points"][-1] == [1,0]
+    for k, (x,y) in enumerate(row["points"]):
+        assert abs(complex(x,y) - complex(math.cos(math.radians(row["angle_deg"]*k)),
+                                         math.sin(math.radians(row["angle_deg"]*k)))) < 1e-12
+m = data["monomial"]
+assert m["operator_order"] == 4
+assert [case["return_step"] for case in m["cases"]] == [4,1,4]
+for case, stored_case in zip(m["cases"], stored["monomial"]["cases"], strict=True):
+    initial = list(map(lambda p: complex(*p), case["initial"]))
+    assert len(case["observations"]) == 9
+    for row in case["observations"]:
+        k = row["step"]
+        expected = ((1j**k)*initial[0], initial[1])
+        for value, z in zip(row["z"], expected, strict=True):
+            scale = max(abs(z), 1e-30)
+            assert abs(complex(*value)-z)/scale < 1e-12
+    assert case["initial"] == stored_case["initial"]  # retain 1e-12 input exactly
+assert m["cases"][2]["observations"][1]["z"][0][1] == 1e-12
+assert stored["monomial"]["cases"][2]["observations"][1]["z"][0][1] == 1e-12
+for record in data["bloch"]:
+    n = record["sites"]
+    ref, walk = record["reference"], record["walk"]
+    expected = sorted((-2., 0., 0., 2.) if n==4 else (-2., -1., -1., 1., 1., 2.))
+    assert all(abs(a-b)<1e-12 for a,b in zip(ref["sorted_levels_ev"], expected, strict=True))
+    assert walk["max_norm_error"] < 1e-6 and walk["max_bloch_error"] < 1e-5
+    assert all(abs(sum(row["probabilities"])-1)<1e-6 for row in walk["observations"])
+    if n == 4:
+        c,s=math.cos(walk["duration_s"]), math.sin(walk["duration_s"])
+        assert all(abs(a-b)<1e-8 for a,b in zip(walk["final_probabilities"], (c**4,c*c*s*s,s**4,c*c*s*s), strict=True))
+""", str(ROOT), ssis, ffss)
+
     def test_rotor_replay_uses_actual_ffss_ssis_toon_and_draw(self):
         ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
         ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")
@@ -555,9 +633,9 @@ for provider, relative, expected in (
     (ssis, "ssislib/rigid_rotor_linear_drag_reference.py", "c1356b838ac48d60783a43cdebb40bffc3d2b32a0d3e93c61ed9a501405554c6"),
     (ssis, "ssislib/rotational_dynamics_reference.py", "052de43a326c0cb5f2a1bde1cdc442d05b49cdfe6ffc86779504a59a86ae5d0f"),
     (ssis, "ssislib/math_primitives.py", "253a5eaa519f7881c9805b29dd6cef4b5794c3808ef4c152350b345c8bc9744e"),
-    (ffss, "fluidlib/rotational_drag_sim.py", "30bd1e21452a2dfe0e2b617cdbd3602e397d8ea02af7d069aab7f09ad6b131e5"),
+    (ffss, "fluidlib/rotational_drag_sim.py", "705505841e261cc3a57b49c643a4cce17080230ec7c6a82357bbd65c668b2403"),
     (ffss, "fluidlib/rk4.py", "0484a3b8d9d1b8440f936ce10c1ad9876188ea209323c5cc5e1733ec7845748d"),
-    (ffss, "vendor/ssis_rigid_rotor_linear_drag_reference.py", "1bdff54b195fdb6e8bb38d96d6fdda0d044243672319855d6bf5c08bb59e4436"),
+    (ffss, "vendor/ssis_rigid_rotor_linear_drag_reference.py", "c1356b838ac48d60783a43cdebb40bffc3d2b32a0d3e93c61ed9a501405554c6"),
 ):
     assert hashlib.sha256((provider / relative).read_bytes()).hexdigest() == expected, relative
 sys.path[:0] = [str(ssis), str(ffss), str(root / "dragowing"), str(root)]
@@ -733,14 +811,14 @@ from xml.etree import ElementTree as ET
 root, ssis, ffss = map(lambda x: Path(x).resolve(), sys.argv[1:])
 for path, expected in (
     (ssis/"ssislib/thin_lens_reference.py", "8ac3421c0da228f17d0aa3b0e6086078793c46da38ee7c9333a8d43c06e551df"),
-    (ssis/"ssislib/bernoulli_potential_flow_reference.py", "2608f894d26d4eb7c7a016b136b29f5b9cd7f6478660356119b7ff110920f711"),
+    (ssis/"ssislib/bernoulli_potential_flow_reference.py", "4ed592b503f3a4370bfdd3c142fc77210ca92d28a71157c483d06938080e2e09"),
     (ssis/"ssislib/activation_reference.py", "7826124b2aac9a3142b3bf5ea648009ced159fd2a64c90b5f55c1048f1433613"),
-    (ssis/"ssislib/exam_science_common.py", "672f29f6bec867fdd14ed139ef1820a1166a599ed845f0d794754c8a0c81bc0f"),
+    (ssis/"ssislib/exam_science_common.py", "c7057f14decd2222a14ee58e5712a0a859fa079333170b4a39a5ae7c34b245da"),
     (ssis/"ssislib/vacuum_validation.py", "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"),
-    (ffss/"fluidlib/generalized_exam_suite.py", "9c5ab116ef012e2f6db044752050cbe8f24acec815688a9750dfec5728744ae5"),
+    (ffss/"fluidlib/generalized_exam_suite.py", "ac295150adff9368fec52e14d5548701283407f40c5de9f550f4be1adb16e70e"),
     (ffss/"fluidlib/generalized_exam_engine.py", "715939417bf96bc88798ca2e927e7897fc67e463dce5f65c75e29125363b81b1"),
     (ffss/"fluidlib/rk4.py", "0484a3b8d9d1b8440f936ce10c1ad9876188ea209323c5cc5e1733ec7845748d"),
-    (ffss/"fluidlib/__init__.py", "0023bfc8b428af15a2fe9103ff752c3c55f34eaaef89a57d44b3c8839147b8ea"),
+    (ffss/"fluidlib/__init__.py", "7fdbe9de6a9706ba5aad6bf5d19664d1e7d62e90808d0fa85fbfceea12f10a1e"),
 ):
     assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
 sys.path[:0] = [str(ssis), str(ffss), str(root/"dragowing"), str(root)]

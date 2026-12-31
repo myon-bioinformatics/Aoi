@@ -1286,3 +1286,27 @@ reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   setagaya-late-elderly-specific-disease,世田谷区 後期高齢者医療特定疾病認定申請書,"https://www.city.setagaya.lg.jp/documents/337/tokuteisippei.pdf",eb4a7992b89338bd7ed7d83d48875fa560f1a4c0001a1387bfb5fb57a438c3b3,486186,1,0,0,0,1,0,68,64,true,"reference-only; image-only blank page; one image block excluded; zero text or geometry; no OCR or reconstruction; roundtrip concerns only empty extracted structure; no full text or geometry distributed"
 ```
+
+## 2026-12-31 15:15 JST 巡回 — 世田谷区 介護保険住宅改修の事前申請・支給申請・変更・取下げ
+
+[居宅介護（介護予防）住宅改修費の支給申請](https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2239.html)（公式案内の更新日2026年10月27日）の添付欄から、空欄の5原本を取得し、8頁すべて目視確認した。事前申請と償還払い・受領委任払いの支給申請は各2頁で、裏面の該当者用委任欄・注意事項も観測した。別掲の記入例、理由書のExcel、見積・図面の見本などは原本に含めない。工事変更報告書と取下げ依頼書は別手続の空欄1頁である。職員処理欄は申請者の入力対象外。
+
+事前申請は工事着手前に所定の理由書・見積内訳・図面・施工前写真等（所有関係に応じた承諾書は条件付）、完了後の支給申請には承認通知・領収書原本・前後写真等が別途必要。受領委任払いは計算書、工事の軽微な変更時は変更資料、期限後着工時は別の報告書を確認する。公式案内で手続・期限・各様式と添付の条件を確認する必要があり、対象認定・電子入力・受理は未確認。旧国保脱退届の版不整合は引き続き保留。
+
+原PDF 468,101 B、観測8頁、抽出文字6,320、スパン634、描画辞書1,330、画像ブロック246除外、置換文字0。固定Ironmate TOON 2,606,134 B → zlib9 213,091 B、5/5抽出構造・TOONバイト・圧縮復元完全一致。事前申請の多数の画像ブロックを除外し、取下げ依頼書の描画辞書は0。文字・画像・枠の欠落、注意事項・選択肢・必須項目の完全性や原PDFの再構成を保証しない。OCR精度は未測定。先行の資格確認書の空欄1頁を同条件で再検算（915文字、418,325 B → 35,258 B、一致）。既登録291原本とのID・URL・SHA重複なし、累計296原本候補。[世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い、原本・全文・座標・画像は再配布せず公式参照・SHA256・測定値だけを公開する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T15:14:36+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02061/online_tetsuzuki/2239.html"
+source_title: 世田谷区 居宅介護（介護予防）住宅改修費の支給申請
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-care-home-renovation-preapproval,世田谷区 介護保険居宅介護（介護予防）住宅改修費支給・事前申請書,"https://www.city.setagaya.lg.jp/documents/2239/02.pdf",4a949207365fd4852b1e903880cb0383d6bd33c420acd9ac4b21d186e7f8d2f4,200784,2,2755,236,422,246,0,1024427,87561,true,"reference-only; blank preapproval and conditional delegation/notes both observed; image blocks excluded; office-only sections not applicant input where present; no full text or geometry distributed"
+  setagaya-care-home-renovation-reimbursement,世田谷区 介護保険住宅改修・工事完了報告書兼支給申請書（償還払い用）,"https://www.city.setagaya.lg.jp/documents/2239/13.pdf",6f5fca76fdea103e5fe4e829ea65b05dd4a671263654b4f0e2e426af1cf35eda,77047,2,1405,136,341,0,0,602005,49240,true,"reference-only; blank reimbursement claim and conditional delegation both observed; office-only sections not applicant input where present; no full text or geometry distributed"
+  setagaya-care-home-renovation-agent-payment,世田谷区 介護保険住宅改修・工事完了報告書兼支給申請書（受領委任払い用）,"https://www.city.setagaya.lg.jp/documents/2239/15.pdf",cc89d376a5c8c362e598305c0b3b2344bdaf0e09fbe4b2a9e5874682c73b3037,76515,2,1353,133,337,0,0,585442,48324,true,"reference-only; blank agent-payment claim and conditional delegation both observed; office-only sections not applicant input where present; no full text or geometry distributed"
+  setagaya-care-home-renovation-change,世田谷区 介護保険住宅改修・工事変更報告書,"https://www.city.setagaya.lg.jp/documents/2239/19.pdf",ac4b765b9bf8d8cfab1a66dd04273468bfb83e4b8f5d5551d8af3421d3527a1f,50765,1,598,85,230,0,0,317792,22696,true,"reference-only; blank report; conditional changed detail documents separate; office-only sections not applicant input where present; no full text or geometry distributed"
+  setagaya-care-home-renovation-withdrawal,世田谷区 介護保険住宅改修費支給・事前申請取下げ依頼書,"https://www.city.setagaya.lg.jp/documents/2239/23.pdf",f192196f82f55ec0ace5b4c6bc9d0a71b88c3af2667d5ca0337f20ee365785e2,62990,1,209,44,0,0,0,76468,5270,true,"reference-only; blank withdrawal request; zero drawing dictionaries not a visual completeness claim; office-only sections not applicant input where present; no full text or geometry distributed"
+```

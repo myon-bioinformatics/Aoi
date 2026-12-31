@@ -1162,3 +1162,59 @@ geometry[3]{id,dpi,iou,reference_pixels,candidate_pixels,intersection_pixels,uni
   privacy-attorney,144,0.9997654234107436,4262,4263,4262,4263
   privacy-attorney,288,1.0,18989,18989,18989,18989
 ```
+
+## 2026-12-31 13:15 JST 巡回 — 世田谷区 妊産婦・乳児の健診費用助成
+
+[新生児聴覚検査](https://www.city.setagaya.lg.jp/02244/1199.html)、[妊婦健康診査](https://www.city.setagaya.lg.jp/02244/1193.html)、[1か月児健康診査（2026年10月以降）](https://www.city.setagaya.lg.jp/02244/10722.html)、[産婦健康診査](https://www.city.setagaya.lg.jp/02244/29565.html) の現行の空欄申請書4原本を公式添付欄から取得し、全4頁を目視確認した。いずれも別掲の記入見本は含めず、区の処理欄は申請者の入力対象外。1か月児の公式本文と添付欄は異なるファイルURLだが同一SHA256のため1原本とした。子ども等医療費払い戻しの既登録原本は重複追加しない。国保脱退届の版不整合は前回同様保留。
+
+4件とも本人が手書きする案内がある。健診・検査の受診票（交付状況・該当手続により未使用票または所定票）、母子健康手帳の該当記録、医療機関の領収書・発行済み明細の写し等は別途確認する。海外受診時の翻訳や受診票未交付の場合の例外なども各公式案内を参照し、記載例・添付資料を申請書の入力頁として扱わない。提出・助成対象・手書きの置換可否は未確認。
+
+原PDF 1,574,541 B、抽出文字4,105、スパン379、描画辞書1,670、画像ブロック4除外、置換文字0。固定Ironmate TOON 5,610,632 B → zlib9 640,422 B。全4原本で構造・TOONバイト・圧縮復元が完全一致した。ページ順のリストに幅・高さ・文字ブロック（rawdict type=0）・描画辞書を保持し、先行の資格確認書の空欄1頁を同条件で再検算（915文字、418,325 B → 35,258 B、一致）。今回の文字層では置換文字なしだが、原本の文字情報・画像・選択肢・注意書きの完全性や受理は保証しない。OCR候補は未測定。既登録282原本とのID・URL・SHA重複なし、累計286原本候補。[世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) では一括再配布許諾を確認していないため、原PDF・抽出全文・座標・画像は配布せず公式参照とハッシュ・測定値のみ公開する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T13:18:31+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02244/1199.html"
+source_title: 世田谷区 新生児聴覚検査
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-newborn-hearing,世田谷区 新生児聴覚検査費用助成金申請書兼口座振替依頼書,"https://www.city.setagaya.lg.jp/documents/1199/sinnseiji.pdf",7cc04d9050e2f9cd8d0513974531954ab97fdd6a481b3808b49e67733216796e,634260,1,938,107,591,0,0,2398187,284075,true,"reference-only; current R8 blank page; office-only section not applicant input; original unused ticket and copies are separate; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T13:18:31+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02244/1193.html"
+source_title: 世田谷区 妊婦健康診査
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-prenatal-checkup,世田谷区 妊婦健康診査等費用助成金申請書兼口座振替依頼書,"https://www.city.setagaya.lg.jp/documents/1193/3.pdf",ba7cc18daaeee01471aba08d7165a711647b9d99805bb09b07e852bc4486dd7e,645562,1,1038,92,279,4,0,2163124,276865,true,"reference-only; current R8 blank page; office-only section not applicant input; four image blocks excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T13:18:31+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02244/10722.html"
+source_title: 世田谷区 1か月児健康診査
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-infant-one-month-checkup,世田谷区 1か月児健康診査費用助成金申請書兼口座振替依頼書,"https://www.city.setagaya.lg.jp/documents/10722/hpyousinnseisyo_1.pdf",0b8e9fb5f5172b20409e80c3f8b6ec12ec817986ebaad5d53f246d40d9ebca1a,147000,1,1032,87,402,0,0,513665,38402,true,"reference-only; current R8 blank page; two official link aliases same SHA; office-only section not applicant input; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T13:18:31+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02244/29565.html"
+source_title: 世田谷区 産婦健康診査
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-postpartum-checkup,世田谷区 産婦健康診査費用助成金申請書兼口座振替依頼書,"https://www.city.setagaya.lg.jp/documents/29565/sannpusinnseisyo.pdf",c415a04a09de5d757a16fe814892b5708ca4ff4c8f9ede9be81bc0d95ea4a12d,147719,1,1097,93,398,0,0,535656,41080,true,"reference-only; current R8 blank page; office-only section not applicant input; separate ticket or documented exception; no full text or geometry distributed"
+```

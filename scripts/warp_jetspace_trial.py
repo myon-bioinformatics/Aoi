@@ -7,13 +7,13 @@ scripts/warp_jetspace_trial.py``. See docs/experiments/warp-jetspace.md.
 """
 
 from typing import Any
+import math
 import time
 
 try:
     import warp as wp
 except ImportError:
-    print("skip: warp-lang not installed (optional trial only)")
-    raise SystemExit(0)
+    wp = None
 
 POINTS = [(0.5, 0.5), (1.0, 1.0), (-1.0, 1.0)]
 EXPECTED_VALS = [6.5, 0.0, 4.0]
@@ -25,8 +25,32 @@ EXPECTED_HESS = [
 ]
 
 
+def validate_trial(vals, grad, grad2, hess) -> None:
+    """Validate all reported values, including every dimension and both gradients."""
+
+    def compare(got, want, tolerance, name):
+        if isinstance(want, (list, tuple)):
+            if not isinstance(got, (list, tuple)) or len(got) != len(want):
+                raise AssertionError(f"{name}: unexpected shape {got!r}")
+            for i, (g, w) in enumerate(zip(got, want, strict=True)):
+                compare(g, w, tolerance, f"{name}[{i}]")
+        elif not isinstance(got, (int, float)) or not math.isclose(
+            got, want, rel_tol=0.0, abs_tol=tolerance
+        ):
+            raise AssertionError(f"{name}: {got!r} != {want!r}")
+
+    compare(vals, EXPECTED_VALS, 1e-4, "values")
+    compare(grad, EXPECTED_GRAD, 1e-3, "JetSpace gradient")
+    compare(grad2, EXPECTED_GRAD, 1e-3, "JetSpace2 gradient")
+    compare(hess, EXPECTED_HESS, 1e-2, "JetSpace2 Hessian")
+
+
 def main() -> None:
+    if wp is None:
+        print("skip: warp-lang not installed (optional trial only)")
+        return
     wp.init()
+    wp.set_device("cpu")
     print("version", wp.__version__, "device", wp.get_device())
     jet = wp.JetSpace((wp.float32, wp.float32))
     jet2 = wp.JetSpace2((wp.float32, wp.float32))
@@ -68,13 +92,8 @@ def main() -> None:
     print("grad", grad.numpy().tolist())
     print("grad2", grad2.numpy().tolist())
     print("hess", hess.numpy().tolist())
-    for got, want in zip(vals.numpy().tolist(), EXPECTED_VALS):
-        assert abs(got - want) < 1e-4, (got, want)
-    for got, want in zip(grad.numpy().tolist(), EXPECTED_GRAD):
-        assert all(abs(g - w) < 1e-3 for g, w in zip(got, want)), (got, want)
-    for got, want in zip(hess.numpy().tolist(), EXPECTED_HESS):
-        assert all(abs(g - w) < 1e-2 for grow, wrow in zip(got, want)
-                   for g, w in zip(grow, wrow)), (got, want)
+    validate_trial(vals.numpy().tolist(), grad.numpy().tolist(),
+                   grad2.numpy().tolist(), hess.numpy().tolist())
     print("analytic match: ok")
     for n in (1000, 100000):
         elapsed, *_ = run([(0.5, 0.5)] * n)

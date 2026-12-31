@@ -3,7 +3,8 @@
 Environment: warp-lang 1.20.1, Python 3.12, CPU device (no CUDA driver in the trial VM).
 Function: Rosenbrock f(x,y)=(1-x)^2+100(y-x^2)^2, one ordinary `@wp.func` with `Any` parameters.
 Reproduce (optional, not a dependency): `uv run --with warp-lang==1.20.1 python scripts/warp_jetspace_trial.py`.
-Without warp-lang the script prints a skip line and exits 0.
+Without warp-lang the script prints a skip line and exits 0. The trial explicitly selects CPU even on a CUDA-capable host; it verifies all array dimensions and counts plus both gradients and the Hessian before reporting an analytic match.
+The follow-up checks the validation contract without Warp; the installed Warp execution/timings below belong to the original trial.
 
 Measured:
 - Points (0.5,0.5), (1,1), (-1,1): values [6.5, 0, 4]

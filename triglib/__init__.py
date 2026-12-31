@@ -12,6 +12,18 @@ from triglib.magsafe import (
     normalize_angle_deg,
     normalize_angle_rad,
 )
+from triglib.mesh3d import (
+    UNIT_TO_METERS,
+    inspect_mesh3d,
+    mesh3d_export_payload,
+    mesh3d_to_glb,
+    mesh3d_to_stl_ascii,
+    mesh3d_to_stl_binary,
+    parse_glb_summary,
+    transform_mesh3d,
+    unit_scale_to_meters,
+    validate_mesh3d,
+)
 from triglib.octagonal_dome import (
     double_shell_section,
     regular_polygon_geometry,
@@ -74,4 +86,14 @@ __all__ = (
     "steiner_2d",
     "steiner_3d",
     "volume_derivative_by_parameter",
+    "UNIT_TO_METERS",
+    "unit_scale_to_meters",
+    "validate_mesh3d",
+    "transform_mesh3d",
+    "inspect_mesh3d",
+    "mesh3d_to_stl_ascii",
+    "mesh3d_to_stl_binary",
+    "mesh3d_to_glb",
+    "parse_glb_summary",
+    "mesh3d_export_payload",
 )

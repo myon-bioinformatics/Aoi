@@ -44,36 +44,18 @@ blocks[3]:
                 intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
                 runbook:
                   key: blueprobe/python
-                  steps[4]:
-                    - id: get
-                      title: 📥 ファイルを置く
-                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/BlueProbe/main/blueprobe.py"
-                      needs: 🌐 ネットワーク
-                    - id: help
-                      title: ❓ ヘルプ
-                      command: python blueprobe.py --help
-                      run: true
-                    - id: patterns
-                      title: 📋 パターン一覧
-                      command: python blueprobe.py --list-patterns
-                      run: true
-                    - id: observe
-                      title: 🔭 ページを観測
-                      command: "python blueprobe.py https://example.com --out observation.json"
-                      needs: 🌐 ネットワーク
+                  steps[4]{id,title,command,needs,run}:
+                    get,📥 ファイルを置く,"curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/BlueProbe/main/blueprobe.py",🌐 ネットワーク,false
+                    help,❓ ヘルプ,python blueprobe.py --help,"",true
+                    patterns,📋 パターン一覧,python blueprobe.py --list-patterns,"",true
+                    observe,🔭 ページを観測,"python blueprobe.py https://example.com --out observation.json",🌐 ネットワーク,false
               - label: ⚡ uv
                 intro: uv があれば Python の版を気にせず動きます。
                 runbook:
                   key: blueprobe/uv
-                  steps[2]:
-                    - id: get
-                      title: 📥 ファイルを置く
-                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/BlueProbe/main/blueprobe.py"
-                      needs: 🌐 ネットワーク
-                    - id: help
-                      title: ❓ ヘルプ
-                      command: uv run --no-project python blueprobe.py --help
-                      run: true
+                  steps[2]{id,title,command,needs,run}:
+                    get,📥 ファイルを置く,"curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/BlueProbe/main/blueprobe.py",🌐 ネットワーク,false
+                    help,❓ ヘルプ,uv run --no-project python blueprobe.py --help,"",true
   - type: section
     title: 🔗 リンク
     blocks[1]:

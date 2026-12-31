@@ -45,6 +45,19 @@ class WorkspaceSvgTests(unittest.TestCase):
             workspace_svg([{**CUBE, "position": (0, float("nan"), 0)}])
 
 
+    def test_face_index_mutations_match_shape_contract(self):
+        original = workspace_svg([CUBE])
+        for face in ((-1, 1, 3), (True, 1, 3), (8, 1, 3),
+                     (0.0, 1, 3), ("0", 1, 3), 0, (0, 1), "013", None):
+            with self.subTest(face=face), self.assertRaises(ValueError):
+                workspace_svg([{**CUBE, "faces": [face]}])
+        self.assertEqual(workspace_svg([CUBE]), original)
+        # JSON arrays and Python tuples denote the same zero-based face.
+        self.assertEqual(workspace_svg([{**CUBE, "faces": [list(f) for f in CUBE["faces"]]}]),
+                         original)
+        self.assertIn('points="320,240 360,240 360,200"', original)
+
+
 class DialFeedbackTests(unittest.TestCase):
     def test_rotation_arc_and_stopper_state_are_rendered_only(self):
         turning = dial_feedback_svg(rotation_deg=45, travel_deg=90,

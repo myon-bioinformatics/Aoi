@@ -415,15 +415,15 @@ def test_env_file_github_output_and_provenance(tmp_path, monkeypatch):
     assert f"AOI_SHA={SHA_A}" in (tmp_path / "refs.env").read_text(encoding="utf-8")
 
 
-_ACTIONLINT_RELEASE = "https://api.github.com/repos/jdx/arbitre/releases/tags/v2.7.1"
-_ASSET = "jactionlint_2.7.1_linux_amd64.tar.gz"
+_ARBITRE_RELEASE = "https://api.github.com/repos/jdx/arbitre/releases/tags/v3.2.0"
+_ASSET = "arbitre_3.2.0_linux_amd64.tar.gz"
 
 
-def _actionlint_blob():
-    payload = b"#!/bin/sh\necho jactionlint\n"
+def _arbitre_blob():
+    payload = b"#!/bin/sh\necho arbitre\n"
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w:gz") as tar:
-        info = tarfile.TarInfo("jactionlint")
+        info = tarfile.TarInfo("arbitre")
         info.size = len(payload)
         info.mode = 0o755
         tar.addfile(info, io.BytesIO(payload))
@@ -431,12 +431,12 @@ def _actionlint_blob():
     digest = hashlib.sha256(blob).hexdigest()
     checksums = f"{digest}  {_ASSET}\n".encode()
     checksum_digest = hashlib.sha256(checksums).hexdigest()
-    release = {"tag_name": "v2.7.1", "assets": [
+    release = {"tag_name": "v3.2.0", "assets": [
         {"name": _ASSET, "browser_download_url": "https://example.test/a.tar.gz", "digest": "sha256:" + digest},
-        {"name": "jactionlint_2.7.1_checksums.txt", "browser_download_url": "https://example.test/checksums.txt", "digest": "sha256:" + checksum_digest},
+        {"name": "arbitre_3.2.0_checksums.txt", "browser_download_url": "https://example.test/checksums.txt", "digest": "sha256:" + checksum_digest},
     ]}
     routes = {
-        _ACTIONLINT_RELEASE: release,
+        _ARBITRE_RELEASE: release,
         "https://example.test/a.tar.gz": blob,
         "https://example.test/checksums.txt": checksums,
     }
@@ -445,47 +445,48 @@ def _actionlint_blob():
 
 def test_actionlint_rejects_an_incompatible_release(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    opener = Opener({_ACTIONLINT_RELEASE: {"tag_name": "v3.0.0", "assets": []}})
-    with pytest.raises(na.LocalCIError, match="expected jactionlint v2.7.1"):
-        na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
-    assert opener.urls == [_ACTIONLINT_RELEASE]
+    opener = Opener({_ARBITRE_RELEASE: {"tag_name": "v2.7.1", "assets": []}})  # 旧版は受理しない
+    with pytest.raises(na.LocalCIError, match="expected arbitre v3.2.0"):
+        na.ensure_arbitre(tmp_path, opener=opener, system="Linux", machine="x86_64")
+    assert opener.urls == [_ARBITRE_RELEASE]
 
 
 def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    payload, digest, routes = _actionlint_blob()
+    payload, digest, routes = _arbitre_blob()
     opener = Opener(routes)
-    record = na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
+    record = na.ensure_arbitre(tmp_path, opener=opener, system="Linux", machine="x86_64")
     assert record.binary.read_bytes() == payload
-    assert record.tag == "v2.7.1"
+    assert record.tag == "v3.2.0"
     assert record.asset == _ASSET
+    assert record.binary.parent.parent.name == "arbitre"
+    assert record.binary.name == "arbitre"
     assert record.sha256 == digest
     assert record.via == "release"
     before = len(opener.urls)
-    again = na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
+    again = na.ensure_arbitre(tmp_path, opener=opener, system="Linux", machine="x86_64")
     assert again.binary == record.binary
     assert again.sha256 == digest
-    assert opener.urls[before:] == [_ACTIONLINT_RELEASE]
+    assert opener.urls[before:] == [_ARBITRE_RELEASE]
     routes["https://example.test/a.tar.gz"] = b"tampered"
     with pytest.raises(na.LocalCIError, match="checksum mismatch"):
-        na.ensure_actionlint(tmp_path / "other", opener=Opener(routes), system="Linux", machine="x86_64")
+        na.ensure_arbitre(tmp_path / "other", opener=Opener(routes), system="Linux", machine="x86_64")
     assert na.checksum_for(digest + " *" + _ASSET + "\n", _ASSET) == digest
-    with pytest.raises(na.LocalCIError, match="tag was not resolved"):
-        na.actionlint_argv(None, ["ci.yml"], None)
-    argv = na.actionlint_argv(None, ["ci.yml"], None, go_ref="v2.7.1")
-    assert argv[:3] == ["go", "run", "github.com/jdx/jactionlint/v2/cmd/jactionlint@v2.7.1"]
-    assert "@latest" not in " ".join(argv)
+    with pytest.raises(na.LocalCIError, match="arbitre binary was not resolved"):
+        na.arbitre_argv(None, ["ci.yml"], None)
+    argv = na.arbitre_argv(record.binary, ["ci.yml"], None)
+    assert argv[0] == str(record.binary)
     assert "--shellcheck=" in argv
-    assert argv[3:6] == ["--profile", "correctness", "--color"]
+    assert argv[1:4] == ["--profile", "correctness", "--color"]
     assert not any("ignore" in arg for arg in argv)
-    assert na.actionlint_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["--shellcheck", "/usr/bin/shellcheck", "ci.yml"]
+    assert na.arbitre_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["--shellcheck", "/usr/bin/shellcheck", "ci.yml"]
 
 
 @pytest.mark.parametrize("asset", ["https://example.test/a.tar.gz", "https://example.test/checksums.txt"])
 @pytest.mark.parametrize("persistent", [False, True])
 def test_actionlint_download_retries_only_disconnection(tmp_path, monkeypatch, capsys, asset, persistent):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    payload, digest, routes = _actionlint_blob()
+    payload, digest, routes = _arbitre_blob()
     opener = Opener(routes)
     attempts = []
 
@@ -497,32 +498,32 @@ def test_actionlint_download_retries_only_disconnection(tmp_path, monkeypatch, c
 
     if persistent:
         with pytest.raises(na.LocalCIError, match="Remote end closed connection"):
-            na.ensure_actionlint(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
-        assert not list(tmp_path.rglob("jactionlint.record.json"))
+            na.ensure_arbitre(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
+        assert not list(tmp_path.rglob("arbitre.record.json"))
     else:
-        record = na.ensure_actionlint(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
+        record = na.ensure_arbitre(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
         assert record.binary.read_bytes() == payload
         assert record.sha256 == digest
     assert attempts.count(asset) == 2
-    assert attempts.count(_ACTIONLINT_RELEASE) == 1
+    assert attempts.count(_ARBITRE_RELEASE) == 1
     assert capsys.readouterr().err.count("retrying once") == 1
 
 
 def test_actionlint_http_error_is_not_retried(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    _, _, routes = _actionlint_blob()
+    _, _, routes = _arbitre_blob()
     asset = "https://example.test/a.tar.gz"
     routes[asset] = http_error(asset, 403)
     opener = Opener(routes)
     with pytest.raises(na.LocalCIError, match="download 403"):
-        na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
-    assert opener.urls == [_ACTIONLINT_RELEASE, asset]
-    assert not list(tmp_path.rglob("jactionlint.record.json"))
+        na.ensure_arbitre(tmp_path, opener=opener, system="Linux", machine="x86_64")
+    assert opener.urls == [_ARBITRE_RELEASE, asset]
+    assert not list(tmp_path.rglob("arbitre.record.json"))
 
 
 def test_actionlint_retry_preserves_checksum_gate(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    _, _, routes = _actionlint_blob()
+    _, _, routes = _arbitre_blob()
     asset = "https://example.test/a.tar.gz"
     routes[asset] = b"tampered"
     opener = Opener(routes)
@@ -535,29 +536,28 @@ def test_actionlint_retry_preserves_checksum_gate(tmp_path, monkeypatch):
         return opener(req, timeout=timeout)
 
     with pytest.raises(na.LocalCIError, match="checksum mismatch"):
-        na.ensure_actionlint(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
+        na.ensure_arbitre(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
     assert attempts.count(asset) == 2
-    assert not list(tmp_path.rglob("jactionlint.record.json"))
+    assert not list(tmp_path.rglob("arbitre.record.json"))
 
 
-def test_jactionlint_windows_archive_and_retired_binary_name():
-    filename = na.actionlint_archive("2.7.1", "Windows", "amd64")
-    assert filename == "jactionlint_2.7.1_windows_amd64.zip"
-    for member in ("jactionlint.exe", "actionlint.exe"):
+def test_arbitre_windows_archive_and_retired_binary_names():
+    filename = na.arbitre_archive("3.2.0", "Windows", "amd64")
+    assert filename == "arbitre_3.2.0_windows_amd64.zip"
+    for member in ("arbitre.exe", "jactionlint.exe", "actionlint.exe"):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as zf:
             zf.writestr(member, b"binary fixture")
-        if member == "jactionlint.exe":
-            assert na.extract_actionlint(archive.getvalue(), filename) == b"binary fixture"
+        if member == "arbitre.exe":
+            assert na.extract_arbitre(archive.getvalue(), filename) == b"binary fixture"
         else:
-            with pytest.raises(na.LocalCIError, match="jactionlint binary missing"):
-                na.extract_actionlint(archive.getvalue(), filename)
+            with pytest.raises(na.LocalCIError, match="arbitre binary missing"):
+                na.extract_arbitre(archive.getvalue(), filename)
 
-
-def test_github_actions_fails_closed_without_go(tmp_path, monkeypatch):
+def test_github_actions_fails_closed_without_go_fallback(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     monkeypatch.setattr(na.shutil, "which", lambda name: "/usr/bin/go" if name == "go" else None)
-    _payload, _digest, routes = _actionlint_blob()
+    _payload, _digest, routes = _arbitre_blob()
     routes["https://example.test/a.tar.gz"] = b"tampered"
     calls = []
 
@@ -573,16 +573,18 @@ def test_github_actions_fails_closed_without_go(tmp_path, monkeypatch):
     download = dict(routes)
     download["https://example.test/a.tar.gz"] = http_error("https://example.test/a.tar.gz", 500)
     with pytest.raises(na.LocalCIError, match="download 500"):
-        na.ensure_actionlint(tmp_path / "download", opener=Opener(download), system="Linux", machine="x86_64")
-    missing = {_ACTIONLINT_RELEASE: http_error(_ACTIONLINT_RELEASE, 404)}
+        na.ensure_arbitre(tmp_path / "download", opener=Opener(download), system="Linux", machine="x86_64")
+    missing = {_ARBITRE_RELEASE: http_error(_ARBITRE_RELEASE, 404)}
     with pytest.raises(na.LocalCIError, match="GitHub API 404"):
-        na.ensure_actionlint(tmp_path / "lookup", opener=Opener(missing), system="Linux", machine="x86_64")
+        na.ensure_arbitre(tmp_path / "lookup", opener=Opener(missing), system="Linux", machine="x86_64")
 
 
-def test_local_go_fallback_uses_the_resolved_tag(tmp_path, monkeypatch):
+def test_local_download_failure_has_no_go_fallback(tmp_path, monkeypatch):
+    # arbitre v3 に Go fallback は無い: strict 相当（best effort でない）では
+    # ダウンロード失敗で止まり、best effort では cache/PATH/skip に戻る。
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.setattr(na.shutil, "which", lambda name: "/usr/bin/go" if name == "go" else None)
-    _payload, _digest, routes = _actionlint_blob()
+    _payload, _digest, routes = _arbitre_blob()
     routes["https://example.test/a.tar.gz"] = b"tampered"
     calls = []
 
@@ -591,23 +593,21 @@ def test_local_go_fallback_uses_the_resolved_tag(tmp_path, monkeypatch):
         return Proc()
 
     session = na.Session(tmp_path, opener=Opener(routes), runner=runner)
-    record = session.prepare_actionlint()
-    assert record.via == "go"
-    assert record.tag == "v2.7.1"
-    assert record.asset == _ASSET
-    assert record.sha256 == ""
-    assert record.binary is None
-    outcome = session._actionlint(na.Check("actionlint:ci.yml", "actionlint", "ci.yml"))
-    assert outcome.ok
-    assert calls and calls[0][2] == "github.com/jdx/jactionlint/v2/cmd/jactionlint@v2.7.1"
-    assert all("@latest" not in part for part in calls[0])
-    broken = {_ACTIONLINT_RELEASE: http_error(_ACTIONLINT_RELEASE, 404)}
+    with pytest.raises(na.LocalCIError, match="checksum mismatch"):
+        session.prepare_actionlint()
+    assert calls == []
+    best_effort = na.Session(tmp_path, opener=Opener(routes), runner=runner, best_effort=True)
+    record = best_effort.prepare_actionlint()
+    assert record.via == "none" and record.binary is None
+    outcome = best_effort._actionlint(na.Check("actionlint:ci.yml", "actionlint", "ci.yml"))
+    assert outcome.status == "skip"
+    assert calls == []
+    broken = {_ARBITRE_RELEASE: http_error(_ARBITRE_RELEASE, 404)}
     with pytest.raises(na.LocalCIError, match="GitHub API 404"):
-        na.ensure_actionlint(tmp_path / "lookup", opener=Opener(broken), system="Linux", machine="x86_64")
-
+        na.ensure_arbitre(tmp_path / "lookup", opener=Opener(broken), system="Linux", machine="x86_64")
 
 def test_run_records_actionlint_next_to_resolved_shas(tmp_path, monkeypatch):
-    record = na.ActionlintRecord("v2.7.1", _ASSET, "ab" * 32, None, "release")
+    record = na.ActionlintRecord("v3.2.0", _ASSET, "ab" * 32, None, "release")
     checks = [
         na.Check("resolve:myon-bioinformatics/Aoi", "resolve", "myon-bioinformatics/Aoi", repo="myon-bioinformatics/Aoi"),
         na.Check("actionlint:.github/workflows/ci.yml", "actionlint", ".github/workflows/ci.yml"),
@@ -641,16 +641,16 @@ def test_run_records_actionlint_next_to_resolved_shas(tmp_path, monkeypatch):
     )
     text = "\n".join(lines)
     assert rc == 0
-    assert f"actionlint tag=v2.7.1 asset={_ASSET} sha256={'ab' * 32} via=release" in text
+    assert f"actionlint tag=v3.2.0 asset={_ASSET} sha256={'ab' * 32} via=release" in text
     assert f"AOI_SHA={SHA_A}" in text
     body = summary.read_text(encoding="utf-8")
     assert f"`{SHA_A}`" in body
-    assert f"Tag: `v2.7.1`" in body
+    assert f"Tag: `v3.2.0`" in body
     assert f"Asset: `{_ASSET}`" in body
     assert f"sha256: `{'ab' * 32}`" in body
     saved = env_file.read_text(encoding="utf-8")
     assert f"AOI_SHA={SHA_A}" in saved
-    assert "ACTIONLINT_TAG=v2.7.1" in saved
+    assert "ACTIONLINT_TAG=v3.2.0" in saved
     assert f"ACTIONLINT_ASSET={_ASSET}" in saved
     assert f"ACTIONLINT_SHA256={'ab' * 32}" in saved
 
@@ -680,7 +680,7 @@ def _collapsed_refs() -> str:
     return "\n".join([
         "# localci resolved refs. source: gh_identity verified_repo_ref",
         f"AOI_SHA={SHA_A}",
-        "ACTIONLINT_TAG=v2.7.1",
+        "ACTIONLINT_TAG=v3.2.0",
         f"MYON_BIOINFORMATICS_SHA={SHA_B}",
         f"ACTIONLINT_SHA256={'ab' * 32}",
         "AOI_REPOSITORY_ID=1402862784",
@@ -692,7 +692,7 @@ def test_refs_env_collapses_an_existing_file_of_duplicates(tmp_path):
     path = tmp_path / ".localci" / "refs.env"
     _write_duplicate_refs(path)
     resolved = [na.Resolved(na.SOURCES[0], SHA_A, "refs/heads/main", 1402862784)]
-    record = na.ActionlintRecord("v2.7.1", _ASSET, "ab" * 32, None, "release")
+    record = na.ActionlintRecord("v3.2.0", _ASSET, "ab" * 32, None, "release")
     na.write_env_file(path, resolved)
     na.write_actionlint_env(path, record)
     once = path.read_text(encoding="utf-8")
@@ -713,7 +713,7 @@ def test_refs_env_collapses_an_existing_file_of_duplicates(tmp_path):
         header=na._ENV_HEADER,
     )
     assert fresh.read_text(encoding="utf-8") == na.format_env(resolved) + na.format_actionlint_env(record)
-    na.write_actionlint_env(path, na.ActionlintRecord("v2.7.1", _ASSET, "", None, "go"))
+    na.write_actionlint_env(path, na.ActionlintRecord("v3.2.0", _ASSET, "", None, "path"))
     dropped = path.read_text(encoding="utf-8")
     assert "ACTIONLINT_SHA256" not in dropped
     assert [line.split("=", 1)[0] for line in dropped.splitlines() if "=" in line] == [
@@ -745,7 +745,7 @@ def test_refs_env_rewrite_is_atomic(tmp_path, monkeypatch):
 
 
 def test_run_local_refs_env_stays_one_line_per_key(tmp_path, monkeypatch):
-    record = na.ActionlintRecord("v2.7.1", _ASSET, "ab" * 32, None, "release")
+    record = na.ActionlintRecord("v3.2.0", _ASSET, "ab" * 32, None, "release")
     checks = [
         na.Check("resolve:myon-bioinformatics/Aoi", "resolve", "myon-bioinformatics/Aoi", repo="myon-bioinformatics/Aoi"),
         na.Check("actionlint:.github/workflows/ci.yml", "actionlint", ".github/workflows/ci.yml"),
@@ -1600,16 +1600,16 @@ def test_nagoyaction_actionlint_and_localci_require_explicit_execution(monkeypat
 
 
 # ── best effort（nagoyaction actionlint）: 取得できない・届かない環境では fail でなく skip ──
-ACTIONLINT_API = "https://api.github.com/repos/jdx/arbitre/releases/tags/v2.7.1"
+ARBITRE_API = "https://api.github.com/repos/jdx/arbitre/releases/tags/v3.2.0"
 
 
-def _cached_actionlint(cache, version):
-    home = cache / "jactionlint" / version
+def _cached_arbitre(cache, version):
+    home = cache / "arbitre" / version
     home.mkdir(parents=True)
-    binary = home / "jactionlint"
+    binary = home / "arbitre"
     binary.write_text("#!/bin/sh\n")
     binary.chmod(0o755)
-    (home / "jactionlint.record.json").write_text(json.dumps({"tag": "v" + version, "asset": "a.tar.gz", "sha256": "ab" * 32}))
+    (home / "arbitre.record.json").write_text(json.dumps({"tag": "v" + version, "asset": "a.tar.gz", "sha256": "ab" * 32}))
     return binary
 
 
@@ -1617,35 +1617,35 @@ def _unreachable(url):
     return urllib.error.URLError(f"no route to {url}")
 
 
-def test_local_actionlint_prefers_newest_verified_cache_then_path_then_none(tmp_path):
-    which = {"jactionlint": "/opt/bin/jactionlint"}.get
-    assert na.local_actionlint(tmp_path, "why", which=which).via == "path"
-    assert na.local_actionlint(tmp_path, "why", which=lambda name: None) == na.ActionlintRecord("", "", "", None, "none", "why")
-    _cached_actionlint(tmp_path, "1.7.9")
-    newest = _cached_actionlint(tmp_path, "1.7.10")  # 10 > 9: 文字列順ではない
-    (tmp_path / "jactionlint" / "1.8.0").mkdir()  # 記録の無い版は使わない
-    record = na.local_actionlint(tmp_path, "why", which=which)
+def test_local_arbitre_prefers_newest_verified_cache_then_path_then_none(tmp_path):
+    which = {"arbitre": "/opt/bin/arbitre"}.get
+    assert na.local_arbitre(tmp_path, "why", which=which).via == "path"
+    assert na.local_arbitre(tmp_path, "why", which=lambda name: None) == na.ActionlintRecord("", "", "", None, "none", "why")
+    _cached_arbitre(tmp_path, "1.7.9")
+    newest = _cached_arbitre(tmp_path, "1.7.10")  # 10 > 9: 文字列順ではない
+    (tmp_path / "arbitre" / "1.8.0").mkdir()  # 記録の無い版は使わない
+    record = na.local_arbitre(tmp_path, "why", which=which)
     assert (record.via, record.tag, record.binary, record.note) == ("cache", "v1.7.10", newest, "why")
 
 
-def test_retired_backend_cache_and_path_are_not_reused(tmp_path):
-    old = tmp_path / "actionlint" / "99.0.0"
+@pytest.mark.parametrize("retired", ["actionlint", "jactionlint"])
+def test_retired_backend_cache_and_path_are_not_reused(tmp_path, retired):
+    old = tmp_path / retired / "99.0.0"
     old.mkdir(parents=True)
-    binary = old / "actionlint"
+    binary = old / retired
     binary.write_text("#!/bin/sh\n")
     binary.chmod(0o755)
-    (old / "actionlint.record.json").write_text(json.dumps({
-        "tag": "v99.0.0", "asset": "actionlint_99.0.0_linux_amd64.tar.gz",
+    (old / f"{retired}.record.json").write_text(json.dumps({
+        "tag": "v99.0.0", "asset": f"{retired}_99.0.0_linux_amd64.tar.gz",
         "sha256": "ab" * 32,
     }))
-    record = na.local_actionlint(tmp_path, "offline", which={"actionlint": str(binary)}.get)
+    record = na.local_arbitre(tmp_path, "offline", which={retired: str(binary)}.get)
     assert record.via == "none" and record.binary is None
-
 
 def test_best_effort_unreachable_skips_and_asks_github_only_once(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     monkeypatch.setattr(na.shutil, "which", lambda name: None)
-    opener = Opener({ACTIONLINT_API: _unreachable(ACTIONLINT_API)})
+    opener = Opener({ARBITRE_API: _unreachable(ARBITRE_API)})
     session = na.Session(tmp_path, opener=opener, runner=lambda *a, **k: pytest.fail("nothing to run"), best_effort=True)
     lint = session.execute(na.Check("a", "actionlint", "ci.yml", file="ci.yml"))
     assert lint.status == "skip" and "no route" in lint.detail
@@ -1653,7 +1653,7 @@ def test_best_effort_unreachable_skips_and_asks_github_only_once(tmp_path, monke
     tag_pin = session.execute(na.Check("q", "pin", "x/z", file="ci.yml", ref="v1", repo="x/z"))
     assert sha_pin.status == tag_pin.status == "skip"
     assert "SHA ピン。" in sha_pin.detail and "SHA ピンではない" in tag_pin.detail
-    assert opener.urls == [ACTIONLINT_API]  # 届かないと分かったら、残りは問い合わせない（タイムアウト待ちを重ねない）
+    assert opener.urls == [ARBITRE_API]  # 届かないと分かったら、残りは問い合わせない（タイムアウト待ちを重ねない）
 
 
 def test_best_effort_http_error_skips_that_repo_only(tmp_path, monkeypatch):
@@ -1673,16 +1673,16 @@ def test_best_effort_http_error_skips_that_repo_only(tmp_path, monkeypatch):
     assert calls.count(blocked) == 1
 
 
-def test_best_effort_uses_cached_actionlint_when_latest_is_unknown(tmp_path, monkeypatch):
+def test_best_effort_uses_cached_arbitre_when_latest_is_unknown(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    binary = _cached_actionlint(tmp_path / ".localci", "1.7.7")
+    binary = _cached_arbitre(tmp_path / ".localci", "1.7.7")
     calls = []
 
     def runner(argv, **kwargs):
         calls.append(argv)
         return Proc()
 
-    session = na.Session(tmp_path, opener=Opener({ACTIONLINT_API: http_error(ACTIONLINT_API, 403)}), runner=runner, best_effort=True)
+    session = na.Session(tmp_path, opener=Opener({ARBITRE_API: http_error(ARBITRE_API, 403)}), runner=runner, best_effort=True)
     assert session.execute(na.Check("a", "actionlint", "ci.yml", file="ci.yml")).status == "pass"
     assert calls[0][0] == str(binary)
     assert "取得済みの v1.7.7 を使う" in na.format_best_effort_line(session.actionlint_record)
@@ -1691,8 +1691,8 @@ def test_best_effort_uses_cached_actionlint_when_latest_is_unknown(tmp_path, mon
 @pytest.mark.parametrize("best_effort, in_actions", [(False, False), (True, True)])
 def test_strict_and_github_actions_still_fail_closed(tmp_path, monkeypatch, best_effort, in_actions):
     monkeypatch.setenv("GITHUB_ACTIONS", "true" if in_actions else "")
-    _cached_actionlint(tmp_path / ".localci", "1.7.7")
-    session = na.Session(tmp_path, opener=Opener({ACTIONLINT_API: _unreachable(ACTIONLINT_API)}), best_effort=best_effort)
+    _cached_arbitre(tmp_path / ".localci", "1.7.7")
+    session = na.Session(tmp_path, opener=Opener({ARBITRE_API: _unreachable(ARBITRE_API)}), best_effort=best_effort)
     with pytest.raises(na.LocalCIError):
         session.prepare_actionlint()
 
@@ -2023,11 +2023,11 @@ def test_batch_receipt_diagnostics_distinguish_missing_and_duplicate_phase(tmp_p
 
 
 def test_budget_probe_rejects_malformed_cache_metadata_and_missing_binary(tmp_path):
-    malformed = _cached_actionlint(tmp_path, "1.7.9")
-    (malformed.parent / "jactionlint.record.json").write_text("{", encoding="utf-8")
-    missing = _cached_actionlint(tmp_path, "1.7.10")
+    malformed = _cached_arbitre(tmp_path, "1.7.9")
+    (malformed.parent / "arbitre.record.json").write_text("{", encoding="utf-8")
+    missing = _cached_arbitre(tmp_path, "1.7.10")
     missing.unlink()
-    assert na.cached_actionlint(tmp_path) is None
+    assert na.cached_arbitre(tmp_path) is None
 
 
 def test_budget_probe_missing_executable_is_not_a_pass(tmp_path):

@@ -14,7 +14,8 @@ concurrency:
 jobs:
   python-result-parity:
     name: Python result parity
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) }}
     permissions:
       contents: read
     runs-on: ubuntu-26.04
@@ -22,7 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - name: Compare Python 3.15 and 3.12 results
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
@@ -30,7 +38,8 @@ jobs:
             {"script":"nagoyaction.py","args":["linkcheck","--json"]}
 
   rfp-contract:
-    if: github.event.schedule != '30 0-6,8-23 * * *'
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) }}
     name: RFP workflow contract (Python ${{ matrix.python }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -41,7 +50,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
@@ -161,14 +177,22 @@ jobs:
           retention-days: 14
 
   real-local-forge:
-    if: github.event.schedule != '30 0-6,8-23 * * *'
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) }}
     name: Real local forge (Gitea)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
@@ -184,7 +208,8 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
 
   resolve-vendor:
-    if: github.event.schedule != '30 0-6,8-23 * * *'
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -197,7 +222,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
@@ -216,8 +248,8 @@ jobs:
         run: python nagoyaction.py localci resolve --github-output
 
   test:
-    if: ${{ (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
-    needs: [changes, resolve-vendor]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.resolve-vendor.result == 'success' && (github.event_name != 'schedule' || needs.follow-main.result == 'success') && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
+    needs: [changes, resolve-vendor, follow-main]
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -230,7 +262,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.1'
@@ -341,14 +380,21 @@ jobs:
   # 最小版は scripts/collect_with_polars_min.py が vendor/aoi/ から載せる。
   polars-min:
     name: collect (real polars, then polars uninstalled)
-    if: ${{ (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
-    needs: [changes, resolve-vendor]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.resolve-vendor.result == 'success' && (github.event_name != 'schedule' || needs.follow-main.result == 'success') && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
+    needs: [changes, resolve-vendor, follow-main]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
@@ -394,8 +440,8 @@ jobs:
       energy-event: push
 
   failure-identity:
-    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat]
-    if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
+    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat, follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -403,31 +449,41 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.12/junit-long.xml","junit-py3.15/junit.xml","junit-py3.15/junit-long.xml","junit-role-py3.12/role-tests.xml","junit-role-py3.15/role-tests.xml","junit-role-py3.12/rfp-workflow.xml","junit-role-py3.15/rfp-workflow.xml","junit-role-py3.12/parallel.xml","junit-role-py3.15/parallel.xml"]'
-      # Matrix reports belong to the event checkout, not the follow-main candidate.
+      # On the full daily schedule all matrix reports identify the verified final candidate.
       artifact-pattern: "junit-[pr]*"
       transport-artifacts: ${{ needs.heartbeat.result != 'skipped' && (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json","repo-heartbeat/repo-heartbeat.json"]' || '["repo-heartbeat/repo-heartbeat.json"]') || (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]') }}
       output-artifact: failure-identity
-      commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}
 
   actionlint:
-    needs: changes
-    if: needs.changes.outputs.workflow_changed == 'true'
+    needs: [changes, follow-main]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && ((github.event_name != 'schedule' && needs.changes.outputs.workflow_changed == 'true') || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')) }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
     with:
       enforce-rfp: true
+      require-synchronized-checkout: ${{ github.event_name == 'schedule' }}
+      checkout-commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || '' }}
+      checkout-tree-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-tree-sha || '' }}
 
   local-ci:
-    needs: changes
-    if: ${{ (needs.changes.outputs.product_changed == 'true' || needs.changes.outputs.workflow_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
+    needs: [changes, follow-main]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'schedule' || needs.follow-main.result == 'success') && (needs.changes.outputs.product_changed == 'true' || needs.changes.outputs.workflow_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main
+        with:
+          commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}
+          tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:

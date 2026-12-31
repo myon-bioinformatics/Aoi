@@ -38,7 +38,7 @@ blocks[3]:
                     blocks[1]{type,text}:
                       output,python -S dragowing.py report.html
                   - text: 🧪 ヒートマップの画面を組む
-                    note: ポートフォリオは公開時にこれを呼び、tools/heatmap/ に載せます。
+                    note: ポートフォリオの 🧮 表作成工房 は、公開時にこれで組みます。
                     blocks[1]{type,text}:
                       output,uv run --only-group pages python scripts/build_heatmap_page.py > heatmap.html
           - type: section
@@ -46,7 +46,7 @@ blocks[3]:
             blocks[1]:
               - type: links
                 items[2]{label,href}:
-                  🌡️ ヒートマップ,"https://myon-bioinformatics.github.io/tools/#simplex-cells"
+                  🧮 表作成工房,"https://myon-bioinformatics.github.io/tools/#simplex-cells"
                   📽️ 画像・スライド工房（シーンを編集）,"https://myon-bioinformatics.github.io/tools/#slide-studio"
           - type: section
             title: 🧩 Markdownへのグラフ出力
@@ -104,4 +104,4 @@ blocks[3]:
                   FFSS F09_blood-flow,./demos/ffss/F09_blood-flow.svg,./demos/ffss/F09_blood-flow.svg
   - type: links
     items[1]{label,href}:
-      🌡️ ヒートマップ（ポートフォリオの 🧰 Tools）,"https://myon-bioinformatics.github.io/tools/#simplex-cells"
+      🧮 表作成工房（ポートフォリオの 🧰 Tools）,"https://myon-bioinformatics.github.io/tools/#simplex-cells"

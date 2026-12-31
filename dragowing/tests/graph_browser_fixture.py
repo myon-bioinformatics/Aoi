@@ -1105,6 +1105,9 @@ def check_spacing(browser, directory):
         "series": dict(series=[dict(name="観測値", x=[0, 1, 2], y=[0, None, 2]),
                                 dict(name="比較値", x=[0, 1, 2], y=[2, 1, 0])],
                        title="表示の余白", x_title="時間 t (s)", y_title="位置 x (m)"),
+        "plane": dict(series=[dict(name="C4", x=[1,0,-1,0,1], y=[0,1,0,-1,0],
+                                  mode="lines+markers")], equal_axes=True,
+                      title="複素平面", x_title="実部 Re", y_title="虚部 Im"),
         "bar": dict(labels=["東京都の長い日本語の申請名称", "短い比較対象"],
                     values=[101325, 448], orientation="h", title="行政申請の比較",
                     x_title="圧力 (Pa)", y_title="申請名称", value_suffix=" Pa"),
@@ -1124,7 +1127,7 @@ def check_spacing(browser, directory):
             for name, args in cases.items():
                 areas, plotly_areas = [], []
                 for spacing in figure_spacing_options():
-                    kind = "multi-series" if name == "series" else name
+                    kind = "multi-series" if name in ("series", "plane") else name
                     record = json.dumps({"kind": kind, "args": {**args, "spacing": spacing}}, ensure_ascii=False)
                     spec = figure_fence_spec(record)
                     svg = figure_themed_svg(spec, label=args["title"])
@@ -1160,6 +1163,16 @@ def check_spacing(browser, directory):
                         assert label in texts, (label, report)
                     if name == "series":
                         assert all(label in texts for label in ("観測値", "比較値"))
+                    elif name == "plane":
+                        # Compare actual marker centres; the enclosing chart need
+                        # not be square. A repeated starting point is retained.
+                        centers = page.locator("#spacing-scroll svg circle").evaluate_all(
+                            """nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();
+                                return [r.x+r.width/2,r.y+r.height/2]})""")
+                        assert len(centers) == 5 and centers[0] == centers[4], centers
+                        dx=abs(centers[0][0]-centers[2][0]);dy=abs(centers[1][1]-centers[3][1])
+                        assert dx>0 and abs(dx-dy)<0.1, centers
+                        report["coordinate_scale"] = [dx,dy]
                     else:
                         assert all(label in texts for label in args["labels"]), report
                     # No axis title may overlap the visible tick or another label.
@@ -1195,8 +1208,19 @@ def check_spacing(browser, directory):
                                for row in plotly_report["labels"]), plotly_report
                     shown = [row["label"] for row in plotly_report["labels"]]
                     assert args["x_title"] in shown and args["y_title"] in shown, plotly_report
-                    expected = ("観測値", "比較値") if name == "series" else (*args["labels"], "101325 Pa", "448 Pa")
+                    expected = ("観測値", "比較値") if name == "series" else (
+                        () if name == "plane" else (*args["labels"], "101325 Pa", "448 Pa"))
                     assert all(value in shown for value in expected), plotly_report
+                    if name == "plane":
+                        centers = plotly_page.locator("#spacing-plotly .scatterlayer .point").evaluate_all(
+                            """nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();
+                                return [r.x+r.width/2,r.y+r.height/2]})""")
+                        assert len(centers) == 5 and centers[0] == centers[4], centers
+                        dx=abs(centers[0][0]-centers[2][0]);dy=abs(centers[1][1]-centers[3][1])
+                        assert dx>0 and abs(dx-dy)<0.1, centers
+                        assert plotly_page.locator("#spacing-plotly").evaluate(
+                            "e=>e.data[0].x.length===5 && e.data[0].x[4]===1 && e.data[0].y[4]===0")
+                        plotly_report["coordinate_scale"] = [dx,dy]
                     plotly_areas.append(plotly_report["area"])
                     reports.append(dict(viewport_width=width,dark=dark,kind=name,spacing=spacing,plot_area=area,
                                         plotly=plotly_report,**report))

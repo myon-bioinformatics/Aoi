@@ -1510,3 +1510,48 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-special-disability-welfare-name-address-change,練馬区 特別障害者手当等 氏名住所変更届,"https://www.city.nerima.tokyo.jp/dl/shogai/tokusyou2.files/shimeijyuushohennkoutodoke.pdf",46efb8647035443624dde01aa1edbfdbf42f9780c87b5d59ea70fcc47ce1658b,8632,1,464,115,309,164,0,361668,19324,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
   nerima-special-disability-welfare-disqualification,練馬区 特別障害者手当等 資格喪失届,"https://www.city.nerima.tokyo.jp/dl/shogai/tokusyou2.files/shikakusousitutodoke.pdf",d621257b942987de44a1e701f88a6d5629dc1c31343dede28e1dea04f6cf2263,12269,1,911,102,142,242,0,364952,21634,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2026-12-31 22:15 JST 巡回 — 練馬区 障害者の紙おむつ・福祉タクシー・燃料費助成
+
+練馬区公式の紙おむつ（2026年2月27日更新）、福祉タクシー（2024年1月26日更新）、自動車燃料費助成（2024年4月1日更新）の届出案内から、紙おむつ受給登録・受給資格の消滅変更辞退、福祉タクシー券受給異動、自動車燃料費助成受給異動・口座変更の5原本を現在掲載の公式PDFリンクで取得した。検索キャッシュに表示された旧94KBの紙おむつ登録様式を採用せず、現行公式案内が掲載する6KBの登録様式（実測6,535 B）のみを観測した。各1頁をローカル画面で確認し、すべて未記入用である。別リンクの記入例・手引きは除外した。区の処理欄と申請者入力欄を区別し、福祉タクシー・燃料費の異動届を新規認定の代替としない。対象・添付・窓口は公式案内で確認する。
+
+原PDF 285,439 B（5頁）、抽出文字2,822、スパン501、get_drawings辞書1,550、rawdict画像ブロック87、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 1,919,949 B → zlib9 104,413 B、5/5の構造一致・TOON再生成バイト一致・圧縮復元一致。画像バイトは抽出構造から除外し、画像/OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録322原本のID・URL・SHA256と重複なし、累計327原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止し、リンク元URLの連絡を求めるため、連絡未実施の参照登録として原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T22:19:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shogai/omutu2.html"
+source_title: 練馬区 心身障害者（児）紙おむつの各種届出書類について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-disability-diaper-registration,練馬区 心身障害者（児）紙おむつ受給者登録申請書,"https://www.city.nerima.tokyo.jp/dl/shogai/omutu2.files/sinseisho.pdf",5614b81a45d0067f16a4ed822fd704f7bf431bdb0d8d58c1f6e9b3903b53a69b,6535,1,610,113,434,0,0,481088,24294,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+  nerima-disability-diaper-status-change,練馬区 心身障害者（児）紙おむつ受給資格（消滅・変更・辞退）届,"https://www.city.nerima.tokyo.jp/dl/shogai/omutu2.files/syoumetu.pdf",077e2ca78033ed4366dd642214d7ca220f97fdb16155859f0805b9fe62e12ba1,77580,1,475,61,116,0,0,230408,13506,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T22:19:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shogai/taxi2.html"
+source_title: 練馬区 心身障害者福祉タクシーの各種届出書類について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-disability-welfare-taxi-status-change,練馬区 心身障害者福祉タクシー券受給者資格異動届,"https://www.city.nerima.tokyo.jp/dl/shogai/taxi2.files/ido.pdf",a364a79323d962a0a64b6d589352fa98925c3bd4674d043be74987a4b63447f4,79158,1,291,105,255,0,0,285755,14377,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T22:19:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shogai/nennryouhi2.html"
+source_title: 練馬区 心身障害者自動車燃料費（ガソリン代）助成の各種届出書類について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-disability-fuel-subsidy-status-change,練馬区 心身障害者自動車燃料費助成受給資格者異動届,"https://www.city.nerima.tokyo.jp/dl/shogai/nennryouhi2.files/idoutodoke2022.pdf",3571e540cd113e8a9e329b8f930d69113a67592f833aa0aa48e6a7509e0a61ef,9201,1,747,93,251,86,0,387192,24893,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+  nerima-disability-fuel-subsidy-bank-change,練馬区 心身障害者自動車燃料費助成 口座振込（変更）依頼書,"https://www.city.nerima.tokyo.jp/dl/shogai/nennryouhi2.files/kouzairai.pdf",a90cd4214e301fb4d730d141e87a75152f6dc4509c2a8305fde0b5e8359060bd,112965,1,699,129,494,1,0,535506,27343,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```

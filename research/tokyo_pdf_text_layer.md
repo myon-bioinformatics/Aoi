@@ -1749,3 +1749,24 @@ forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-care-equipment-delegated-application,練馬区 介護保険福祉用具購入費支給申請書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougujuryouinin.files/sikyusinsei.pdf",b1ee929f2d8bb35ac62e1d8d69f81ea5ecbb29e75cad514c223fba33c91445dc,13209,1,955,175,300,0,0,505397,27573,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
   nerima-care-equipment-delegated-claim,練馬区 福祉用具購入費請求書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougujuryouinin.files/seikyusyojuryouinin.pdf",2ec684bb7e1b554fe19e0ca644406735379bdcce051365e2e7ab9822d9564c33,6189,1,745,90,287,0,0,400683,21493,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 03:15 JST 巡回 — 練馬区 住居確保給付金（家賃補助）の求職・就職報告
+
+練馬区公式の住居確保給付金（家賃補助）案内（2026年9月1日更新）の現行掲載から、求職活動等状況報告書、職業相談確認票、常用就職届（様式6）の3原本を確認した。公式PDFをブラウザ表示して各1頁の全体を目視し、すべて未記入用（氏名・住所、日付、確認欄、選択欄、就職先等の記入欄は空欄）。常用就職活動状況報告書は記入例の存在を検出したため今回採用しない。入居住宅に関する状況通知書も画像部分・未記入範囲の確認が未完了のため保留する。既登録の福祉タクシー・自動車燃料費の同趣旨の別URLは追加しない。
+
+原PDF 558,801 B（3頁）、抽出文字2,407、スパン269、get_drawings辞書674、rawdict画像ブロック4、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 1,155,544 B → zlib9 78,384 B、3/3で抽出構造・TOON再生成バイト・圧縮復元完全一致。原本と抽出構造は別物であり、画像部分、OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録347原本のID・URL・SHA256と重複なし、累計350原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録とし、原本・原文・画像・座標・フォント・個人情報を再配布しない。公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区の国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T03:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/kurashi/jinken/komatta/jyukyokakuhokyuhukin.html"
+source_title: 練馬区 住居確保給付金（家賃補助）のご案内
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-housing-benefit-job-search-report,練馬区 住居確保給付金 求職活動等状況報告書,"https://www.city.nerima.tokyo.jp/kurashi/jinken/komatta/jyukyokakuhokyuhukin.files/kyusyokuhoukoku.pdf",0992ddad7de1307a552ef38939f48bdb4e99d6c6f0a03acbebfe2e3d71fb3e6a,308760,1,847,84,12,2,0,263319,24199,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-housing-benefit-occupational-consultation,練馬区 住居確保給付金 職業相談確認票,"https://www.city.nerima.tokyo.jp/kurashi/jinken/komatta/jyukyokakuhokyuhukin.files/syusyokukakunin.pdf",334004bb8e3ea514ca23f887669fdf45c602792b1e29609fd60cd54b422df773,243370,1,923,112,280,2,0,463521,28347,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-housing-benefit-employment-notice,練馬区 住居確保給付金 常用就職届,"https://www.city.nerima.tokyo.jp/kurashi/jinken/komatta/jyukyokakuhokyuhukin.files/20260701.pdf",f896febad1ee61ce3fe21718717990d3e288d0f3c14e327119d5dbafa6ad84e8,6671,1,637,73,382,0,0,428704,25838,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

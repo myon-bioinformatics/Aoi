@@ -236,6 +236,37 @@ def test_inline_scripts_duplicate_module_helpers_and_unrounded_custom_properties
     assert report["records"][0]["value"] == "x / 2"
 
 
+def test_hygiene_inline_event_handlers_and_device_access_references():
+    # BlueProbe #208: a workshop page must not grow inline handlers or camera/mic references unnoticed.
+    page = """<!doctype html><body>
+    <button type="button" onclick="go()" onpointerdown="drag()">x</button>
+    <div onload="boot()" data-onclick="not-a-handler" once="not-a-handler"></div>
+    <template><button onclick="skip()">t</button></template>
+    <script type="module">const s = await navigator.mediaDevices.getUserMedia({video: true});
+    const rec = new MediaRecorder(s); // getDisplayMedia stays a comment
+    </script>
+    <script>const SR = window.SpeechRecognition || window.webkitSpeechRecognition;</script>
+    <script src="app.js"></script>
+    <script type="application/json">{"api": "getUserMedia"}</script>
+    </body>"""
+    html = blueprobe.observe_html_hygiene(page)
+    assert html["inline_event_handlers"] == 3  # template handler skipped, data-onclick/once are not handlers
+    assert [(row["tag"], row["attribute"]) for row in html["records"]
+            if row["kind"] == "inline-event-handler"] == [
+        ("button", "onclick"), ("button", "onpointerdown"), ("div", "onload")]
+    scripts = blueprobe.observe_inline_scripts(page)
+    assert scripts["device_access_references"] == {
+        "getUserMedia": 1, "mediaDevices": 1, "MediaRecorder": 1,
+        "SpeechRecognition": 1, "webkitSpeechRecognition": 1}
+    assert [(row["script"], row["api"]) for row in scripts["records"]
+            if row["kind"] == "device-access-reference"] == [
+        (0, "getUserMedia"), (0, "mediaDevices"), (0, "MediaRecorder"),
+        (1, "SpeechRecognition"), (1, "webkitSpeechRecognition")]
+    clean = blueprobe.observe_html_hygiene(HYGIENE)
+    assert clean["inline_event_handlers"] == 0
+    assert blueprobe.observe_inline_scripts(HYGIENE)["device_access_references"] == {}
+
+
 def test_hygiene_rejects_bad_limits_and_cli_reports_parts(tmp_path):
     for observe in (blueprobe.observe_css_hygiene, blueprobe.observe_html_hygiene, blueprobe.observe_inline_scripts):
         try:

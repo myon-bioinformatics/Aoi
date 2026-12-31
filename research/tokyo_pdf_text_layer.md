@@ -1124,3 +1124,41 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   setagaya-care-limit,世田谷区 介護保険負担限度額認定申請書・同意書（第28号様式）,"https://www.city.setagaya.lg.jp/documents/2237/2.pdf",781d427a2cd29bc95cf5cabfbcf3b4499aa079212e1a645feb2ca8dc9444ae2f,240316,2,1919,264,593,532,0,958338,66418,true,"reference-only; pages 1 and 2 blank application and consent; office-only section not applicant input; no full text or geometry distributed; many image blocks excluded; OCR and visual review required"
 ```
 
+
+## 日次精度検証 2026-12-31 12:15 JST（数字候補と薄線の条件追試）
+
+- [前回の日次記録 #697](https://github.com/myon-bioinformatics/Aoi/pull/697) の14原本を同一公式URL・SHA256で再取得し、14/14一致。PyMuPDF 1.26.6 の第1頁 rawdict の文字層から、前回と同じ列挙順・コードポイント単位で各群最大20種類のNd数字を採り、NFKCで数字の正解を照合した。英数字専用の固定 [kana-power-context 68e701e](https://github.com/tsuyoshi-otake/kana-power-context/tree/68e701e70dee8042fdd3ac5bb34bc07bdd3331f5) の実 `readLatin(number)` と `latinAlternatives`（内蔵 latin-data 重み）をCPU/Node 24で実行した。外部モデル学習・GPU・推論サーバーなし。文字層を位置とラベルに使う単字条件であり、独立画像読取の一般精度ではない。
+- 原条件（xybboxを4倍で切出し、灰度128未満を前景、余白0）では baseline 14/14、福祉局文字層14/18を再現し、未知0。事前に固定した0.5 ptの実周辺余白を全32例に同じように追加すると baseline 12/14（正→誤2）、福祉局11/18（正→誤3、誤→正0、誤→誤4）、未知0。余白が隣の印刷要素を取り込んで複数領域となった場合があり、採用しない。特定の誤例に合わせた条件最適化はしていない。
+- 原条件の `latinAlternatives` は32例すべて1領域・候補2件（数字1、英字1）。数字として許す候補だけを `readLatin(number)` の先頭候補と重複除去すると baseline は全14例1件、福祉局は15例1件・3例2件（3例とも先頭出力が単一数字でない）。福祉局は先頭一致14/18、数字候補との和集合では15/18（誤→正候補1例、残3例未一致）。これは独立した確定値でなく候補集合の存在であり、上位5件を返すAPIやtop5精度とは呼ばない。候補は確認対象のまま維持し、表示済み文字を自動置換しない。
+- A3版2原本の手動4数字画像について、前回の固定クロップ位置・独立ラベルを特定できなかったため今回の集計に含めない。前回3/4を新結果として再掲しない。文字層の網羅性、読取用としての全ページ・手書き・記入欄・注記・選択肢の完全性も別途必要。
+- 枠線は同一SHAの委任状（privacy-attorney、#697掲載URL）の第1頁だけを再比較。17純塗り矩形を抽出、ページ全体の文字のみ除去（images=0, graphics=0, text=0）し、描画順・塗色・透明度・even-oddを保って矩形を復元。固定 [BTK 160eeef](https://github.com/myon-bioinformatics/BrowserTestKit/tree/160eeefd8f63b067f8cc8b74457bd06bcb982733) の実 `dark_foreground_overlap`（128）で72/144/288 dpiの前回数値を完全再現した。72 dpiの追加暗画素1は原灰度129・復元125、共有暗画素1は原115・復元112。閾値96と112では暗前景が空となりIoUなし、144では1.0、160では0.9991394148020654、192では1.0。閾値による見かけの改善を採用せず、標準128を維持する。元の細線の濃さ・画素支持数が極小な事例で、72 dpiの枠・全文字・画像の完全再現とはしない。
+- 申請原本の必要項目・注記・選択肢、意図的な空頁を含むページ数と物理順は、原本から独立確認した情報と最終出力を別々に照合する。OCR候補と検証済み文字を分離し、版SHAで管理する。原本PDF・画像・モデル・全文・座標・切出しラベル・個人情報は配布しない。今回の測定は固定条件の限定した追試であり、PDF構造の14原本全体の再圧縮、漢字・かな、手書きの新評価はしていない。
+
+```toon
+schema: tokyo-pdf-daily-digit-thin-line-v1
+observed_at: "2026-12-31T12:49:45+09:00"
+baseline_receipt: "63585fe1126dfacd0d049ecf64f9b2508ea67bb3"
+extractor: PyMuPDF 1.26.6
+ocr_sha: 68e701e70dee8042fdd3ac5bb34bc07bdd3331f5
+latin_blob: a8bf6fdf7d63bf46c8b7a99257ba4b325b59f052
+latin_data_blob: 92859336e7e7e4579a94c0d7149923e71c64e1fa
+btk_sha: 160eeefd8f63b067f8cc8b74457bd06bcb982733
+btk_image_diff_blob: cb241cb55c9f60fb954ebeb1b7d18fe3662aadc8
+source_sha_matches: 14
+source_count: 14
+digits[4]{cohort,padding_pt,count,top1,unknown,regions_one,regions_two,regions_three}:
+  baseline,0,14,14,0,14,0,0
+  baseline,0.5,14,12,0,12,2,0
+  welfare-layer,0,18,14,0,18,0,0
+  welfare-layer,0.5,18,11,0,15,2,1
+original_crop_candidates[2]{cohort,count,one_unique,two_unique,union_label_present,duplicate_digit}:
+  baseline,14,14,0,14,14
+  welfare-layer,18,15,3,15,15
+padding_transitions[2]{cohort,correct_to_correct,correct_to_wrong,wrong_to_correct,wrong_to_wrong,unknown}:
+  baseline,12,2,0,0,0
+  welfare-layer,11,3,0,4,0
+geometry[3]{id,dpi,iou,reference_pixels,candidate_pixels,intersection_pixels,union_pixels}:
+  privacy-attorney,72,0.5,1,2,1,2
+  privacy-attorney,144,0.9997654234107436,4262,4263,4262,4263
+  privacy-attorney,288,1.0,18989,18989,18989,18989
+```

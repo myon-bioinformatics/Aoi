@@ -142,7 +142,9 @@ def audit_text_coverage(expected, observed):
 
     A manifest needs independent visual inventory review of every original
     page, including intentionally blank pages. The observation needs an
-    independent output inventory check too. A reviewer may correct OCR by
+    independent output inventory check too. List observed page IDs in actual
+    physical output order, not a sorted order derived from the original. A
+    reviewer may correct OCR by
     transcribing from the original; an unreviewed OCR match is only a candidate.
     The rendered value must be read from the actual final output, not populated
     from a candidate or copied from the expected manifest.
@@ -154,14 +156,17 @@ def audit_text_coverage(expected, observed):
         raise ValueError("source revision mismatch")
     gold = _unique(_rows(expected["pages"], "expected page"), _expected_page, "expected page")
     actual = _unique(_rows(observed["pages"], "observed page"), _observed_page, "observed page")
-    if not gold or sorted(gold) != list(range(1, len(gold) + 1)):
+    if not gold or list(gold) != list(range(1, len(gold) + 1)):
         raise ValueError("expected pages must cover the original page sequence")
+    # The observation list must follow physical output order. Matching the
+    # same page IDs and all text is not enough if the pages were rearranged.
+    page_sequence_matches = list(actual) == list(gold)
     # Validate every row, even an unexpected page; don't hide malformed data.
     indexed = {n: _unique(_rows(row["regions"], "observed region"), _observed_region, "observed region")
                for n, row in actual.items()}
     pages, kinds = [], {kind: Counter(expected=0, source_verified=0, output_matched=0, covered=0) for kind in KINDS}
     source_counts, output_counts = Counter(), Counter()
-    for number, page in sorted(gold.items()):
+    for number, page in gold.items():
         required = _unique(_rows(page["regions"], "expected region"), _expected_region, "expected region")
         got = indexed.get(number, {})
         exists = number in actual
@@ -184,6 +189,7 @@ def audit_text_coverage(expected, observed):
                       "complete": complete, "regions": regions})
     extra_pages = sorted(set(actual) - set(gold))
     return {"schema": SCHEMA, "source_sha256": sha, "pages": pages, "extra_page_numbers": extra_pages,
+            "page_sequence_matches": page_sequence_matches,
             "counts_by_kind": {kind: dict(count) for kind, count in kinds.items()},
             "source_counts": dict(source_counts), "output_counts": dict(output_counts),
-            "coverage_complete": not extra_pages and all(page["complete"] for page in pages)}
+            "coverage_complete": page_sequence_matches and all(page["complete"] for page in pages)}

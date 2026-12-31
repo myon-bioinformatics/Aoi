@@ -48,6 +48,7 @@ class TextCoverage(unittest.TestCase):
         before = copy.deepcopy((expected, observed))
         result = audit_text_coverage(expected, observed)
         self.assertTrue(result["coverage_complete"])
+        self.assertTrue(result["page_sequence_matches"])
         self.assertEqual(result["source_counts"],
                          {"native-match": 5, "reviewed-ocr-match": 1, "manual-transcription": 1})
         self.assertEqual(result["output_counts"], {"match": 7})
@@ -110,6 +111,46 @@ class TextCoverage(unittest.TestCase):
                 expected, observed = fixture()
                 mutate(observed)
                 self.assertFalse(audit_text_coverage(expected, observed)["coverage_complete"])
+
+    def test_page_order_is_checked_separately_from_text_completeness(self):
+        expected, observed = fixture()
+        observed["pages"].reverse()
+        result = audit_text_coverage(expected, observed)
+        self.assertFalse(result["page_sequence_matches"])
+        self.assertFalse(result["coverage_complete"])
+        self.assertEqual(result["output_counts"], {"match": 7})
+        self.assertTrue(all(page["complete"] for page in result["pages"]))
+        self.assertEqual(result["extra_page_numbers"], [])
+        observed["pages"].reverse()
+        self.assertTrue(audit_text_coverage(expected, observed)["coverage_complete"])
+        # An intentionally blank physical page is part of the required order.
+        observed["pages"].insert(0, observed["pages"].pop())
+        self.assertFalse(audit_text_coverage(expected, observed)["page_sequence_matches"])
+        observed["pages"].pop(0)
+        self.assertFalse(audit_text_coverage(expected, observed)["page_sequence_matches"])
+        expected["pages"].reverse()
+        with self.assertRaisesRegex(ValueError, "original page sequence"):
+            audit_text_coverage(expected, observed)
+
+    def test_required_option_and_note_text_cannot_be_omitted_or_rewritten(self):
+        expected, observed = fixture()
+        # Synthetic, deliberately similar options are distinct regions. Required
+        # notes are instruction text, not a placeholder for entered values.
+        for key, text in (("option-yes", "□ 希望する"), ("option-no", "□ 希望しない"),
+                          ("footnote", "※ 選択は一つだけ。")):
+            expected["pages"][1]["regions"].append(region(key, "instruction", text))
+            observed["pages"][1]["regions"].append(observation(key, native=text, rendered=text))
+        self.assertTrue(audit_text_coverage(expected, observed)["coverage_complete"])
+        for key in ("option-no", "footnote"):
+            changed = copy.deepcopy(observed)
+            next(row for row in changed["pages"][1]["regions"] if row["id"] == key)["rendered"] = None
+            result = audit_text_coverage(expected, changed)
+            self.assertFalse(result["coverage_complete"])
+            self.assertEqual(result["counts_by_kind"]["instruction"]["expected"], 5)
+            self.assertEqual(result["counts_by_kind"]["instruction"]["covered"], 4)
+        changed = copy.deepcopy(observed)
+        next(row for row in changed["pages"][1]["regions"] if row["id"] == "option-no")["rendered"] = "□ 希望する"
+        self.assertFalse(audit_text_coverage(expected, changed)["coverage_complete"])
 
     def test_inventory_scope_is_independent_of_matching_strings(self):
         for side in ("expected", "observed"):

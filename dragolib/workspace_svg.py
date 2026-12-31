@@ -1,0 +1,148 @@
+"""3D工房ワークスペースの描画専用SVG（stdlibのみ）。
+
+受け取るのは「固有形状（局所座標の頂点・面）＋Transform＋操作状態」
+の素のデータだけ。状態の再判定・入力ロジックは持ち込まない
+（退避かどうか、ダイヤルがストッパーに到達したかは呼び出し側が
+判定済みの値を渡す）。形状は破壊せず、Transformだけを適用して
+正射影で描く。退避中の物体は削除されたように見せず、破線の輪郭と
+存在バッジで「保持されている」ことを示す。
+"""
+
+from __future__ import annotations
+
+import math
+from html import escape
+
+__all__ = ["workspace_svg", "dial_feedback_svg"]
+
+
+def _finite(value, name):
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return float(value)
+
+
+def _vec3(value, name):
+    if isinstance(value, (str, bytes)) or len(value) != 3:
+        raise ValueError(f"{name} must be a 3-sequence")
+    return tuple(_finite(c, name) for c in value)
+
+
+def _rotate(point, rotation_deg):
+    """XYZ Euler（度）を局所座標へ適用。入力点は変更しない。"""
+    x, y, z = point
+    rx, ry, rz = (math.radians(a) for a in rotation_deg)
+    y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+    x, z = x * math.cos(ry) + z * math.sin(ry), -x * math.sin(ry) + z * math.cos(ry)
+    x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+    return (x, y, z)
+
+
+def _project(obj, *, cx, cy, unit):
+    vertices = [_vec3(v, "vertex") for v in obj["vertices"]]
+    if not vertices:
+        raise ValueError("object needs at least one vertex")
+    position = _vec3(obj.get("position", (0, 0, 0)), "position")
+    rotation = _vec3(obj.get("rotation_deg", (0, 0, 0)), "rotation_deg")
+    scale = _vec3(obj.get("scale", (1, 1, 1)), "scale")
+    points = []
+    for vertex in vertices:
+        local = tuple(v * s for v, s in zip(vertex, scale))
+        world = tuple(p + r for p, r in zip(position, _rotate(local, rotation)))
+        points.append((cx + world[0] * unit, cy - world[1] * unit, world[2]))
+    return points
+
+
+def _fmt(value):
+    return f"{value:.2f}".rstrip("0").rstrip(".") or "0"
+
+
+def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
+    """物体列をSVG文字列へ。objects は素のdict列（状態判定は済んでいる前提）。
+
+    各dict: ``id``, ``vertices``, 任意で ``faces`` / ``position`` /
+    ``rotation_deg`` / ``scale`` / ``stashed``。``dial`` は
+    :func:`dial_feedback_svg` へそのまま渡すdict。
+    """
+    w = _finite(width, "width")
+    h = _finite(height, "height")
+    u = _finite(unit, "unit")
+    if w <= 0 or h <= 0 or u <= 0:
+        raise ValueError("width/height/unit must be > 0")
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_fmt(w)} {_fmt(h)}" '
+        f'role="img" aria-label="3D workspace">'
+    ]
+    stashed_count = 0
+    for obj in objects:
+        object_id = escape(str(obj["id"]), quote=True)
+        stashed = bool(obj.get("stashed", False))
+        stashed_count += stashed
+        points = _project(obj, cx=w / 2, cy=h / 2, unit=u)
+        cls = "workspace-object stashed" if stashed else "workspace-object"
+        style = (
+            'fill="none" stroke="#888" stroke-dasharray="4 3" opacity="0.55"'
+            if stashed else 'fill="rgba(80,140,255,0.25)" stroke="#36c"'
+        )
+        faces = obj.get("faces") or []
+        if faces:
+            for face in faces:
+                if len(face) != 3:
+                    raise ValueError("face must be a triangle")
+                pts = " ".join(
+                    f"{_fmt(points[i][0])},{_fmt(points[i][1])}" for i in face)
+                parts.append(
+                    f'<polygon class="{cls}" data-object-id="{object_id}" '
+                    f'data-stashed="{str(stashed).lower()}" points="{pts}" {style}/>')
+        else:
+            pts = " ".join(f"{_fmt(x)},{_fmt(y)}" for x, y, _ in points)
+            parts.append(
+                f'<polyline class="{cls}" data-object-id="{object_id}" '
+                f'data-stashed="{str(stashed).lower()}" points="{pts}" {style}/>')
+    if stashed_count:
+        # 退避は削除ではない: 存在を常時表示し、呼び戻し可能だと分かる形にする
+        parts.append(
+            f'<g class="workspace-stash-badge" data-stashed-count="{stashed_count}">'
+            f'<rect x="8" y="8" rx="6" width="118" height="24" '
+            f'fill="rgba(0,0,0,0.55)"/>'
+            f'<text x="16" y="24" fill="#fff" font-size="13">'
+            f'退避中 {stashed_count}（保持）</text></g>')
+    if dial is not None:
+        parts.append(dial_feedback_svg(**dial))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def dial_feedback_svg(*, rotation_deg, travel_deg, at_stopper,
+                      cx=560.0, cy=400.0, radius=56.0):
+    """回転ダイヤルの視覚フィードバック（回転角の弧＋ストッパー到達表示）。
+
+    到達判定そのものは呼び出し側（Aoi/PSWB）が済ませ、ここは
+    ``at_stopper`` を色とクラスへ写すだけ。復帰アニメーションは
+    組み立て側がCSS transitionで rotation を0へ戻す。
+    """
+    rotation = _finite(rotation_deg, "rotation_deg")
+    travel = _finite(travel_deg, "travel_deg")
+    if travel <= 0:
+        raise ValueError("travel_deg must be > 0")
+    shown = min(max(rotation, 0.0), travel)
+    # 真上から時計回り（PSWB/Aoiと同一の角度約束）
+    def point(angle_deg):
+        rad = math.radians(angle_deg)
+        return (cx + radius * math.sin(rad), cy - radius * math.cos(rad))
+    x0, y0 = point(0.0)
+    x1, y1 = point(shown)
+    xs, ys = point(travel)
+    large = 1 if shown > 180 else 0
+    cls = "workspace-dial at-stopper" if at_stopper else "workspace-dial"
+    color = "#2a9d4a" if at_stopper else "#36c"
+    return (
+        f'<g class="{cls}" data-rotation="{_fmt(shown)}" '
+        f'data-at-stopper="{str(bool(at_stopper)).lower()}">'
+        f'<circle cx="{_fmt(cx)}" cy="{_fmt(cy)}" r="{_fmt(radius)}" '
+        f'fill="none" stroke="#bbb"/>'
+        f'<path d="M {_fmt(x0)} {_fmt(y0)} A {_fmt(radius)} {_fmt(radius)} 0 '
+        f'{large} 1 {_fmt(x1)} {_fmt(y1)}" fill="none" stroke="{color}" '
+        f'stroke-width="5"/>'
+        f'<circle class="workspace-dial-stopper" cx="{_fmt(xs)}" cy="{_fmt(ys)}" '
+        f'r="6" fill="{color}"/></g>')

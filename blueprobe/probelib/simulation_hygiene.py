@@ -19,7 +19,7 @@ from typing import Dict, List
 from blueprobe import (
     _Element, _TextNode, _CSS_COMMENT, _css_rules, _parse_selector, _selector_list,
     _selector_matches, _static_reference_scope, _walk_elements, _inline_script_kind,
-    _name, _ASCII_ID_SPACE, _ASCII_SPACE,
+    _name, _associated_labels, _ASCII_ID_SPACE, _ASCII_SPACE,
 )
 
 SIMULATION_HYGIENE_SCHEMA = "blueprobe-simulation-hygiene/1"
@@ -200,7 +200,7 @@ def _is_stage_svg(node: _Element, stage_set: set[int]) -> bool:
     return any(_STAGE_SVG_CLASS_RE.search(cls) for cls in classes)
 
 
-def _has_accessible_svg_name(node: _Element, ids: dict[str, _Element]) -> bool:
+def _has_accessible_svg_name(node: _Element, ids: dict[str, _Element], labels) -> bool:
     # This is the workshop's explicit naming contract, not a computed
     # browser accessibility tree. A direct label remains acceptable.
     label = (node.attributes.get("aria-label") or "").strip()
@@ -212,7 +212,7 @@ def _has_accessible_svg_name(node: _Element, ids: dict[str, _Element]) -> bool:
     refs = _ASCII_ID_SPACE.split(labelledby)
     if not all(ref in ids for ref in refs):
         return False
-    name, source = _name(node, "img", ids, {})
+    name, source = _name(node, "img", ids, labels)
     return bool(name) and source == "aria-labelledby"
 
 
@@ -278,6 +278,7 @@ def audit_simulation_hygiene(
     nodes, _, _, _, _ = _static_reference_scope(html)
     elements = [el for _, el in nodes]
     live_elements = set(elements)
+    labels = _associated_labels(elements)
     # Exact, unique light-tree ID declarations only; do not trim IDs or
     # silently choose one of several ambiguous reference targets.
     id_counts = Counter(el.attributes["id"] for el in elements if el.attributes.get("id"))
@@ -352,7 +353,7 @@ def audit_simulation_hygiene(
     stage_svgs = [el for el in elements if _is_stage_svg(el, stage_set)]
     for svg in stage_svgs:
         role = (svg.attributes.get("role") or "").strip().lower()
-        if role != "img" or not _has_accessible_svg_name(svg, ids):
+        if role != "img" or not _has_accessible_svg_name(svg, ids, labels):
             findings.append(
                 {
                     "signal": "missing_stage_svg_a11y",

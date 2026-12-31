@@ -152,6 +152,34 @@ def test_native_button_label_evidence(html, name, source):
     assert (records[0]["name"], records[0]["name_source"]) == (name, source)
 
 
+@pytest.mark.parametrize("html,expected", [
+    ('<label for="x">第一 First</label><button id="x">Inner</button><label for="x">第二 Second</label>', [("第一 First 第二 Second", "label")]),
+    ('<label for="renamed">第一 First</label><button id="renamed">Inner</button><label for="renamed">第二 Second</label>', [("第一 First 第二 Second", "label")]),
+    ('<label for="x">Before</label><label>Wrapped <button id="x">Inner</button></label><label for="x">After</label>', [("Before Wrapped After", "label")]),
+    ('<label for="x">Explicit <button id="x">Inner</button></label><label for="x">After</label>', [("Explicit After", "label")]),
+    ('<label for="x"> </label><button id="x">Inner</button><label for="x">After</label>', [("After", "label")]),
+    ('<label for="x">Before</label><button id="x" aria-label="ARIA">Inner</button><label for="x">After</label>', [("ARIA", "aria-label")]),
+    ('<label for="x">Before</label><input id="x"><label for="x">After</label>', [("Before After", "label")]),
+    ('<label>Wrapped <input type="hidden"><button id="x">Inner</button></label><label for="x">After</label>', [("Wrapped After", "label")]),
+    ('<label>Wrapped <button id="x">First</button><button>Second</button></label>', [("Wrapped Second", "label"), ("Second", "content")]),
+    ('<span id="x"></span><label for="x">Wrong</label><button id="x">Own</button>', [("Own", "content")]),
+    ('<label for="x">First</label><button id="x">One</button><button id="x">Two</button>', [("First", "label"), ("Two", "content")]),
+    ('<template><label for="x">Fake</label></template><label for="x">Real</label><button id="x">Own</button>', [("Real", "label")]),
+])
+def test_label_associations_follow_document_order(html, expected):
+    assert [(r["name"], r["name_source"]) for r in names.observe(html)["records"]] == expected
+
+
+def test_label_index_shared_by_combined_observation():
+    html = ('<label for="x">First</label><input id="x"><label for="x">Second</label>'
+            '<nav aria-labelledby="x"><h1>Heading</h1></nav>')
+    nodes, ids, visibility = blueprobe._accessibility_nodes(html)
+    labels = blueprobe._live_labels(nodes, visibility)
+    assert blueprobe._names_from_nodes(nodes, ids, visibility, None, labels)["records"][0]["name"] == "First Second"
+    outline = blueprobe._headings_from_nodes(nodes, ids, visibility, None, labels)
+    assert outline["records"][0]["label"] == "First Second"
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

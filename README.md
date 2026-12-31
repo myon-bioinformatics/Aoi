@@ -1009,6 +1009,35 @@ Use the `local_time` and `timezone` from yourself's clock observation when
 displaying host time. The clock figure, SVG, TOON/Markdown and terminal
 text share that observation; the caller supplies subsequent samples.
 
+### 座標平面：実部・虚部や2次元軌跡
+
+`series` / `multi-series` の `equal_axes: true` は、数値の横軸と縦軸を同じ縮尺で描く。
+既存の Plotly / static SVG が同じ `scaleanchor` を使い、座標・欠測・系列順を変えない。
+複素平面では Aoi の `grouplib.cyclotomic` が生成した群要素、または FFSS の
+`simulate_complex_monomial_orbit` の観測値を実部・虚部へ投影して渡す。
+例えば正規の Aoi / FFSS を利用できる呼出側で、実部・虚部を系列に取り出す
+（DRAgoWing 自体は計算器を import しない）:
+
+```python
+from grouplib.cyclotomic import cyclic_phase_group
+
+components = {f"C{n}": [(z.real, z.imag) for z in cyclic_phase_group(n)["elements"]]
+              for n in (4, 6)}
+multi_series_figure([
+    {"name": name, "x": [p[0] for p in points], "y": [p[1] for p in points],
+     "mode": "markers"}
+    for name, points in components.items()
+], equal_axes=True, x_title="実部 Re", y_title="虚部 Im")
+```
+
+標本点を結ぶ `lines+markers` の線は観測順を示し、その間の連続時間の計算を意味しない。
+FFSS の `observations` の各行から `z[i][0]`、`z[i][1]` を成分 i ごとに取り出せば、
+同じ系列 API で軌跡を描ける。
+複素ベクトルの各成分は別系列として表示し、一つの複素平面への投影を高次元空間そのものとしない。
+演算子の位数（Aoi）と初期ベクトルの帰還ステップ（FFSS）は別々の値として呼出側で表示する。
+既存の x ごとの時系列スクロールを付けず、端末の表は入力順の全座標を保持する。
+Bloch リングの SSIS の各モード `levels_by_k` は通常の `series`（`mode="markers"`、縦軸は eV）で描ける。
+
 ### 軸と行列の対応
 
 `multi-series` の各系列には `series` と同じ `point_labels`（点数と同じ長さの文字列配列）を指定できる。端末の観測表では対象系列の隣に点ラベルを表示する。

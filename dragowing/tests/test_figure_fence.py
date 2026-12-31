@@ -300,6 +300,233 @@ class FigureFenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stacked_bar_figure(["A"], [{"name": "a", "values": [1]}], barmode="overlay")
 
+    def test_graph_named_styles_match_explicit_graph_in_every_projection(self):
+        args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["c", "a"]],
+                    directed=True, node_labels={"a": "原稿", "b": "確認", "c": "公開"},
+                    edge_labels=["進む", "確定", "戻す"],
+                    legend=[{"color": "#16a34a", "label": "完了"}])
+        named = dict(styles={"開始": {"color": "#16a34a"},
+                             "処理": {"color": "#2563eb"},
+                             "経路": {"color": "#16a34a", "width": 3},
+                             "再確認": {"color": "#b87c2d", "dash": "dash", "width": 2}},
+                     node_styles=["開始", "処理", "開始"],
+                     edge_styles=["経路", "経路", "再確認"])
+        explicit = dict(node_colors=["#16a34a", "#2563eb", "#16a34a"],
+                        edge_colors=["#16a34a", "#16a34a", "#b87c2d"],
+                        edge_dashes=["solid", "solid", "dash"], edge_widths=[3, 3, 2])
+        named_source = "\n".join(figure_markdown("graph", to="toon", **args, **named).splitlines()[1:-1])
+        direct_source = self.body("graph", dict(args, **explicit))
+        expected = graph_figure(**args, **explicit)
+        self.assertEqual(graph_figure(**args, **named), expected)
+        self.assertEqual(figure_fence_spec(named_source), expected)
+        self.assertEqual(figure_fence_spec(direct_source), expected)
+        self.assertEqual(figure_fence_html(named_source), figure_fence_html(direct_source))
+        self.assertEqual(figure_fence_text(named_source), figure_fence_text(direct_source))
+        self.assertIn("凡例: #16a34a 完了", figure_fence_text(named_source))
+        self.assertIn("node_styles[3]:", named_source)
+
+    def test_graph_named_styles_invalid(self):
+        args = dict(nodes=["a", "b"], edges=[["a", "b"], ["b", "a"]])
+        styles = {"start": {"color": "#16a34a"}, "route": {"color": "#12abef", "width": 2}}
+        good = dict(styles=styles, node_styles=["start", "start"], edge_styles=["route", "route"])
+        cases = [
+            {"styles": None},
+            {"styles": {}},
+            {"node_styles": ["start"]},
+            {"node_styles": ["start", "unknown"]},
+            {"edge_styles": ["route", []]},
+            {"node_styles": ["route", "route"]},
+            {"styles": dict(styles, unused={"color": "#000000"})},
+            {"styles": dict(styles, start={"color": "red"})},
+            {"styles": dict(styles, start={"color": '#000000";display:none'})},
+            {"styles": dict(styles, start={"color": "#000000", "fill": "#ffffff"})},
+            {"styles": dict(styles, route={"color": "#12abef", "dash": "dotted"})},
+            {"styles": dict(styles, route={"color": "#12abef", "width": True})},
+            {"styles": dict(styles, route={"color": "#12abef", "width": 17})},
+            {"styles": dict(styles, next={"color": "#f0f0f0"}), "edge_styles": ["route", "next"]},
+            {"node_colors": ["#000000", "#000000"]},
+            {"edge_colors": ["#000000", "#000000"]},
+            {"edge_widths": [2, 2]},
+            {"styles": dict(styles, route={"color": "#12abef", "dash": "dot"}),
+             "edge_dashes": ["solid", "solid"]},
+        ]
+        for change in cases:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                graph_figure(**args, **dict(good, **change))
+
+    def test_graph_named_styles_preserve_asymmetric_order(self):
+        args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["c", "a"]])
+        colors = ["#dc2626", "#2563eb", "#16a34a"]
+        styles = {"a-1": {"color": colors[0]}, "b_2": {"color": colors[1]}, "色": {"color": colors[2]}}
+        refs = ["a-1", "b_2", "色"]
+        for dims in (2, 3):
+            with self.subTest(dims=dims):
+                graph = dict(args, dims=dims)
+                actual = graph_figure(**graph, styles=styles, node_styles=refs)
+                self.assertEqual(actual, graph_figure(**graph, node_colors=colors))
+                self.assertNotEqual(actual, graph_figure(**graph, node_colors=list(reversed(colors))))
+        self.assertEqual(
+            graph_figure(**args, styles=styles, node_styles=tuple(refs), edge_styles=tuple(reversed(refs))),
+            graph_figure(**args, node_colors=colors, edge_colors=list(reversed(colors))))
+
+    def test_graph_named_styles_allow_one_side_and_preserve_explicit_arrays(self):
+        args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["c", "a"]])
+        nodes = ["#dc2626", "#2563eb", "#16a34a"]
+        edges = ["#b87c2d", "#7c3aed", "#0891b2"]
+        node_only = dict(styles={f"n{i}": {"color": c} for i, c in enumerate(nodes)},
+                         node_styles=["n0", "n1", "n2"])
+        edge_only = dict(styles={f"e{i}": {"color": c} for i, c in enumerate(edges)},
+                         edge_styles=["e0", "e1", "e2"])
+        both = dict(styles=dict(node_only["styles"], **edge_only["styles"]),
+                    node_styles=node_only["node_styles"], edge_styles=edge_only["edge_styles"])
+        explicit = dict(node_colors=["#111111", "#222222", "#333333"],
+                        edge_colors=["#444444", "#555555", "#666666"],
+                        edge_dashes=["dash", "dot", "solid"], edge_widths=[1, 2, 4])
+        cases = [
+            ("node only", node_only, dict(node_colors=nodes),
+             ["edge_colors", "edge_dashes", "edge_widths"]),
+            ("edge only", edge_only, dict(edge_colors=edges),
+             ["node_colors", "edge_dashes", "edge_widths"]),
+            ("both", both, dict(node_colors=nodes, edge_colors=edges),
+             ["edge_dashes", "edge_widths"]),
+        ]
+        for label, named, expected, keys in cases:
+            combinations = [[]] + [[key] for key in keys] + [keys]
+            for combination in combinations:
+                with self.subTest(label=label, explicit=combination):
+                    extra = {key: explicit[key] for key in combination}
+                    actual = graph_figure(**args, **named, **extra)
+                    self.assertEqual(actual, graph_figure(**args, **expected, **extra))
+                    if extra:
+                        self.assertNotEqual(actual, graph_figure(**args, **expected))
+
+        # Explicit arrays are also preserved when only the other optional edge property is named.
+        for extra_style, named_expected, extra_explicit in (
+            ({"dash": "dash"}, dict(edge_dashes=["dash"] * 3), dict(edge_widths=explicit["edge_widths"])),
+            ({"width": 3}, dict(edge_widths=[3] * 3), dict(edge_dashes=explicit["edge_dashes"])),
+        ):
+            with self.subTest(edge_style=extra_style):
+                self.assertEqual(
+                    graph_figure(**args, styles={"route": dict(color=edges[0], **extra_style)},
+                                 edge_styles=["route"] * 3, node_colors=explicit["node_colors"], **extra_explicit),
+                    graph_figure(**args, edge_colors=[edges[0]] * 3, node_colors=explicit["node_colors"],
+                                 **named_expected, **extra_explicit))
+        self.assertEqual(
+            graph_figure(["a"], [], styles={"node": {"color": nodes[0]}}, node_styles=["node"], edge_styles=[]),
+            graph_figure(["a"], [], node_colors=[nodes[0]], edge_colors=[]))
+        self.assertEqual(
+            graph_figure(["a"], [], styles={"node": {"color": nodes[0]}}, node_styles=["node"]),
+            graph_figure(["a"], [], node_colors=[nodes[0]]))
+
+    def test_graph_named_styles_reject_dash_and_width_on_used_node_styles(self):
+        args = dict(nodes=["a", "b"], edges=[["a", "b"]])
+        for extra in ({"dash": "dash"}, {"dash": "solid"}, {"width": 2}, {"dash": "dot", "width": 2}):
+            shared = {"route": dict(color="#12abef", **extra)}
+            with self.subTest(extra=extra, position="all"):
+                with self.assertRaisesRegex(ValueError, r"^node styles only support color$"):
+                    graph_figure(**args, styles=shared, node_styles=["route", "route"])
+            with self.subTest(extra=extra, position="last"):
+                with self.assertRaisesRegex(ValueError, r"^node styles only support color$"):
+                    graph_figure(**args, styles=dict(shared, plain={"color": "#16a34a"}),
+                                 node_styles=["plain", "route"])
+            with self.subTest(extra=extra, position="shared with edge"):
+                with self.assertRaisesRegex(ValueError, r"^node styles only support color$"):
+                    graph_figure(**args, styles=shared, node_styles=["route", "route"], edge_styles=["route"])
+            with self.subTest(extra=extra, position="edge only"):
+                expected = dict(edge_colors=["#12abef"])
+                if "dash" in extra:
+                    expected["edge_dashes"] = [extra["dash"]]
+                if "width" in extra:
+                    expected["edge_widths"] = [extra["width"]]
+                self.assertEqual(graph_figure(**args, styles=shared, edge_styles=["route"]),
+                                 graph_figure(**args, **expected))
+
+    def test_graph_named_styles_definition_count_boundaries(self):
+        message = r"^graph styles needs 1\.\.64 definitions and node_styles or edge_styles$"
+        for count in (0, 1, 64, 65):
+            # At most 16 distinct edge colors are allowed by the renderer.
+            colors = [f"#{(i % 16) + 1:06x}" for i in range(count)]
+            refs = [f"s{i}" for i in range(count)]
+            styles = {ref: {"color": color} for ref, color in zip(refs, colors)}
+            graphs = {
+                "node": dict(nodes=[f"n{i}" for i in range(max(count, 1))], edges=[]),
+                "edge": dict(nodes=["a"], edges=[["a", "a"]] * count),
+            }
+            for side, graph in graphs.items():
+                with self.subTest(count=count, side=side):
+                    named = {f"{side}_styles": refs}
+                    if count in (1, 64):
+                        self.assertEqual(graph_figure(**graph, styles=styles, **named),
+                                         graph_figure(**graph, **{f"{side}_colors": colors}))
+                    else:
+                        with self.assertRaisesRegex(ValueError, message):
+                            graph_figure(**graph, styles=styles, **named)
+
+        styles = {"s": {"color": "#16a34a"}}
+        for kwargs in (dict(styles=styles), dict(styles=styles, node_styles=None, edge_styles=None),
+                       dict(node_styles=["s"]), dict(edge_styles=["s"]),
+                       dict(styles=None, node_styles=["s"]), dict(styles=None, edge_styles=["s"]),
+                       dict(styles=[("s", {"color": "#16a34a"})], node_styles=["s"]),
+                       dict(styles="s", node_styles=["s"])):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, message):
+                graph_figure(["a"], [["a", "a"]], **kwargs)
+
+    def test_graph_named_styles_validate_definitions(self):
+        message = r"^graph style needs a name and color, with optional dash and width$"
+        for name in ("a", "x" * 64, "a_B-9", "日本語"):
+            with self.subTest(valid_name=name):
+                self.assertEqual(
+                    graph_figure(["a"], [["a", "a"]], styles={name: {"color": "#16a34a"}},
+                                 node_styles=[name], edge_styles=[name]),
+                    graph_figure(["a"], [["a", "a"]], node_colors=["#16a34a"], edge_colors=["#16a34a"]))
+        for name in ("", "x" * 65, "bad name", "a.b", "a/b", "a\n", "a!", 1, None, ("a",)):
+            for side in ("node_styles", "edge_styles"):
+                with self.subTest(invalid_name=name, side=side), self.assertRaisesRegex(ValueError, message):
+                    graph_figure(["a"], [["a", "a"]], styles={name: {"color": "#16a34a"}}, **{side: [name]})
+        invalid = [
+            None, "#16a34a", ["color"], ("color",), {"color"}, [],
+            {}, {"dash": "dash"}, {"width": 2},
+            {"color": "#16a34a", "fill": "#ffffff"},
+            {"color": "#16a34a", "dash": "dash", "width": 2, "opacity": 1},
+        ]
+        for style in invalid:
+            for side in ("node_styles", "edge_styles"):
+                with self.subTest(invalid_style=style, side=side), self.assertRaisesRegex(ValueError, message):
+                    graph_figure(["a"], [["a", "a"]], styles={"s": style}, **{side: ["s"]})
+
+    def test_graph_named_styles_validate_references(self):
+        args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["c", "a"]])
+        styles = {"a": {"color": "#16a34a"}, "b": {"color": "#2563eb"}, "c": {"color": "#dc2626"}}
+        refs = {
+            "string": "abc", "dict": {"a": 1, "b": 2, "c": 3}, "set": {"a", "b", "c"},
+            "number": 2, "false": False, "empty": [], "short": ["a", "b"],
+            "long": ["a", "b", "c", "a"], "unknown": ["a", "b", "unknown"],
+            "number item": ["a", "b", 1], "none item": ["a", "b", None],
+            "list item": ["a", "b", []], "dict item": ["a", "b", {}],
+        }
+        for field in ("node_styles", "edge_styles"):
+            for label, value in refs.items():
+                with self.subTest(field=field, refs=label):
+                    with self.assertRaisesRegex(ValueError, f"^{field} needs one defined style name per input item$"):
+                        graph_figure(**args, styles=styles, **{field: value})
+        with self.assertRaisesRegex(ValueError, r"^unused graph style definition$"):
+            graph_figure(**args, styles=styles, node_styles=["a", "b", "a"])
+        with self.assertRaisesRegex(ValueError, r"^edge style widths must be specified for every styled edge$"):
+            graph_figure(**args, styles=dict(styles, c={"color": "#dc2626", "width": 2}),
+                         edge_styles=["a", "b", "c"])
+
+    def test_graph_named_styles_reject_conflicting_explicit_arrays(self):
+        args = dict(nodes=["a", "b"], edges=[["a", "b"]])
+        named = dict(styles={"node": {"color": "#dc2626"},
+                             "edge": {"color": "#2563eb", "dash": "dash", "width": 2}},
+                     node_styles=["node", "node"], edge_styles=["edge"])
+        for key, value in (("node_colors", ["#dc2626", "#dc2626"]), ("edge_colors", ["#2563eb"]),
+                           ("edge_dashes", ["dash"]), ("edge_widths", [2])):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(
+                        ValueError, r"^graph styles conflict with explicit color, dash or width arrays$"):
+                    graph_figure(**args, **named, **{key: value})
+
     def test_graph_annotation_and_dash_fence_preserve_topology(self):
         args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["a", "c"]],
                     positions={"a": [0, 0], "b": [2, 0], "c": [4, 0]},

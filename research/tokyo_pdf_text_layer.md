@@ -1019,3 +1019,46 @@ reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   setagaya-medical-reimbursement,世田谷区 子ども等・ひとり親家庭等医療助成費支給申請書,"https://www.city.setagaya.lg.jp/documents/1302/1.pdf",ec920159bcf10e022e3123a174b10323d45a7bef53c8dde5ae1dcec159ae8b96,119699,1,1053,140,1318,0,0,1045607,58947,true,reference-only; blank submission page verified visually; no full text or geometry distributed; drawing dictionaries may include outlined glyphs; compare visible text before use
 ```
+
+## 2026-12-31 10:15 JST 巡回 — 世田谷区の妊娠・出産関連の申請と届出
+
+[妊婦のための支援給付の申請書類](https://www.city.setagaya.lg.jp/02244/24456.html) の1回目認定・2回目胎児数届出、[世田谷区出産費助成制度](https://www.city.setagaya.lg.jp/02413/1206.html) の支給申請兼請求、[妊娠したら](https://www.city.setagaya.lg.jp/02244/1185.html) の妊娠届出書及びアンケートの4原本。全7頁を目視し、裏面の注意・添付確認・事務処理欄も原本構成として保持。妊娠届第2頁は事務処理用であり申請者の記入欄ではない。2回目申請書のページ内と添付欄の別URLは同一SHA256のため1原本として登録する。案内・対象者・提出方法は公式ページで確認する。
+
+原PDF 1,647,454 B、抽出文字4,910、スパン682、描画辞書1,873、画像ブロック143除外、置換文字0。固定Ironmate TOON 2,847,507 B → zlib9 187,836 B、4/4抽出構造とTOONバイト完全往復。原本情報の網羅性・画像領域のOCR・自治体の受理可否は別途確認する。[世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い原本・全文・座標・画像は再配布せず、公式参照・SHA256・実測値のみを登録。既登録273原本とのID・URL・SHA重複なし、累計277原本候補。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T10:13:17+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02244/24456.html"
+source_title: 世田谷区 妊婦のための支援給付の申請書類
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-pregnancy-support-first,世田谷区 妊婦給付認定申請書（妊婦支援給付金1回目）,"https://www.city.setagaya.lg.jp/documents/24456/1-1.pdf",0caa68085aa1015e3475195b3a1096cc7bc07756dfb159891f5fad3944e76192,230846,2,1162,168,429,143,0,615177,45819,true,reference-only; visually verified blank submission and integral printed instructions; no full text or geometry distributed; compare visible information before use; images excluded; OCR and visual review required
+  setagaya-pregnancy-support-second,世田谷区 胎児の数の届出書（妊婦支援給付金2回目）,"https://www.city.setagaya.lg.jp/documents/24456/2_2.pdf",76c0c00236693b98e04a9253a2390df33c1df84cd5cda7e422169a7990f79dee,581566,2,1148,175,175,0,0,704354,49150,true,reference-only; visually verified blank submission and integral printed instructions; no full text or geometry distributed; compare visible information before use
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T10:13:17+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02413/1206.html"
+source_title: 世田谷区出産費助成制度
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-birth-expense,世田谷区 出産費助成金支給申請書兼請求書,"https://www.city.setagaya.lg.jp/documents/1206/shussanhisinseisho.pdf",90f2128e2c235a604208bdef45b51c1f1f8a4fc67e1270e9b8bdd6bc6f37c0e1,606424,1,869,112,771,0,0,723189,37362,true,reference-only; visually verified blank submission and integral printed instructions; no full text or geometry distributed; compare visible information before use; official review fields are not applicant input
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T10:13:17+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02244/1185.html"
+source_title: 世田谷区 妊娠したら（妊娠届から出産まで）
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-pregnancy-notice,世田谷区 妊娠届出書及びアンケート,"https://www.city.setagaya.lg.jp/documents/1185/1.pdf",8ed09e2c31f19bd6ba1861a214b1258194813d2aa6afa8f6ce154d8a7a17a3ac,228618,2,1731,227,498,0,0,804787,55505,true,"reference-only; visually verified blank submission and integral printed instructions; no full text or geometry distributed; compare visible information before use; page 2 is office-only, not applicant input"
+```

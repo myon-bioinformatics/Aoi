@@ -3814,6 +3814,26 @@ def _ancestors(node):
 _TITLE_URL = re.compile(r"^(?:#\S*|[a-z][a-z0-9+.-]*:\S+|/\S*|\.\.?/\S*)$", re.IGNORECASE)
 _HYGIENE_LANDMARKS = ("header", "nav", "main", "footer")
 _HYGIENE_META_NAMES = ("description", "theme-color", "twitter:card")
+# HTML event-handler content attributes (on*): inline handlers bypass addEventListener wiring.
+_HYGIENE_EVENT_HANDLERS = frozenset((
+    "onabort", "onauxclick", "onbeforeinput", "onbeforematch", "onbeforetoggle", "onblur", "oncancel",
+    "oncanplay", "oncanplaythrough", "onchange", "onclick", "onclose", "oncontextlost", "oncontextmenu",
+    "oncontextrestored", "oncopy", "oncuechange", "oncut", "ondblclick", "ondrag", "ondragend",
+    "ondragenter", "ondragleave", "ondragover", "ondragstart", "ondrop", "ondurationchange", "onemptied",
+    "onended", "onerror", "onfocus", "onformdata", "oninput", "oninvalid", "onkeydown", "onkeypress",
+    "onkeyup", "onload", "onloadeddata", "onloadedmetadata", "onloadstart", "onmousedown", "onmouseenter",
+    "onmouseleave", "onmousemove", "onmouseout", "onmouseover", "onmouseup", "onpaste", "onpause", "onplay",
+    "onplaying", "onprogress", "onratechange", "onreset", "onresize", "onscroll", "onscrollend",
+    "onsecuritypolicyviolation", "onseeked", "onseeking", "onselect", "onslotchange", "onstalled",
+    "onsubmit", "onsuspend", "ontimeupdate", "ontoggle", "onvolumechange", "onwaiting", "onwheel",
+    "onanimationcancel", "onanimationend", "onanimationiteration", "onanimationstart", "ongotpointercapture",
+    "onlostpointercapture", "onpointercancel", "onpointerdown", "onpointerenter", "onpointerleave",
+    "onpointermove", "onpointerout", "onpointerover", "onpointerup", "ontransitioncancel", "ontransitionend",
+    "ontransitionrun", "ontransitionstart",
+))
+# Device-capture / speech APIs whose mere reference a workshop page must justify (camera, mic, screen).
+_HYGIENE_DEVICE_APIS = ("getUserMedia", "getDisplayMedia", "mediaDevices", "MediaRecorder",
+                        "SpeechRecognition", "webkitSpeechRecognition", "speechSynthesis")
 
 
 def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
@@ -3822,6 +3842,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     ``title``: each ``<title>`` text with characters, whitespace-only and emoji-only (xprobe's UTS #51
     grammar via ``emoji_sequences``). ``landmarks``: element counts of header/nav/main/footer.
     ``buttons_without_type``: ``<button>`` elements with no ``type`` attribute (they submit inside a form).
+    ``inline_event_handlers``: ``on*`` event-handler content attributes (template content skipped).
     ``url_titles``: ``title`` attributes whose whole value is a fragment or URL (``#``, ``#x``, ``https:…``,
     ``/x``). ``images``: counts of missing ``width``/``height``, ``loading=lazy``, ``decoding=async``,
     ``alt=""`` and missing ``alt``. ``head``: description, ``og:*``, ``twitter:card``, canonical and
@@ -3833,6 +3854,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     buttons = untyped = 0
     images = Counter()
     url_titles = 0
+    inline_handlers = 0
     for node_index, node in enumerate(_walk_elements(tree.root)):
         if any(a.tag == "template" for a in _ancestors(node)):
             continue
@@ -3848,6 +3870,11 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
             if "type" not in attrs:
                 untyped += 1
                 bounded.add({"kind": "button-without-type", "node": node_index})
+        for name in sorted(attrs):
+            if name.lower() in _HYGIENE_EVENT_HANDLERS:
+                inline_handlers += 1
+                bounded.add({"kind": "inline-event-handler", "node": node_index, "tag": tag,
+                             "attribute": name.lower()})
         value = attrs.get("title")
         if isinstance(value, str) and _TITLE_URL.match(value.strip()):
             url_titles += 1
@@ -3866,7 +3893,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
                 head[key] += 1
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             head["canonical"] += 1
-    omitted = untyped + url_titles - len(bounded.records)
+    omitted = untyped + url_titles + inline_handlers - len(bounded.records)
     return {
         "schema": "blueprobe-html-hygiene/1",
         "scope": "static-html",
@@ -3878,6 +3905,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
         "landmarks": {tag: landmarks[tag] for tag in _HYGIENE_LANDMARKS},
         "buttons": buttons,
         "buttons_without_type": untyped,
+        "inline_event_handlers": inline_handlers,
         "url_titles": url_titles,
         "images": {key: images[key] for key in ("total", "missing_width", "missing_height", "loading_lazy",
                                                  "decoding_async", "alt_empty", "alt_missing")},
@@ -3947,11 +3975,15 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
     ``set_property``: each ``.setProperty('--name', value)`` call in live inline JavaScript, with
     ``rounded`` true when its value expression contains ``.toFixed(`` or ``Math.round(``. Regex reading of
     comment-stripped source, so string contents can match; the code is not executed or parsed as JS.
+    ``device_access_references``: name→count of camera/microphone/screen/speech API identifiers
+    (``getUserMedia`` and kin) in live inline JavaScript; a reference is not a call, and external
+    scripts are out of scope.
     """
     bounded = _saved_records(html, max_records)
     tree = HtmlTree(html)
     helpers: dict[str, list[int]] = {}
     modules = writes = unrounded = 0
+    device_refs = Counter()
     for index, node in enumerate(n for n in _walk_elements(tree.root) if n.tag == "script" and "src" not in n.attributes):
         kind = _inline_script_kind(node)
         if kind is None:
@@ -3968,9 +4000,13 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
             unrounded += not rounded
             bounded.add({"kind": "set-property", "script": index, "property": match.group(2),
                          "rounded": rounded, "value": value[:200]})
+        for api in _HYGIENE_DEVICE_APIS:
+            for _match in re.finditer(rf"\b{api}\b", source):
+                device_refs[api] += 1
+                bounded.add({"kind": "device-access-reference", "script": index, "api": api})
     duplicates = [{"name": name, "count": len(where), "scripts": where}
                   for name, where in sorted(helpers.items()) if len(where) > 1]
-    omitted = writes - len(bounded.records)
+    omitted = writes + sum(device_refs.values()) - len(bounded.records)
     return {
         "schema": "blueprobe-inline-scripts/1",
         "scope": "static-inline-scripts",
@@ -3982,6 +4018,7 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
         "duplicate_helpers": duplicates,
         "set_property_calls": writes,
         "set_property_unrounded": unrounded,
+        "device_access_references": {api: device_refs[api] for api in _HYGIENE_DEVICE_APIS if device_refs[api]},
         "records": bounded.records,
     }
 

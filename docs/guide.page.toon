@@ -19,17 +19,19 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/QueRyu.git\ncd QueRyu"
           - type: section
             title: ▶️ 実行
-            blocks[2]:
-              - type: card
-                title: ❓ ヘルプ
-                text: 引数の一覧です。
-                blocks[1]{type,text}:
-                  output,$ python -S queryu.py --help
-              - type: card
-                title: 🗺️ 取得せずに計画を見る
-                text: "--plan は件数と待ち時間を見積もるだけで、取得しません。 your_source は取得元の名前を入れる場所です。計画を見て、対象と年が意図どおりかを確認します。ここで残せるのは計画で、データを取得できたことを示す記録ではありません。"
-                blocks[1]{type,text}:
-                  output,"$ python -S queryu.py --source your_source --years 2024 \\\n    --cache ./cache --plan --offline"
+            blocks[1]:
+              - type: gallery
+                label: 実行の例
+                look: wide
+                items[2]:
+                  - title: ❓ ヘルプ
+                    note: 引数の一覧です。
+                    blocks[1]{type,text}:
+                      output,$ python -S queryu.py --help
+                  - title: 🗺️ 取得せずに計画を見る
+                    note: "--plan は件数と待ち時間を見積もるだけで、取得しません。 your_source は取得元の名前を入れる場所です。計画を見て、対象と年が意図どおりかを確認します。ここで残せるのは計画で、データを取得できたことを示す記録ではありません。"
+                    blocks[1]{type,text}:
+                      output,"$ python -S queryu.py --source your_source --years 2024 \\\n    --cache ./cache --plan --offline"
           - type: section
             title: 🗜️ 圧縮・一時キャッシュ・tar
             blocks[9]:

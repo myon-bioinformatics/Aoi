@@ -204,7 +204,8 @@ SUPPORTED = {
         "GFM task lists in markdown_to_html "
         "(- [ ] / - [x] / - [X], also * and +; disabled checkbox <input>; mixed with ordinary <li> in one <ul>)",
         "angle-bracket autolinks in markdown_to_html "
-        "(<https://...> / <http://...> -> <a href>; bare URLs stay literal)",
+        "(<https://...> / <http://...> -> <a href>; bare URLs stay literal by default, "
+        "linkify=True links bare http(s)/www./email GFM-style, stdlib only)",
         ":::details summary containers in markdown_to_html "
         "(Zenn-style :::details ... ::: -> <details><summary>; raw HTML <details> stays escaped; "
         "the body is ordinary block Markdown: tables, lists, task lists, quotes, > [!NOTE] alerts, rules, "
@@ -304,8 +305,8 @@ UNSUPPORTED = {
         "footnote lazy continuation (unindented wrapping stays a new paragraph; "
         "only 2+ space / tab indented continuation is kept). Unused definitions are "
         "dropped. Undefined [^id] stays literal. Duplicate ids: first definition wins",
-        "bare URL autolinks (https://example.com stays literal; only <https://...> / "
-        "<http://...> and [text](url) become <a>)",
+        "bare URL autolinks by default (https://example.com stays literal; only <https://...> / "
+        "<http://...> and [text](url) become <a>; linkify=True opts in to GFM-style bare links)",
         "angle autolinks with schemes other than http/https (mailto:, ftp:, uppercase HTTP://)",
         "unmatched strikethrough (a lone ~~ stays literal; ~~a~~b~~ takes the first pair)",
         "Math / Mermaid rendering (Mermaid helpers only fence/extract opaque source)",
@@ -2158,8 +2159,12 @@ def footnote(ident: str, text: str = "") -> str:
 
 
 def inline_code(text: str) -> str:
-    """Wrap ``text`` in single backticks for inline code."""
-    return f"`{text}`"
+    """Wrap inline code with a delimiter longer than any backtick run inside."""
+    tick = "`"
+    fence = tick * (1 + max((len(run) for run in re.findall(tick + "+", text)), default=0))
+    if text.startswith(tick) or text.endswith(tick) or (text.startswith(" ") and text.endswith(" ") and text.strip()):
+        text = " " + text + " "
+    return fence + text + fence
 
 
 _FENCE_CHARS = ("`", "~")
@@ -4546,7 +4551,7 @@ def markdown_to_blocks(content: str) -> list[dict[str, Any]]:
 
     A block is ``{kind: heading, level, text, runs}``, ``{kind: text | quote, text, runs}``,
     ``{kind: item, depth, mark, text, runs}`` (``mark`` is ``•``, ``1.``, ``☐`` or ``☑``),
-    ``{kind: table, rows}`` (cells are plain words), ``{kind: code, lang, text}`` or ``{kind: rule}``.
+    ``{kind: table, rows}`` (plain words, with optional cell_runs aligned to rows; null for plain cells), ``{kind: code, lang, text}`` or ``{kind: rule}``.
     ``runs`` is the text in pieces, each ``{text}`` with ``bold``, ``italic``, ``strike``, ``code`` (true) and
     ``href`` where they apply; ``text`` is the same words without them. What a block cannot say stays as the
     Markdown that was typed, so :func:`blocks_to_markdown` gives it back: an image (``![alt](src)``), a footnote
@@ -4583,7 +4588,7 @@ def markdown_to_blocks(content: str) -> list[dict[str, Any]]:
                 merged.append(run)
         return merged
 
-    def said(kind: str, nodes: list[HtmlNode], **more: Any) -> None:
+    def trimmed_runs(nodes: list[HtmlNode]) -> list[dict[str, Any]]:
         runs = runs_of(nodes)
         while runs and not runs[0]["text"].lstrip():
             runs.pop(0)
@@ -4592,6 +4597,10 @@ def markdown_to_blocks(content: str) -> list[dict[str, Any]]:
         if runs:
             runs[0]["text"] = runs[0]["text"].lstrip()
             runs[-1]["text"] = runs[-1]["text"].rstrip()
+        return runs
+
+    def said(kind: str, nodes: list[HtmlNode], **more: Any) -> None:
+        runs = trimmed_runs(nodes)
         if runs or kind == "item":
             blocks.append({"kind": kind, **more, "text": "".join(run["text"] for run in runs), "runs": runs})
 
@@ -4624,9 +4633,26 @@ def markdown_to_blocks(content: str) -> list[dict[str, Any]]:
                 else:
                     listed(node, 0)
             elif node.tag == "table":
-                rows = [[html_text_content(cell).strip() for cell in row.children if cell.tag in ("th", "td")]
-                        for part in node.children for row in ([part] if part.tag == "tr" else part.children) if row.tag == "tr"]
-                blocks.append({"kind": "table", "rows": [row for row in rows if row]})
+                cells = [[cell for cell in row.children if cell.tag in ("th", "td")]
+                         for part in node.children for row in ([part] if part.tag == "tr" else part.children)
+                         if row.tag == "tr"]
+                rows, cell_runs = [], []
+                for row in filter(None, cells):
+                    words_row, runs_row = [], []
+                    for cell in row:
+                        plain = html_text_content(cell).strip()
+                        runs = trimmed_runs(cell.children)
+                        words_row.append(plain)
+                        # Keep the established plain projection (CSV/XLSX), and
+                        # retain only supported inline runs over those same words.
+                        runs_row.append(runs if any(run.keys() - {"text"} for run in runs)
+                                        and "".join(run["text"] for run in runs) == plain else None)
+                    rows.append(words_row)
+                    cell_runs.append(runs_row)
+                block = {"kind": "table", "rows": rows}
+                if any(cell is not None for row in cell_runs for cell in row):
+                    block["cell_runs"] = cell_runs
+                blocks.append(block)
             elif node.tag == "pre":
                 code = next((child for child in node.children if child.tag == "code"), node)
                 lang = next((name[9:] for name in code.attrs.get("class", "").split() if name.startswith("language-")), "")
@@ -4700,7 +4726,22 @@ def blocks_to_markdown(blocks: list[dict[str, Any]]) -> str:
         elif kind == "quote":
             text = "\n".join("> " + line for line in words(block).split("\n"))
         elif kind == "table":
-            rows = [[str(cell).replace("\n", " ") for cell in row] for row in block["rows"]]
+            rows = block["rows"]
+            cell_runs = block.get("cell_runs")
+            if cell_runs is not None:
+                if (not isinstance(cell_runs, list) or len(cell_runs) != len(rows)
+                        or any(not isinstance(runs_row, list) or len(runs_row) != len(row)
+                               for row, runs_row in zip(rows, cell_runs))):
+                    raise ValueError("cell_runs must match table rows")
+                for row, runs_row in zip(rows, cell_runs):
+                    for cell, runs in zip(row, runs_row):
+                        if runs is not None and (not isinstance(runs, list)
+                                or any(not isinstance(run, dict) or not isinstance(run.get("text"), str) for run in runs)
+                                or "".join(run["text"] for run in runs) != cell):
+                            raise ValueError("cell runs must describe the same words as the table cell")
+                rows = [[words({"text": cell, "runs": runs}) for cell, runs in zip(row, runs_row)]
+                        for row, runs_row in zip(rows, cell_runs)]
+            rows = [[str(cell).replace("\n", " ") for cell in row] for row in rows]
             text = table(rows[0], rows[1:]).rstrip("\n")
         elif kind == "code":
             text = code_block(block["text"], block.get("lang", "")).rstrip("\n")
@@ -6115,6 +6156,47 @@ _INLINE_MATH: contextvars.ContextVar[Callable[[str], str | None] | None] = conte
 # $...$ on one line: nothing but the formula between the signs, no space just inside them, and no digit right after the
 # closing one ("$5 and $10" is two prices). \(...\) is the same formula with explicit ends.
 _INLINE_MATH_RE = re.compile(r"(?<![\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])|\\\((.+?)\\\)")
+# 🔗 linkify=True: GFM-style bare links, stdlib only (no linkify-it-py). Candidate first, then trim/validate.
+_LINKIFY: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_linkify", default=False)
+_LINKIFY_RE = re.compile(
+    r"(?<![A-Za-z0-9_@./-])(?:https?://|www\.)[^\s<>\"'、。・：；！？「」『』（）【】]+"
+    r"|(?<![A-Za-z0-9_.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+    re.IGNORECASE)
+_LINKIFY_TRAIL = "?!.,:*_~、。・：；！？"
+_LINKIFY_PAIRS = {")": "(", "]": "[", "}": "{"}
+
+
+def _linkify_trim(candidate: str) -> tuple[str, str] | None:
+    """(shown text, href) for one bare-link candidate, or None when it is not a link.
+
+    GFM autolink trimming: trailing punctuation and unmatched closing brackets
+    stay outside the link, as does a trailing ``&entity;``. ``www.`` gains
+    ``http://`` and an email ``mailto:`` in the href only."""
+    text = candidate
+    while text:
+        if text[-1] in _LINKIFY_TRAIL:
+            text = text[:-1]
+        elif text[-1] in _LINKIFY_PAIRS and text.count(text[-1]) > text.count(_LINKIFY_PAIRS[text[-1]]):
+            text = text[:-1]
+        elif (entity := re.search(r"&[A-Za-z][A-Za-z0-9]*;$", text)) and ";" not in text[:entity.start()].rsplit("/", 1)[-1]:
+            text = text[:entity.start()]
+        else:
+            break
+    lower = text.lower()
+    if "@" in text and "://" not in text:
+        local, _, domain = text.partition("@")
+        if not local or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+", domain):
+            return None
+        return text, "mailto:" + text
+    host = re.split(r"[/?#]", re.sub(r"^https?://", "", text, flags=re.I), 1)[0]
+    host = host.rpartition("@")[2].partition(":")[0]
+    if "." not in host or not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+", host):
+        return None
+    if lower.startswith("www."):
+        if len(host.split(".")) < 3:
+            return None
+        return text, "http://" + text
+    return (text, text) if "://" in text else None
 
 
 def _inline_math(match: re.Match[str], renderer: Callable[[str], str | None]) -> str | None:
@@ -6157,7 +6239,7 @@ _TABLE_ALIGN_CELL_RE = re.compile(r"^:?-+:?$")
 
 
 def _inline_settings(bracketed_spans: bool, inline_marks: bool, ruby: bool, inline_math: Any, units: Any,
-                     unit_si: Any = None) -> list[tuple[contextvars.ContextVar, Any]]:
+                     unit_si: Any = None, linkify: bool = False) -> list[tuple[contextvars.ContextVar, Any]]:
     """The options that change a line of text, the same for HTML and for the terminal."""
     for name, given in (("inline_math", inline_math), ("units", units), ("unit_si", unit_si)):
         if given is not None and not callable(given):
@@ -6165,12 +6247,12 @@ def _inline_settings(bracketed_spans: bool, inline_marks: bool, ruby: bool, inli
     if unit_si is not None and units is None:
         raise ValueError("unit_si requires units")
     return [(var, value) for var, value in ((_BRACKETED_SPANS, bracketed_spans), (_INLINE_MARKS, inline_marks), (_RUBY, _ruby_setting(ruby)),
-                                            (_INLINE_MATH, inline_math), (_UNITS, units), (_UNIT_SI, unit_si)) if value]
+                                            (_INLINE_MATH, inline_math), (_UNITS, units), (_UNIT_SI, unit_si), (_LINKIFY, linkify)) if value]
 
 
 def markdown_inline_to_html(text: str, *, links: bool = True, bracketed_spans: bool = False, inline_marks: bool = False, ruby: bool | Mapping[str, str] = False,
                             inline_math: Callable[[str], str | None] | None = None, units: Callable[[str], bool] | None = None,
-                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None) -> str:
+                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None, linkify: bool = False) -> str:
     """One line of text as inline HTML with no ``<p>`` around it: a table cell, a label, a list row of another owner's block.
 
     The options are those of :func:`markdown_to_html`; everything else is escaped. ``links=False`` keeps only the words
@@ -6179,7 +6261,7 @@ def markdown_inline_to_html(text: str, *, links: bool = True, bracketed_spans: b
     >>> markdown_inline_to_html("**5** [急ぎ]{red}", bracketed_spans=True)
     '<strong>5</strong> <span class="md-tone-danger">急ぎ</span>'
     """
-    tokens = [(var, var.set(value)) for var, value in _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si)]
+    tokens = [(var, var.set(value)) for var, value in _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si, linkify)]
     try:
         return _inline_html(text.replace("\x00", "\ufffd"), {}, [], set(), links=links)
     finally:
@@ -6189,13 +6271,13 @@ def markdown_inline_to_html(text: str, *, links: bool = True, bracketed_spans: b
 
 def markdown_inline_to_terminal(text: str, *, color: bool = True, bracketed_spans: bool = False, inline_marks: bool = False, ruby: bool | Mapping[str, str] = False,
                                 inline_math: Callable[[str], str | None] | None = None, units: Callable[[str], bool] | None = None,
-                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None) -> str:
+                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None, linkify: bool = False) -> str:
     """The terminal counterpart of :func:`markdown_inline_to_html`; ``color=False`` is the plain words.
 
     >>> markdown_inline_to_terminal("**5** [急ぎ]{red}", bracketed_spans=True, color=False)
     '5 急ぎ'
     """
-    tokens = [(var, var.set(value)) for var, value in _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si)]
+    tokens = [(var, var.set(value)) for var, value in _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si, linkify)]
     try:
         return _terminal_inline(_lite_inline(text, True), color)
     finally:
@@ -6211,7 +6293,8 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
                      link_label_escapes: bool = False,
                      inline_math: Callable[[str], str | None] | None = None,
                      units: Callable[[str], bool] | None = None,
-                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None) -> str:
+                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None,
+                     linkify: bool = False) -> str:
     """Conservatively convert a Markdown *subset* to HTML.
 
     Opt-in modes (all off by default; the default output is
@@ -6351,6 +6434,16 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
       ``image_figures=True`` as well, a ``Figure:`` line wins: the image becomes
       a numbered figure (its title stays the ``<img>`` title).
       ``caption_labels`` without ``captions=True`` raises ``ValueError``.
+    - ``linkify=True``: bare ``https://…`` / ``http://…`` /
+      ``www.example.com`` / ``name@example.com`` become links, GFM autolink
+      style (trailing punctuation and unmatched ``)`` / ``]`` stay outside;
+      ``www.`` gains ``http://`` and an email ``mailto:`` in the href only).
+      Standard library only: no markdown-it-py / linkify-it-py is involved, so
+      their version breaks cannot reach this. Code spans, links, images and
+      ``<…>`` autolinks are untouched; without the option a bare URL stays
+      literal, as before. The option also applies inside alert bodies and to
+      the Markdown runs of ``raw_html=True``, and the same option on
+      :func:`markdown_to_terminal` makes them OSC 8 hyperlinks there.
     - ``raw_html=True``: block-level HTML passes through as written (CommonMark
       HTML blocks: ``<script>`` / ``<style>`` / ``<pre>`` / ``<textarea>`` up to
       their closing tag, other block tags such as ``<div>`` / ``<p>`` /
@@ -6496,7 +6589,7 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
         raise ValueError("caption_labels requires captions=True")
     # One setting per option for the whole document: alert bodies and the Markdown runs between raw HTML blocks
     # render again under the same settings.
-    settings = _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si) + [
+    settings = _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si, linkify) + [
         (var, True) for var, on in ((_LINK_LABEL_ESCAPES, link_label_escapes), (_IMAGE_FIGURES, image_figures),
                                     (_TABLE_ALIGNMENT, table_alignment), (_DEFINITION_LISTS, definition_lists)) if on]
     if captions:
@@ -6578,6 +6671,18 @@ def _inline_html(text: str, footnote_defs: dict[str, str], footnote_order: list[
         text,
     )
     text = _FOOTNOTE_REF_RE.sub(replace_footnote, text)
+    if links and _LINKIFY.get():
+        def bare_link(match: re.Match[str]) -> str:
+            found = _linkify_trim(match.group(0))
+            if found is None:
+                return match.group(0)
+            shown, href = found
+            safe = _sanitize_url_scheme(href)
+            link = (f'<a href="{html_module.escape(safe, quote=True)}">{_escape_html_text(shown)}</a>'
+                    if safe else _escape_html_text(shown))
+            return stash(link) + match.group(0)[len(shown):]
+        text = "".join(part if index % 2 else _LINKIFY_RE.sub(bare_link, part)
+                       for index, part in enumerate(_PLACEHOLDER_SPLIT_RE.split(text)))
     math = _INLINE_MATH.get()
     if math is not None:   # ∑ after code spans, links and images are set aside: a $ inside them is theirs
         def draw(match: re.Match[str]) -> str:
@@ -7302,7 +7407,14 @@ _SPAN_STYLESHEET = ("".join(f"{rule} {{ --md-tone: {light}; }}\n" for rule, (lig
 .md-underline { text-decoration: underline; text-underline-offset: 0.2em; }
 .md-large { font-size: 1.25em; }
 .md-small { font-size: 0.85em; }
-.md-marker { background: color-mix(in srgb, var(--md-tone, #e3b341) 30%, transparent); color: inherit; padding: 0 0.15em; border-radius: 0.2em; }
+/* Keep a nested unit or tone legible on a highlight as well as on the page. */
+mark, .md-marker {
+  background: rgba(227, 179, 65, 0.10);
+  background: color-mix(in srgb, var(--md-tone, #e3b341) 10%, transparent);
+  color: inherit;
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+}
 .md-badge {
   display: inline-block;
   max-width: 100%;
@@ -7320,11 +7432,13 @@ _SPAN_STYLESHEET = ("".join(f"{rule} {{ --md-tone: {light}; }}\n" for rule, (lig
 def span_stylesheet() -> str:
     """Return compact CSS for the spans of ``markdown_to_html(bracketed_spans=True)`` and the units of ``units=``.
 
-    One color per tone (six) and one more hue for units, each a pair chosen by ``light-dark()``: the used
+    Also styles ``<mark>`` from ``inline_marks=True``. One color per tone (six) and one more hue for units,
+    each a pair chosen by ``light-dark()``: the used
     ``color-scheme`` decides, so a dark page declares ``color-scheme: dark`` (or sets it on a part). A color sets only
     the color; ``bold`` and the other looks are words of their own. ``marker`` tints the ground in the tone and keeps the
-    text's color. Badges are pills that wrap long labels. Static, no external URLs, and not part of
-    ``default_stylesheet()``: embed it only when the HTML has a ``class="md-…"`` span::
+    text's color. The tint stays light enough for nested unit and tone colors; ``==text==`` uses the same highlight.
+    Badges are pills that wrap long labels. Static, no external URLs, and not part of
+    ``default_stylesheet()``: embed it when the HTML has a ``class="md-…"`` span or a ``<mark>``::
 
         <style>{span_stylesheet()}</style>
     """
@@ -7690,6 +7804,8 @@ def _lite_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
         added.append(("ruby", _RUBY.get()[0]))
     if _INLINE_MARKS.get():
         added.extend((tag, pattern) for pattern, tag in _INLINE_MARK_RES)
+    if _LINKIFY.get():
+        added.append(("linkify", _LINKIFY_RE))
     return (*added, *_LITE_INLINE_PATTERNS)
 
 
@@ -7797,6 +7913,16 @@ def _lite_inline(text: str, rich: bool = False) -> list[tuple[Any, ...]]:
                 tokens.append(("text", match.group(0)))
             elif kind == "autolink":
                 tokens.append(("link", [("text", match.group(1))], match.group(1)))
+            elif kind == "linkify":
+                found = _linkify_trim(match.group(0))
+                if found is None:
+                    buffer.append(match.group(0))
+                else:
+                    shown, href = found
+                    tokens.append(("link", [("text", shown)], href))
+                    index = match.start() + len(shown)
+                    matched = True
+                    break
             else:
                 inner = next(group for group in match.groups() if group is not None)
                 tokens.append((kind, _lite_inline(inner, rich)))
@@ -8089,7 +8215,8 @@ def _man_inline(tokens: list[tuple[Any, ...]], font: str = "R") -> str:
         elif kind == "link":
             label = _man_inline(token[1], font)
             url = _man_escape(token[2])
-            parts.append(label if _lite_plain(token[1]) == token[2] else f"{label} <{url}>")
+            shown = _lite_plain(token[1])
+            parts.append(label if token[2] in (shown, "http://" + shown, "mailto:" + shown) else f"{label} <{url}>")
         elif kind == "image":
             parts.append(f"[{_man_escape(token[1])}] <{_man_escape(token[2])}>")
     return "".join(parts)
@@ -8314,7 +8441,8 @@ def _terminal_inline(
             url = _terminal_clean(token[2])
             if color:
                 label = f"\x1b]8;;{url}\x1b\\{_terminal_sgr(label, '4;' + _TERMINAL_ALERT_SGR['NOTE'], True)}\x1b]8;;\x1b\\"
-            parts.append(label if _lite_plain(token[1]) == token[2] else f"{label} <{url}>")
+            shown = _lite_plain(token[1])
+            parts.append(label if token[2] in (shown, "http://" + shown, "mailto:" + shown) else f"{label} <{url}>")
         elif kind == "image":
             alt = _terminal_clean(token[1])
             parts.append(f"[🖼 {alt}]" if alt else "[🖼]")
@@ -8363,7 +8491,7 @@ def markdown_to_terminal(content: str, *, color: bool = True, width: int = 80,
                          fence_renderers: Mapping[str, Callable[[str], str]] | None = None,
                          inline_math: Callable[[str], str | None] | None = None, bracketed_spans: bool = False,
                          inline_marks: bool = False, ruby: bool | Mapping[str, str] = False, units: Callable[[str], bool] | None = None,
-                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None) -> str:
+                     unit_si: Callable[[str, str | None, str | None], str | None] | None = None, linkify: bool = False) -> str:
     """Render the Markdown lite subset for a rich terminal (one-way).
 
     The terminal counterpart of ``markdown_to_html``: headings get ANSI
@@ -8396,7 +8524,7 @@ def markdown_to_terminal(content: str, *, color: bool = True, width: int = 80,
     (``$...$`` or ``\\(...\\)``); where it returns ``None`` or refuses with
     ``ValueError``, the built-in approximation above applies.
 
-    ``bracketed_spans``, ``inline_marks``, ``ruby`` and ``units`` are the options of :func:`markdown_to_html`, so one
+    ``bracketed_spans``, ``inline_marks``, ``ruby``, ``units`` and ``linkify`` are the options of :func:`markdown_to_html`, so one
     source reads the same in both: a color word is its ANSI color, ``bold`` / ``underline`` their attribute, a badge a
     reversed label (``[label]`` without color), ``==x==`` reversed, ``++Ctrl++`` ``[Ctrl]``, ``x^2^`` ``x²``,
     ``{漢字|かんじ}`` ``漢字(かんじ)`` and a unit bold teal. ``large`` and ``small`` have no terminal form.
@@ -8419,7 +8547,7 @@ def markdown_to_terminal(content: str, *, color: bool = True, width: int = 80,
         if (not isinstance(language, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", language)
                 or not callable(renderer)):
             raise ValueError("fence_renderers requires language names and callable renderers")
-    settings = _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si)
+    settings = _inline_settings(bracketed_spans, inline_marks, ruby, inline_math, units, unit_si, linkify)
     kept, defs = _collect_footnote_definitions(content.splitlines(), [])
     footnotes: dict[str, Any] = {"defs": defs, "order": []}
     tokens = [(var, var.set(value)) for var, value in settings]

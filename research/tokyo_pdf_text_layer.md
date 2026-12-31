@@ -1669,3 +1669,49 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-elderly-independent-home-renovation,練馬区 高齢者自立支援住宅改修給付申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/yobo_kaishu.files/2704jiritusinseisyo.pdf",87afcbddf5eeddf97809662c1f3154db95c5410eea9299b0ed472079f7e64e3e,130217,1,850,100,251,0,0,424893,27554,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
 ```
 
+
+
+## 2027-01-01 01:15 JST 巡回 — 練馬区 住宅改修の工事計画・補聴器・見守りICT助成
+
+練馬区公式の住宅改修予防給付（2026年3月18日更新）、高齢者聞こえのコミュニケーション支援事業（2024年9月18日更新、現行掲載の令和7年4月申請書）、見守りICT機器導入費用助成（2026年12月1日更新）の現行PDFリンクから工事計画書、補聴器購入費用助成申請書、ICT助成申請兼請求書（高齢者用・障害者用の別様式）及び委任状の5原本を取得した。原本9頁をローカル表示で確認し、すべて未記入用である。計画書背面は図面欄、補聴器申請背面は検査結果の貼付欄、ICT申請背面は添付書類欄であり、未記入の原本頁として計測した。別リンクの記入見本・チラシ・事業者の外部資料・旧制度様式は登録しない。区の処理欄、医師意見欄、代理人欄及び申請者欄を区別し、工事前申請・医師意見・代理委任等の要件は公式案内で確認する。
+
+原PDF 554,817 B（原本9頁・未記入9頁）、抽出文字3,372、スパン464、get_drawings辞書620、rawdict画像ブロック0、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 1,481,758 B → zlib9 99,547 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。画像/OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録337原本のID・URL・SHA256と重複なし、累計342原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録として原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T01:18:45+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/yobo_kaishu.html"
+source_title: 練馬区 自立支援住宅改修給付　予防給付
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-renovation-prevention-plan,練馬区 高齢者自立支援住宅改修給付工事計画書（予防給付）,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/yobo_kaishu.files/2704jiritukeikakusyo.pdf",44740748f286dcccf1202625dc3e410c3edf0878d452fe9d0a5d5e183a478b15,84027,2,476,99,2,0,0,181176,13450,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T01:18:45+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/20210419134246065.html"
+source_title: 練馬区 高齢者聞こえのコミュニケーション支援事業（補聴器購入費用助成）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-hearing-aid-grant,練馬区 高齢者聞こえのコミュニケーション支援事業 補聴器購入費用助成申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/20210419134246065.files/R70401sinseisyo.pdf",d24b5b4c364b1d2860df61e766df08329eb1e7b61ad27c0b92dd9c413e340c87,178704,2,797,66,33,0,0,253579,21234,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T01:18:45+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/mimamoriict.html"
+source_title: 練馬区 見守りICT機器導入費用の助成
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-monitoring-ict-grant,練馬区 見守りICT機器導入費用助成事業申請書兼請求書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/mimamoriict.files/040328.pdf",40e649cbaee23a27b4d952e782e217accdcb33a3c9865ba4d757eaaa3a017c05,115543,2,761,123,286,0,0,435561,27425,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+  nerima-monitoring-ict-disability-grant,練馬区 見守りICT機器導入費用助成事業申請書兼請求書（障害者用）,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/mimamoriict.files/Shougaisinnsei.pdf",1d01f266d5459e527c32e5594a1da8a8b8cb914538ba93227f4352e9adcc611a,123897,2,810,126,299,0,0,457015,29061,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+  nerima-monitoring-ict-proxy,練馬区 見守りICT機器導入費用助成委任状,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/mimamoriict.files/ininjou.pdf",098aa89c98231f0df9bcebb17b77b183eed9494c9012f442c2ee64a9ba3ea3bf,52646,1,528,50,0,0,0,154427,8377,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+

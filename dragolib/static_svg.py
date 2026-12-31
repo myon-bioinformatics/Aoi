@@ -868,11 +868,23 @@ def _axis_label_metrics(axis: _Axis, base_size: float, horizontal: bool):
     title = spec.get('title', {})
     title = title if isinstance(title, dict) else {'text': title}
     title_size = (title.get('font') or {}).get('size') or 14
+    title_half = title_size / 2
     if title.get('standoff') is not None:
-        title_offset = gap + extent + max(0, title['standoff']) + title_size / 2
+        title_offset = gap + extent + max(0, title['standoff']) + title_half
+        if horizontal and _title(spec) and texts:
+            # SVG middle-baseline positioning uses em size, but fallback fonts
+            # can have a 1.5em glyph box (13px ticks measured 19px in Chromium).
+            # A level tick's centre is half an em from the nominal edge:
+            # 0.5em + 0.75em outward plus rounding room. A rotated tick needs
+            # the full glyph box. Keep the requested gap when sufficient.
+            glyph_height = height + size * (0.5 if angle else 0.3)
+            glyph_extent = abs(math.sin(angle)) * width + abs(math.cos(angle)) * glyph_height
+            title_half = title_size * (0.75 + 0.65 * (len(_lines(_title(spec))) - 1))
+            title_offset = max(title_offset, gap + glyph_extent + 2 + title_half)
+            extent = glyph_extent
     else:  # no authored spacing: exactly the previous layout
         title_offset = gap + (26 if horizontal else width + 18)
-    outward = max(gap + extent, title_offset + title_size / 2 if _title(spec) else 0)
+    outward = max(gap + extent, title_offset + title_half if _title(spec) else 0)
     return gap, size, title_size, title_offset, outward, width, height, ticks
 
 
@@ -905,6 +917,7 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
         normal = spacing_margin('normal')
         chosen = {k: max(16, old[k] + chosen[k] - normal[k]) for k in chosen}
     baseline = dict(chosen)
+    normal_title_adjusted = False
     cartesian = not any(t.get('type') in ('pie', 'sankey') for t in out.get('data', ()))
     if cartesian:
         # Plotly's native automargin is a second guard when its real font metrics differ.
@@ -935,6 +948,25 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
             if axis.spec.get('visible') is False:
                 continue
             gap, tick_size, title_size, offset, outward, width, height, _ticks_ = _axis_label_metrics(axis, size, horizontal)
+            if spacing == 'normal' and horizontal and _title(axis.spec):
+                title = axis.spec.get('title', {})
+                title = dict(title) if isinstance(title, dict) else {'text': title}
+                if title.get('standoff') is None and _ticks_:
+                    angle = math.radians(axis.spec.get('tickangle') or 0)
+                    extent = abs(math.sin(angle)) * width + abs(math.cos(angle)) * height
+                    # Preserve the ordinary nominal offset where it already
+                    # clears the glyph boxes. Explicit normal uses the same
+                    # measured safeguard as narrow when it does not.
+                    title['standoff'] = max(0, offset - gap - extent - title_size / 2)
+                    previous = axis.spec.get('title')
+                    axis.spec['title'] = title
+                    measured = _axis_label_metrics(axis, size, horizontal)
+                    if measured[3] > offset:
+                        layout[_axis_key(ref)]['title'] = title
+                        gap, tick_size, title_size, offset, outward, width, height, _ticks_ = measured
+                        normal_title_adjusted = True
+                    else:
+                        axis.spec['title'] = previous
             if horizontal:
                 side = 't' if axis.spec.get('side') == 'top' else 'b'
                 chosen[side] = max(chosen[side], math.ceil(outward + 8))
@@ -971,8 +1003,8 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
             label = title.get('text', '') if isinstance(title, dict) else title
             size = layout.get('font', {}).get('size', 12)
             chosen['r'] = max(chosen['r'], math.ceil(_text_width(label, size) + 20 - 64))
-    if spacing == 'normal' and chosen == baseline:
-        return spec  # unqualified normal geometry and spec bytes are unchanged
+    if spacing == 'normal' and chosen == baseline and not normal_title_adjusted:
+        return spec  # sufficient explicit normal geometry stays unchanged
     fig = Figure(out)
     side = dict(chosen)
     _reserve_plot_space(fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))

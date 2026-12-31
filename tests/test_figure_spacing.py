@@ -33,7 +33,11 @@ class FigureSpacingTests(unittest.TestCase):
         self.assertEqual(figure_spacing_options(), ("narrow", "normal", "wide"))
         views = [figure_spacing(spec, option) for option in figure_spacing_options()]
         self.assertEqual(spec, original)
-        self.assertEqual(views[1], original)
+        # Unqualified rendering stays byte-stable; an explicitly selected
+        # normal preset may add the necessary horizontal glyph-box guard.
+        self.assertEqual(figure_svg(spec), figure_svg(original))
+        self.assertEqual(views[1]["data"], original["data"])
+        self.assertGreaterEqual(views[1]["layout"]["xaxis"]["title"]["standoff"], 0)
         self.assertGreater(plot_area(views[0]), plot_area(views[1]))
         self.assertGreater(plot_area(views[1]), plot_area(views[2]))
         for view in views:
@@ -45,6 +49,27 @@ class FigureSpacingTests(unittest.TestCase):
         self.assertEqual(views[0]["layout"]["xaxis"]["title"]["font"]["size"], 12)
         self.assertLess(views[0]["layout"]["xaxis"]["title"]["standoff"],
                         views[2]["layout"]["xaxis"]["title"]["standoff"])
+
+    def test_horizontal_presets_reserve_fallback_glyph_boxes(self):
+        args = dict(labels=["東京都の長い日本語の申請名称", "短い比較対象"],
+                    values=[101325, 448], orientation="h", title="行政申請の比較",
+                    x_title="圧力 (Pa)", y_title="申請名称", value_suffix=" Pa")
+        for spacing in figure_spacing_options():
+            with self.subTest(spacing=spacing):
+                spec = figure_fence_spec(body("bar", spacing=spacing, **args))
+                if spacing == "narrow":
+                    self.assertEqual(spec["layout"]["xaxis"]["title"]["standoff"], 4)
+                root = ET.fromstring(figure_svg(spec))
+                texts = [node for node in root.iter() if node.tag.endswith("text")]
+                title = next(t for t in texts if t.text == "圧力 (Pa)")
+                tick = next(t for t in texts if t.text == "60000")
+                # Measure nominal coordinates against a 1.5em fallback-font glyph box
+                # (formal Chromium produced 19px/20px at 13px/14px font sizes).
+                tick_bottom = float(tick.get("y")) + 0.75 * float(tick.get("font-size"))
+                title_top = float(title.get("y")) - 0.75 * float(title.get("font-size"))
+                self.assertGreaterEqual(title_top - tick_bottom, 2)
+                self.assertLessEqual(float(title.get("y")) + 0.75 * float(title.get("font-size")), 500)
+                self.assertEqual([t["x"] for t in spec["data"] if t["type"] == "bar"], [[101325, 448]])
 
     def test_authored_margin_and_label_size_are_not_overwritten(self):
         spec = series_figure([0, 1], [1, 2], x_title="時間", y_title="量")
@@ -63,6 +88,7 @@ class FigureSpacingTests(unittest.TestCase):
     def test_native_toon_override_and_terminal_projections(self):
         args = dict(x=[0, 1], y=[2, 3], title="観測", x_title="時間", y_title="量")
         unqualified = body("series", **args)
+        self.assertEqual(figure_fence_spec(unqualified), series_figure(**args))
         narrow = figure_fence_spec(unqualified, spacing="narrow")
         self.assertEqual(narrow, figure_fence_spec(body("series", spacing="narrow", **args), spacing="wide"))
         for option in figure_spacing_options():
@@ -73,8 +99,9 @@ class FigureSpacingTests(unittest.TestCase):
             self.assertIn(f'data-figure-spacing="{option}" data-figure-spacing-explicit="true"', figure_fence_html(source))
         self.assertIn('data-figure-spacing="narrow"', figure_fence_html(unqualified, spacing="narrow"))
         self.assertNotIn("data-figure-spacing-explicit", figure_fence_html(unqualified, spacing="narrow"))
-        self.assertEqual(figure_fence_spec(body("series", spacing="normal", **args), spacing="narrow"),
-                         figure_fence_spec(unqualified))
+        explicit_normal = figure_fence_spec(body("series", spacing="normal", **args), spacing="narrow")
+        self.assertEqual(explicit_normal, figure_fence_spec(body("series", spacing="normal", **args)))
+        self.assertEqual(explicit_normal["data"], figure_fence_spec(unqualified)["data"])
         for invalid in ("red", 0, None, []):
             with self.assertRaises(ValueError):
                 figure_fence_spec(json.dumps({"kind": "series", "args": {**args, "spacing": invalid}}))

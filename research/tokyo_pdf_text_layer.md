@@ -1062,3 +1062,21 @@ reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   setagaya-pregnancy-notice,世田谷区 妊娠届出書及びアンケート,"https://www.city.setagaya.lg.jp/documents/1185/1.pdf",8ed09e2c31f19bd6ba1861a214b1258194813d2aa6afa8f6ce154d8a7a17a3ac,228618,2,1731,227,498,0,0,804787,55505,true,"reference-only; visually verified blank submission and integral printed instructions; no full text or geometry distributed; compare visible information before use; page 2 is office-only, not applicant input"
 ```
+
+## 2026-12-31 11:15 JST 巡回 — 世田谷区 国民健康保険の資格確認書等交付申請
+
+[世田谷区公式・資格確認書等の交付等申請](https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/291.html) に掲載された空欄申請様式1原本。第1頁を観測し、第2頁の記入見本は抽出対象外。職員記入欄は申請者の入力項目にしない。申請条件・必要書類・手続方法は最新の公式案内を参照する。
+
+原PDF 306,886 B、空欄1頁の抽出文字915、スパン116、描画辞書13、画像ブロック3除外、置換文字0。固定Ironmate TOON 418,325 B → zlib9 35,258 B。抽出構造・TOONバイトの往復と圧縮復元は完全一致。取得済み原本SHA256の重複はない。画像領域・文字情報の網羅性と受理可否は未確認。 [世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い、原本・全文・座標・画像は再配布せず、公式参照と測定記録だけを追加する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T11:15:00+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02060/online_tetsuzuki/291.html"
+source_title: 世田谷区 国民健康保険の資格確認書等交付申請
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-national-health-qualification,世田谷区 資格確認書等交付等申請書,"https://www.city.setagaya.lg.jp/documents/291/saikouhu.pdf",8759d340ea2cdd3b13c4bfb77e33ce45face9e24f273a1b0a8b1f5d5bb8e0ac3,306886,2,915,116,13,3,0,418325,35258,true,"reference-only; page 1 blank submission; page 2 filled example excluded; office-only section not applicant input; no full text or geometry distributed"
+```

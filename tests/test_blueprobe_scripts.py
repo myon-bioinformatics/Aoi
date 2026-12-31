@@ -369,3 +369,32 @@ def test_hygiene_compare_reports_counter_deltas_and_increases():
     same = blueprobe.compare_hygiene(before, before)
     assert same["increased"] == [] and all(row["delta"] == 0 for row in same["counters"].values())
     assert blueprobe.hygiene.compare is blueprobe.compare_hygiene
+
+
+def test_hygiene_cli_comparison_option_is_not_silently_ignored(tmp_path):
+    before = tmp_path / "before.html"
+    after = tmp_path / "after.html"
+    before.write_text('<button type="button">x</button>', encoding="utf-8")
+    after.write_text('<button onclick="go()">x</button>', encoding="utf-8")
+    command = [sys.executable, "-S", str(ROOT / "blueprobe.py")]
+    for args in (
+        ["references", str(after)],
+        ["structure", str(before), str(after)],
+        ["assets", str(after), "--url", "https://example.test/"],
+        ["scripts", str(after)],
+        ["hygiene", str(after), "--part", "css"],
+    ):
+        result = subprocess.run(
+            [*command, *args, "--against", str(before)],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        assert result.returncode == 2, (args, result.stdout, result.stderr)
+        assert "--against" in result.stderr
+        assert not result.stdout
+    result = subprocess.run(
+        [*command, "hygiene", str(after), "--against", str(before)],
+        capture_output=True, text=True, timeout=15, check=True,
+    )
+    assert json.loads(result.stdout) == blueprobe.compare_hygiene(
+        before.read_text(encoding="utf-8"), after.read_text(encoding="utf-8")
+    )

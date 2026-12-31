@@ -19,6 +19,7 @@ look-at camera pose, and perspective projection / unprojection.
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass
 
 Vec3 = tuple[float, float, float]
@@ -72,10 +73,27 @@ def _norm(a: Vec3) -> float:
     return math.sqrt(_dot(a, a))
 
 
+# Squaring smaller lengths can yield subnormal results (or zero). Retain the
+# ordinary arithmetic exactly, but scale before squaring outside that range.
+_MIN_SAFE_NORM = math.sqrt(sys.float_info.min)
+
+
+def _scaled_unit(values: tuple[float, ...], name: str) -> tuple[float, ...]:
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(f"{name} must be finite")
+    scale = max(abs(v) for v in values)
+    if scale == 0.0:
+        raise ValueError(f"{name} must be non-zero")
+    scaled = tuple(v / scale for v in values)
+    length = math.hypot(*scaled)
+    return tuple(v / length for v in scaled)
+
+
 def _unit(a: Vec3, name: str) -> Vec3:
     length = _norm(a)
-    if length == 0.0:
-        raise ValueError(f"{name} must be non-zero")
+    if not math.isfinite(length) or length < _MIN_SAFE_NORM:
+        x, y, z = _scaled_unit(a, name)
+        return (x, y, z)
     return (a[0] / length, a[1] / length, a[2] / length)
 
 
@@ -123,8 +141,9 @@ def identity_pose() -> RigidTransform:
 def quaternion_normalize(q: Quat) -> Quat:
     w, x, y, z = _quat(q)
     length = math.sqrt(w * w + x * x + y * y + z * z)
-    if length == 0.0:
-        raise ValueError("quaternion must be non-zero")
+    if not math.isfinite(length) or length < _MIN_SAFE_NORM:
+        w, x, y, z = _scaled_unit((w, x, y, z), "quaternion")
+        return (w, x, y, z)
     return (w / length, x / length, y / length, z / length)
 
 

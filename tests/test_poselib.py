@@ -21,6 +21,7 @@ from poselib import (
     project_point,
     project_world_point,
     quaternion_from_axis_angle,
+    quaternion_normalize,
     quaternion_slerp,
     quaternion_to_matrix,
     relative_pose,
@@ -81,6 +82,40 @@ class PoseTests(unittest.TestCase):
         self.assertEqual(quaternion_to_matrix(scaled), quaternion_to_matrix(q))
         pose = pose_from_quaternion(q, (1.0, 2.0, 3.0))
         self.assertVecAlmostEqual(apply_to_point(pose, (1.0, 0.0, 0.0)), (1.0, 3.0, 3.0))
+
+    def test_normalization_is_scale_invariant_for_extreme_finite_inputs(self):
+        for scale in (1e308, 1e-155, 1e-300, math.ulp(0.0)):
+            with self.subTest(scale=scale):
+                want = 1.0 / math.sqrt(2.0)
+                q = quaternion_normalize((scale, -scale, 0.0, 0.0))
+                self.assertVecAlmostEqual(q, (want, -want, 0.0, 0.0))
+                self.assertAlmostEqual(math.hypot(*q), 1.0)
+                pose = pose_from_axis_angle((scale, 0.0, 0.0), math.pi / 2.0)
+                self.assertVecAlmostEqual(apply_to_direction(pose, (0.0, 1.0, 0.0)),
+                                          (0.0, 0.0, 1.0))
+                self.assertVecAlmostEqual(apply_to_direction(pose_from_quaternion(q), (0.0, 1.0, 0.0)),
+                                          (0.0, 0.0, -1.0))
+        for q in ((0.0, 0.0, 0.0, 0.0), (math.nan, 1.0, 0.0, 0.0), (math.inf, 1.0, 0.0, 0.0)):
+            with self.subTest(q=q), self.assertRaises(ValueError):
+                quaternion_normalize(q)
+        for axis in ((0.0, 0.0, 0.0), (math.nan, 0.0, 0.0), (math.inf, 0.0, 0.0)):
+            with self.subTest(axis=axis), self.assertRaises(ValueError):
+                quaternion_from_axis_angle(axis, math.pi / 2.0)
+        with self.assertRaises(ValueError):
+            look_at((-1e308, 0.0, 0.0), (1e308, 0.0, 0.0))
+
+    def test_ordinary_normalization_keeps_existing_arithmetic_exact(self):
+        for q in ((1.0, -2.0, 3.0, -4.0), (0.0, 0.2, 0.3, 0.4), (2.0, 0.0, 0.0, 0.0)):
+            w, x, y, z = q
+            length = math.sqrt(w*w + x*x + y*y + z*z)
+            self.assertEqual(quaternion_normalize(q), tuple(v/length for v in q))
+        for axis in ((1.0, 2.0, 3.0), (0.01, -0.2, 0.4), (0.0, 0.0, 3.0)):
+            x, y, z = axis
+            length = math.sqrt(x*x + y*y + z*z)
+            half = 0.35
+            sine = math.sin(half)
+            self.assertEqual(quaternion_from_axis_angle(axis, 0.7),
+                             (math.cos(half), (x/length)*sine, (y/length)*sine, (z/length)*sine))
 
     def test_slerp_midpoint_and_short_arc(self):
         q0 = quaternion_from_axis_angle((0.0, 0.0, 1.0), 0.0)

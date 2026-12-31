@@ -882,8 +882,8 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     helper = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     resolve = _workflow_job(text, "resolve-vendor")
-    assert "\n    needs:" not in resolve and "needs." not in resolve
-    assert all("needs: [changes, resolve-vendor]" in _workflow_job(text, job) for job in ("test", "polars-min"))
+    assert "needs: [follow-main]" in resolve
+    assert all("needs: [changes, resolve-vendor, follow-main]" in _workflow_job(text, job) for job in ("test", "polars-min"))
     assert "python nagoyaction.py localci resolve --github-output" in resolve
     assert "sha: ${{ steps.resolve.outputs.sha }}" in resolve
     assert "AOI_REPOSITORY_ID" not in resolve
@@ -924,7 +924,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "erroroadrunner" not in local_job.split("      - name: Run local CI (skip pytest)\n", 1)[1]
     assert "AOI_REF_INPUT:" not in text
     parity = _workflow_job(text, "python-result-parity")
-    assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
+    assert "github.event_name != 'schedule'" in parity
     assert '"script":"nagoyaction.py","args":["linkcheck","--json"]' in parity
     assert "compare-python-results@main" in parity
     assert "workflow_dispatch:" not in text
@@ -954,6 +954,24 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     # JUnit and sentinel observation in test, budget evidence in local-ci.
     assert upload == ["cf430e030ddbb5b0abf93d22962f4752f3646cd9"] * 3
 
+
+
+def test_daily_checks_bind_to_the_verified_follow_main_candidate():
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for name in ("python-result-parity", "rfp-contract", "real-local-forge",
+                 "resolve-vendor", "test", "polars-min", "local-ci"):
+        job = _workflow_job(text, name)
+        assert "follow-main]" in job
+        assert "needs.follow-main.result == 'success'" in job
+        assert "github.event_name != 'schedule'" in job
+        assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
+        assert "Verify scheduled checkout tree" in job
+        assert "scheduled-checkout@main" in job
+        assert "tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}" in job
+    collector = _workflow_job(text, "failure-identity")
+    assert "follow-main]" in collector
+    assert "github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha" in collector
+    assert "needs.follow-main.result == 'success'" in collector
 
 
 def test_polars_comparison_keeps_real_oracle_without_unused_dependencies():

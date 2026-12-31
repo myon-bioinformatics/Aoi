@@ -1420,3 +1420,36 @@ forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-care-hardship-income-assets-r8,練馬区 収入および預貯金等申告書（令和8年度用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.files/20260601shuunyuusinnkokusho.pdf",5f174a2c498ba5e54a5f2b80489492454f0f443f60d16347038ed52647814565,89415,1,510,87,54,0,0,211024,16666,true,"reference-only; mandatory attachment, prior-year R7 income and current deposits; supporting evidence required; no full text or geometry distributed"
   nerima-care-hardship-assets-support-r8,練馬区 資産および扶養の有無に関する申告書（令和8年度用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/konnansha.files/20260601sisannsikokushoexcel.pdf",7eba55f5d83a9df3aaa6f4581cc9e903e2847601622d945831090d4566c84e59,59620,1,250,17,4,0,0,74645,7735,true,"reference-only; mandatory separate declaration; no full text or geometry distributed"
 ```
+
+## 2026-12-31 19:15 JST 巡回 — 練馬区 子ども医療証・医療助成費支給
+
+練馬区公式「子ども医療費助成の申請書類」（2025年10月1日更新）および「子ども医療助成費（マル乳・マル子・マル青）の払い戻し（償還払い）申請」（2026年8月1日更新）の現行PDF添付から、新規交付・マル青別居監護・再交付・変更消滅・償還払いの5原本を取得した。2025年9月30日までの転入者向けの経過措置用申立書は収集対象外とした。変更消滅届は全5頁の第1頁のみが未記入、残り4頁は記入例、償還払い請求書も全2頁の第1頁のみ未記入で、第2頁は記入例である。記入例の文字・座標は保存せず計測から除外した。マル青別居監護は対象を限定する付属申立書であり、新規交付そのものではない。区の処理欄は申請者入力対象と区別する。受付条件・提出物・期限は公式案内で確認する。
+
+原PDF 858,130 B（10頁）、観測未記入5頁、文字2,670、スパン446、描画辞書796、rawdict画像ブロック0、置換文字0。固定Ironmate TOON 1,384,525 B → zlib9 104,793 B、5/5抽出構造・TOONバイト・圧縮復元完全一致。rawdict画像ブロック0であっても実配置画像は新規交付14箇所、別居監護2箇所（get_image_info）あり、画像部分・文字の完全性・選択肢・注意事項・OCR・印刷再現・提出適否は未検証。既登録307原本とID・URL・SHAの重複なし、累計312原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止し、リンク元URLの連絡を求める。原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・計測値のみ公開する。連絡は未実施。世田谷区の国保脱退届とさくら証の版不整合は引き続き保留。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T19:16:36+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shussan/download.html"
+source_title: 練馬区 子ども医療費助成の申請書類
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-child-medical-certificate-issue,練馬区 子ども医療証交付申請書,"https://www.city.nerima.tokyo.jp/dl/shussan/download.files/kodomo_koufu_r7.10.pdf",71899d2b71739e9633ae373061cd48e3bfae2f753cf2e1f5161f4e92b8c5bf80,206136,1,672,107,71,0,0,288923,23271,true,"reference-only; current blank new issue form from R7 October; 14 placed images outside native rawdict; no full text or geometry distributed"
+  nerima-child-medical-separate-care,練馬区 マル青医療証 別居監護申立書,"https://www.city.nerima.tokyo.jp/dl/shussan/download.files/ao_bekkyokango_5.pdf",9e7786c3639e9de5e353c753fc9a65d6fdf9e808fb11cc2fab9bc4de3f906ba5,61883,1,330,34,18,0,0,110295,10757,true,"reference-only; blank statement for separated child and guardian; not initial issue; 2 placed images; no full text or geometry distributed"
+  nerima-child-medical-certificate-reissue,練馬区 子ども医療証再交付申請書,"https://www.city.nerima.tokyo.jp/dl/shussan/download.files/kodomo_saikoufu_5.pdf",ee92ab0957b6d6f7b0353a4172b1c794bfa75fed02cfa94b8f112f7a9dd58ef1,107616,1,293,56,120,0,0,173021,12581,true,"reference-only; blank reissue form; not initial issue; no full text or geometry distributed"
+  nerima-child-medical-certificate-change,練馬区 子ども医療証交付申請事項変更・消滅届,"https://www.city.nerima.tokyo.jp/dl/shussan/download.files/kodomo_henkou_5_.pdf",4e34bbc3f258d2025cbf4875b4720d6162bcc783199010b2cbc4fafbaca193b8,236369,1,614,148,184,0,0,346483,24490,true,"reference-only; original 5 pages; measured blank p1 only; filled examples pp2-5 excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T19:16:36+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/kosodatekyoiku/kodomo/teateiryo/shinsei.html"
+source_title: 練馬区 子ども医療助成費の払い戻し（償還払い）申請
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-child-medical-reimbursement,練馬区 子ども医療助成費支給申請兼請求書,"https://www.city.nerima.tokyo.jp/kosodatekyoiku/kodomo/teateiryo/shinsei.files/kodomo_haraimodoshi_5_2.pdf",5f942cdc82d084934bed4e190d41a64a6ade06b4a3011ad9c2d9e8774783d85b,246126,1,761,101,403,0,0,465803,33694,true,"reference-only; original 2 pages; measured blank p1 only; filled example p2 excluded; office fields distinguished; no full text or geometry distributed"
+```

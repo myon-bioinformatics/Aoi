@@ -1938,3 +1938,26 @@ reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   nerima-care-address-exception-notice,練馬区 介護保険住所地特例適用・変更・終了届,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/shinsei.files/0409.pdf",07111a0ece850479bb1b1c023f557bd5707c0adda96e67d554cb07ea618216e9,33603,1,593,152,455,742,0,645756,31744,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 07:15 JST 巡回 — 練馬区 介護保険住宅改修費（償還払い）
+
+練馬区公式「介護保険住宅改修費支給（償還払い）」（2027年1月1日更新）の現行リンクから、住宅改修費事前承認申請書、住宅改修承諾書、住宅改修費支給申請書、住宅改修工事完了報告書、請求書の5原本を確認した。事前承認申請書・支給申請書は検索で得た旧URLでなく、公式案内の2027年1月現行版を採用した。各1頁を公式PDFビューアで目視し、いずれも未記入用である（2申請書の保険者番号は様式固定の印字、個人記入欄には記入なし）。受領委任払い用・自立支援住宅改修給付（予防給付・設備給付）とは区別し、案内や記入例は採録しない。
+
+原PDF 226,206 B（5頁）、抽出文字3,186、スパン302、get_drawings辞書604、rawdict画像ブロック690、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 1,308,073 B → zlib9 87,494 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。画像部分・OCRは対象外であり、描画辞書数と画像ブロック数は意味上の枠線数や図形数ではない。全必須項目・選択肢の完全性、原字形・印刷再現、提出適否は未検証。既登録365原本のID・URL・SHA256と重複なし、累計370原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録とし、原PDF・全文・画像・座標・フォント・個人情報は再配布せず、公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T07:17:38+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.html"
+source_title: 練馬区 介護保険住宅改修費支給（償還払い）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-renovation-reimbursement-preapproval,練馬区 介護保険 居宅介護（介護予防）住宅改修費事前承認申請書（償還払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/202701syoukanjizen.pdf",f007fad2a2d2df4e9d8b0e0a6f4e552dd97eab74ea0314478c939c146bb6b290,18343,1,914,86,239,292,0,413496,24664,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-owner-consent,練馬区 住宅改修承諾書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/04zyukai-syodakusyo.pdf",f301661d88385b532b50162a81b8db3732b3009bd5a84845504162e712e4c080,46344,1,568,31,12,0,0,162540,12694,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-reimbursement-application,練馬区 介護保険 居宅介護（介護予防）住宅改修費支給申請書（償還払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/202701syokanjigopdf.pdf",66e57c3d6e3a30b5e491099b45266e6ea376045344175585e23cc58ecfcf387b,21485,1,914,81,313,398,0,454834,27495,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-reimbursement-completion-report,練馬区 介護保険住宅改修工事完了報告書（償還払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/202204kannryouhoukokusyo.pdf",23295dbb36dd410bcf9a51bc20fa4c87322773203f37169cac1d483cf47b377d,78952,1,293,55,5,0,0,105393,6662,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-reimbursement-claim,練馬区 介護保険住宅改修費請求書（償還払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/202301seikyuusyo.pdf",b149fc92fc284dc948b69b5808941a2376db2f9172b8d59e8e767a7989fe016d,61082,1,497,49,35,0,0,171810,15979,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

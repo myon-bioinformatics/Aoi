@@ -229,11 +229,11 @@
     {
       "repository": "myon-bioinformatics/TaxOntOy",
       "ref": "main",
-      "commit": "66967a6f24461f68f70c323b97b4bd74df0157e4",
+      "commit": "eba201c74e16d1d84969c08aeea8435612aae0ee",
       "source": "taxolib/emoji-signs.toon",
       "destination": "vendor/taxolib/emoji-signs.toon",
-      "blob_sha": "1c3bdfb384de1654dd8c28a49bbfd68096f61776",
-      "sha256": "83daa1cc14192cf3f8d2090c2d5bc758fb69f350274e37e898dd3b13d252897f"
+      "blob_sha": "52db422cee79fc87e5cf613603b948998c2cad71",
+      "sha256": "ae3d0120da59477f11a8318e0141ce1b8d4f49e394e4071be276b6cc6523a692"
     },
     {
       "repository": "myon-bioinformatics/TaxOntOy",

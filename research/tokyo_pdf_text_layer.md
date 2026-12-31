@@ -1476,3 +1476,37 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-childcare-admission-decline-withdrawal-r9,練馬区 保育園等内定辞退届・利用申込取下げ書,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/08_R9_naiteizitai_torisage.pdf",c59de8f4c4aec30d2007e77cb19b1a9d2eeadc3b23ef6fc705102b63dd9a03fd,194139,1,791,66,711,0,0,613806,39425,true,reference-only; measured 1 blank/checklist page(s); no full text or geometry distributed; original untouched
   nerima-childcare-authorized-nursery-withdrawal-r9,練馬区 認可保育園用 退園（継続通園）届,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/18_R9_taienntodoke.pdf",4871ea61dec307cb08fa779df1cf76814c93ad4a57042b037c971942e72782b0,132404,1,1448,86,482,218,0,648531,48276,true,reference-only; measured 1 blank/checklist page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2026-12-31 21:15 JST 巡回 — 練馬区 障害者福祉手当の認定・変更・資格喪失
+
+練馬区公式の心身障害者福祉手当届出案内（2024年4月1日更新）と特別障害者手当等の届出案内（2024年1月26日更新）で現在掲載されている公式PDFリンクから、心身障害者福祉手当の認定・異動・口座振替変更、特別障害者手当等の氏名住所変更・資格喪失の5様式を取得した。各1頁をローカル画面で確認し、全頁が未記入用である。別リンクの記入例・案内は対象外。処理欄・受給資格、手当区分、口座欄は用途を区別し、特別障害者手当等の様式を新規認定申請と取り違えない。提出条件・添付書類・窓口は公式案内で確認する。死亡時の届出は別様式である。
+
+原PDF 437,569 B（5頁）、抽出文字3,648、スパン636、get_drawings辞書1,929、rawdict画像ブロック407、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 2,423,489 B → zlib9 137,141 B、5/5の構造一致・TOON再生成バイト一致・圧縮復元一致。get_image_infoによる配置画像は407箇所。画像バイトは抽出構造から除外し、画像/OCR、注意事項・選択肢の網羅性、原字形・印刷、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録317原本のID・URL・SHA256と重複なし、累計322原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止し、リンク元URLの連絡を求めるため、連絡未実施の参照登録として原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T21:18:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shogai/kusyou2.html"
+source_title: 練馬区 心身障害者福祉手当の各種届出書類について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-disability-welfare-recognition-r6,練馬区 心身障害者福祉手当認定申請書,"https://www.city.nerima.tokyo.jp/dl/shogai/kusyou2.files/060401nintei.pdf",ecdadd2af52679fe4750a48c7c267f81e6339dc7327971e00161a93dfa8956bf,224634,1,1196,236,767,0,0,896823,52570,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-disability-welfare-change-notice,練馬区 心身障害者福祉手当異動届,"https://www.city.nerima.tokyo.jp/dl/shogai/kusyou2.files/idou.pdf",a25bfe2c1dc10bb95a8e8122f35e59b1e7cb2d413a942b680ce6a1c89cae90ef,82798,1,383,67,113,0,0,209885,14556,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-disability-welfare-bank-change-r6,練馬区 心身障害者福祉手当 口座振替（変更）依頼書,"https://www.city.nerima.tokyo.jp/dl/shogai/kusyou2.files/060401kouza.pdf",c881a6913c26da80c2b51d55f8cc453a482e97654a208fc80dc4841cf6b9ae86,109236,1,694,116,598,1,0,590161,29057,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T21:18:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shogai/tokusyou2.html"
+source_title: 練馬区 特別障害者手当等の各種届出書類について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-special-disability-welfare-name-address-change,練馬区 特別障害者手当等 氏名住所変更届,"https://www.city.nerima.tokyo.jp/dl/shogai/tokusyou2.files/shimeijyuushohennkoutodoke.pdf",46efb8647035443624dde01aa1edbfdbf42f9780c87b5d59ea70fcc47ce1658b,8632,1,464,115,309,164,0,361668,19324,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-special-disability-welfare-disqualification,練馬区 特別障害者手当等 資格喪失届,"https://www.city.nerima.tokyo.jp/dl/shogai/tokusyou2.files/shikakusousitutodoke.pdf",d621257b942987de44a1e701f88a6d5629dc1c31343dede28e1dea04f6cf2263,12269,1,911,102,142,242,0,364952,21634,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

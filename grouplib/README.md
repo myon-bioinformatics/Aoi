@@ -1,0 +1,10 @@
+# grouplib — Aoi finite group & category primitives
+
+stdlib のみの有限対称群・部分群・作用・圏論（関手・自然変換）API。物理閉形式は SciSeqInfSuites (`ssislib/periodic_shell_reference.py`)、時間発展・確率混合シミュレーションは FluidFullSpeedSimulation (`fluidlib/periodic_shell_sim.py`, `fluidlib/symmetry_walk_sim.py`) へ分離する。
+
+| モジュール / API | 内容 |
+|---|---|
+| `grouplib/symmetric.py`: `validate_permutation`, `compose_perm`, `invert_perm`, `cycle_decomposition`, `cycle_type`, `perm_order`, `perm_parity` | 置換の検証・合成・逆元・巡回分解・位・符号 |
+| `grouplib/symmetric.py`: `generate_subgroup`, `cyclic_group`, `dihedral_group`, `symmetric_group`, `alternating_group` | $C_n, D_n, S_n, A_n$ と BFS 部分群生成 |
+| `grouplib/symmetric.py`: `cayley_table`, `conjugacy_classes`, `group_action_orbit`, `group_action_stabilizer`, `orbit_stabilizer_check`, `burnside_orbit_count`, `is_homomorphism`, `permutation_matrix`, `permutation_character` | 乗積表・共役類・軌道/安定化群・Burnside 計数・準同型判定・置換表現 |
+| `grouplib/categories.py`: `verify_category`, `group_as_category`, `verify_functor`, `verify_natural_transformation` | 有限圏・群の 1 対象圏化 $BG$・関手・自然変換の可換性検証と 3D プリズム座標 (`prism_3d`) |

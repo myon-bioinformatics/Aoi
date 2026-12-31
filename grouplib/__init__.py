@@ -1,0 +1,75 @@
+"""Finite permutation groups, symmetries, and finite categories/natural transformations (stdlib only).
+
+Generic algebra layer for the fleet:
+- ``grouplib.symmetric``: permutations, cycle types, parity, subgroups,
+  Cayley tables, conjugacy classes, orbits/stabilizers, Burnside counting,
+  homomorphisms, and permutation matrices/characters.
+- ``grouplib.categories``: finite categories, deloopings ``BG``, functors,
+  and natural transformations with deterministic 3D prism coordinates.
+"""
+
+from grouplib.categories import (
+    group_as_category,
+    verify_category,
+    verify_functor,
+    verify_natural_transformation,
+)
+from grouplib.symmetric import (
+    DEFAULT_MAX_ORDER,
+    MAX_DEGREE,
+    MAX_SYMMETRIC_N,
+    alternating_group,
+    burnside_orbit_count,
+    cayley_table,
+    compose_perm,
+    conjugacy_classes,
+    cycle_decomposition,
+    cycle_type,
+    cyclic_group,
+    dihedral_group,
+    generate_subgroup,
+    group_action_orbit,
+    group_action_stabilizer,
+    identity_perm,
+    invert_perm,
+    is_homomorphism,
+    orbit_stabilizer_check,
+    perm_order,
+    perm_parity,
+    permutation_character,
+    permutation_matrix,
+    symmetric_group,
+    validate_permutation,
+)
+
+__all__ = (
+    "MAX_DEGREE",
+    "MAX_SYMMETRIC_N",
+    "DEFAULT_MAX_ORDER",
+    "validate_permutation",
+    "identity_perm",
+    "compose_perm",
+    "invert_perm",
+    "cycle_decomposition",
+    "cycle_type",
+    "perm_order",
+    "perm_parity",
+    "generate_subgroup",
+    "cyclic_group",
+    "dihedral_group",
+    "symmetric_group",
+    "alternating_group",
+    "cayley_table",
+    "conjugacy_classes",
+    "group_action_orbit",
+    "group_action_stabilizer",
+    "orbit_stabilizer_check",
+    "burnside_orbit_count",
+    "is_homomorphism",
+    "permutation_matrix",
+    "permutation_character",
+    "verify_category",
+    "group_as_category",
+    "verify_functor",
+    "verify_natural_transformation",
+)

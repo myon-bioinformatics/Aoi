@@ -34,6 +34,7 @@ __all__ = (
     "alternating_group",
     "cayley_table",
     "conjugacy_classes",
+    "generator_tuple_orbits",
     "group_action_orbit",
     "group_action_stabilizer",
     "orbit_stabilizer_check",
@@ -270,6 +271,106 @@ def conjugacy_classes(elements: Iterable[Sequence[int]]) -> list[list[tuple[int,
         classes.append(cls)
     classes.sort(key=lambda c: (len(c), c[0]))
     return classes
+
+
+def generator_tuple_orbits(
+    generators: Iterable[Sequence[int]],
+    items: Iterable[Sequence[int]] | None = None,
+    *,
+    unordered: bool = False,
+    max_items: int = 16384,
+    max_steps: int = 1_000_000,
+) -> list[list[tuple[int, ...]]]:
+    """Partition a finite tuple domain under the supplied permutation generators.
+
+    With no items, the domain consists of the degree's singleton tuples.
+    Otherwise every item must be a unique nonempty tuple of the same length,
+    with entries in the permutation's domain. Repeated coordinates (loops)
+    are valid. Ordered tuples are the default; unordered=True explicitly
+    identifies coordinate permutations by sorting, and rejects duplicate
+    representatives rather than losing occurrences. The supplied tuple
+    domain must be closed under every generator, or no partition is returned.
+
+    Only the induced action on these tuples is explored, not the full group.
+    Forward generator steps suffice: a permutation of a finite closed
+    domain has its inverse among its positive powers. Both input sizes and
+    traversal steps are bounded; a limit raises rather than returning a
+    truncated partition. For the trivial group supply identity_perm(n).
+    """
+    limit = _check_int(max_items, "max_items", low=1)
+    budget = _check_int(max_steps, "max_steps", low=1)
+    if type(unordered) is not bool:
+        raise ValueError("unordered must be bool")
+
+    steps: set[tuple[int, ...]] = set()
+    degree = None
+    try:
+        supplied = iter(generators)
+    except TypeError as exc:
+        raise ValueError("generators must be iterable") from exc
+    for index, gen in enumerate(supplied):
+        if index >= budget:
+            raise ValueError(f"generator input exceeds max_steps={budget}")
+        perm = validate_permutation(gen)
+        if degree is None:
+            degree = len(perm)
+        elif len(perm) != degree:
+            raise ValueError("all generators must share the same degree")
+        steps.add(perm)
+    if degree is None:
+        raise ValueError("generators must be non-empty; supply the identity for the trivial group")
+
+    def canonical(values):
+        return tuple(sorted(values)) if unordered else tuple(values)
+
+    universe: set[tuple[int, ...]] = set()
+    arity = None
+    domain = ((point,) for point in range(degree)) if items is None else items
+    try:
+        supplied_items = iter(domain)
+    except TypeError as exc:
+        raise ValueError("action items must be iterable") from exc
+    for index, item in enumerate(supplied_items):
+        if index >= limit:
+            raise ValueError(f"tuple domain exceeds max_items={limit}")
+        if isinstance(item, (str, bytes)) or not isinstance(item, Sequence):
+            raise ValueError("action item must be a sequence of domain indices")
+        if not 1 <= len(item) <= MAX_DEGREE:
+            raise ValueError(f"action tuple arity must be in [1, {MAX_DEGREE}]")
+        if arity is None:
+            arity = len(item)
+        elif len(item) != arity:
+            raise ValueError("all action tuples must have the same arity")
+        for point in item:
+            _check_int(point, "tuple point", low=0, high=degree - 1)
+        value = canonical(item)
+        if value in universe:
+            raise ValueError("action items must be unique after the requested normalization")
+        universe.add(value)
+
+    if len(universe) * len(steps) > budget:
+        raise ValueError(f"tuple action exceeds max_steps={budget}")
+    remaining = set(universe)
+    partitions = []
+    sorted_steps = sorted(steps)
+    for seed in sorted(universe):
+        if seed not in remaining:
+            continue
+        remaining.remove(seed)
+        queue = deque((seed,))
+        orbit = [seed]
+        while queue:
+            current = queue.popleft()
+            for gen in sorted_steps:
+                target = canonical(gen[point] for point in current)
+                if target not in universe:
+                    raise ValueError(f"tuple domain is not closed: {current!r} maps to {target!r}")
+                if target in remaining:
+                    remaining.remove(target)
+                    orbit.append(target)
+                    queue.append(target)
+        partitions.append(sorted(orbit))
+    return partitions
 
 
 def group_action_orbit(elements: Iterable[Sequence[int]], point: int) -> list[int]:

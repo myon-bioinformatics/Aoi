@@ -15,6 +15,7 @@ from grouplib import (
     cyclic_group,
     dihedral_group,
     generate_subgroup,
+    generator_tuple_orbits,
     group_action_orbit,
     group_action_stabilizer,
     group_as_category,
@@ -35,6 +36,71 @@ from grouplib import (
 
 
 class SymmetricGroupTests(unittest.TestCase):
+    def test_generator_tuple_orbits_do_not_enumerate_s8(self) -> None:
+        # The transposition and the 8-cycle generate S8, but its order 40320
+        # exceeds the full subgroup API's default bound. The tuple action is small.
+        gens = ((1, 0, 2, 3, 4, 5, 6, 7), (1, 2, 3, 4, 5, 6, 7, 0))
+        with self.assertRaisesRegex(ValueError, "max_order"):
+            generate_subgroup(gens)
+        self.assertEqual(generator_tuple_orbits(gens, max_steps=16),
+                         [[(point,) for point in range(8)]])
+        directed = [(a, b) for a in range(8) for b in range(8)]
+        partitions = generator_tuple_orbits(gens, directed, max_steps=128)
+        self.assertEqual([len(orbit) for orbit in partitions], [8, 56])
+        self.assertEqual(partitions[0], [(point, point) for point in range(8)])
+        self.assertEqual(partitions[1], [(a, b) for a, b in directed if a != b])
+        undirected = [(a, b) for a in range(8) for b in range(a, 8)]
+        result = generator_tuple_orbits(gens, undirected, unordered=True)
+        self.assertEqual([len(orbit) for orbit in result], [8, 28])
+        self.assertEqual(result[1], [(a, b) for a, b in undirected if a != b])
+        self.assertEqual(generator_tuple_orbits(reversed(gens), reversed(undirected), unordered=True), result)
+
+    def test_generator_tuple_orbits_respect_orientation_and_domain_closure(self) -> None:
+        rotate = (1, 2, 3, 0)
+        reflect = (3, 2, 1, 0)
+        directed = [(i, (i + 1) % 4) for i in range(4)]
+        self.assertEqual(generator_tuple_orbits([rotate], directed), [sorted(directed)])
+        with self.assertRaisesRegex(ValueError, "not closed"):
+            generator_tuple_orbits([rotate, reflect], directed)
+        normalized = sorted(tuple(sorted(pair)) for pair in directed)
+        self.assertEqual(generator_tuple_orbits([rotate, reflect], directed, unordered=True), [normalized])
+        self.assertEqual(generator_tuple_orbits([identity_perm(4)], [(0, 1), (1, 0)]), [[(0, 1)], [(1, 0)]])
+        self.assertEqual(generator_tuple_orbits([identity_perm(4)], []), [])
+        # Compare the point partition to the existing enumerated-group API.
+        generators = [(1, 0, 3, 2, 4)]
+        group = generate_subgroup(generators)["elements"]
+        expected = sorted({tuple(group_action_orbit(group, i)) for i in range(5)})
+        self.assertEqual(generator_tuple_orbits(generators),
+                         [[(i,) for i in orbit] for orbit in expected])
+
+    def test_generator_tuple_orbits_reject_bad_or_exhausted_inputs(self) -> None:
+        g = (1, 0, 2)
+        invalid = (
+            ([], None, {}, "generators"),
+            (None, None, {}, "iterable"),
+            ([(0, 0, 2)], None, {}, "bijection"),
+            ([g, (1, 0)], None, {}, "degree"),
+            ([g], 42, {}, "iterable"),
+            ([g], [(0,), (0, 1)], {}, "arity"),
+            ([g], [()], {}, "arity"),
+            ([g], [(True,)], {}, "integer"),
+            ([g], [(float("inf"),)], {}, "integer"),
+            ([g], [(3,)], {}, "tuple point"),
+            ([g], [(0, 1), (1, 0)], {"unordered": True}, "unique"),
+            ([g], [(0,), (0,)], {}, "unique"),
+            ([g], [(0,)], {}, "not closed"),
+            ([g], None, {"unordered": 1}, "bool"),
+            ([g], None, {"max_items": 2}, "max_items"),
+            ([g], None, {"max_steps": 2}, "max_steps"),
+            ([g, g, g], [], {"max_steps": 2}, "generator input"),
+            ([g], [], {"max_items": 0}, "max_items"),
+            ([g], [], {"max_steps": 0}, "max_steps"),
+        )
+        for generators, items, kwargs, reason in invalid:
+            with self.subTest(reason=reason):
+                with self.assertRaisesRegex(ValueError, reason):
+                    generator_tuple_orbits(generators, items, **kwargs)
+
     def test_standard_groups_and_conjugacy_classes(self) -> None:
         self.assertEqual(len(cyclic_group(4)), 4)
         self.assertEqual(len(dihedral_group(4)), 8)

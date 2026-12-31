@@ -292,6 +292,24 @@ def test_hygiene_external_subresources_by_origin():
     assert clean["external_subresources"] == 0 and clean["external_subresource_origins"] == {}
 
 
+def test_hygiene_autoplay_media_is_observed_statically():
+    # BlueProbe #208 / parent #907: camera use is explicit-only and raw video is not
+    # displayed, so a live-preview-shaped autoplay element must be visible statically.
+    page = """<body>
+    <video autoplay muted playsinline></video>
+    <video controls src="clip.mp4"></video>
+    <audio AUTOPLAY="false"></audio>
+    <template><video autoplay></video></template></body>"""
+    report = blueprobe.observe_html_hygiene(page)
+    assert report["autoplay_media"] == 2
+    assert report["autoplay_media_by_tag"] == {"audio": 1, "video": 1}
+    assert [(row["tag"], row["muted"], row["playsinline"]) for row in report["records"]
+            if row["kind"] == "autoplay-media"] == [("video", True, True), ("audio", False, False)]
+    assert report["complete"] is True and report["omitted_records"] == 0
+    clean = blueprobe.observe_html_hygiene(HYGIENE)
+    assert clean["autoplay_media"] == 0 and clean["autoplay_media_by_tag"] == {}
+
+
 def test_hygiene_rejects_bad_limits_and_cli_reports_parts(tmp_path):
     for observe in (blueprobe.observe_css_hygiene, blueprobe.observe_html_hygiene, blueprobe.observe_inline_scripts):
         try:

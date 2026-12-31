@@ -3856,6 +3856,10 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     protocol-relative URL, counted per origin (scheme and host only, path not kept); relative,
     ``data:`` and ``blob:`` values and ``<a href>`` navigation are not counted, and a
     ``rel=canonical`` link is metadata, not a fetch.
+    ``autoplay_media`` / ``autoplay_media_by_tag``: ``<video>``/``<audio>`` elements carrying the
+    boolean ``autoplay`` attribute (presence counts, any value), with ``muted``/``playsinline``
+    presence in each record — a live-preview-shaped element must be visible statically, since
+    camera/mic use is explicit-only and raw video is not displayed. Facts only, no verdict.
     ``url_titles``: ``title`` attributes whose whole value is a fragment or URL (``#``, ``#x``, ``https:…``,
     ``/x``). ``images``: counts of missing ``width``/``height``, ``loading=lazy``, ``decoding=async``,
     ``alt=""`` and missing ``alt``. ``head``: description, ``og:*``, ``twitter:card``, canonical and
@@ -3869,6 +3873,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     url_titles = 0
     inline_handlers = 0
     external_subresources = Counter()
+    autoplay_media = Counter()
     for node_index, node in enumerate(_walk_elements(tree.root)):
         if any(a.tag == "template" for a in _ancestors(node)):
             continue
@@ -3904,6 +3909,11 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
                         external_subresources[origin] += 1
                         bounded.add({"kind": "external-subresource", "node": node_index,
                                      "tag": tag, "attribute": attr, "origin": origin})
+        if tag in ("video", "audio") and any(name.lower() == "autoplay" for name in attrs):
+            autoplay_media[tag] += 1
+            lowered = {name.lower() for name in attrs}
+            bounded.add({"kind": "autoplay-media", "node": node_index, "tag": tag,
+                         "muted": "muted" in lowered, "playsinline": "playsinline" in lowered})
         value = attrs.get("title")
         if isinstance(value, str) and _TITLE_URL.match(value.strip()):
             url_titles += 1
@@ -3923,7 +3933,7 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             head["canonical"] += 1
     omitted = untyped + url_titles + inline_handlers + sum(external_subresources.values()) \
-        - len(bounded.records)
+        + sum(autoplay_media.values()) - len(bounded.records)
     return {
         "schema": "blueprobe-html-hygiene/1",
         "scope": "static-html",
@@ -3938,6 +3948,8 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
         "inline_event_handlers": inline_handlers,
         "external_subresources": sum(external_subresources.values()),
         "external_subresource_origins": dict(sorted(external_subresources.items())),
+        "autoplay_media": sum(autoplay_media.values()),
+        "autoplay_media_by_tag": dict(sorted(autoplay_media.items())),
         "url_titles": url_titles,
         "images": {key: images[key] for key in ("total", "missing_width", "missing_height", "loading_lazy",
                                                  "decoding_async", "alt_empty", "alt_missing")},

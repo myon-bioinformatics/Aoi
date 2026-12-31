@@ -170,6 +170,16 @@ def test_scalar_conditions_preserve_metadata_and_reject_incompatible_values():
     assert mp.scan([], TARGET, [condition])["units"] == 0
 
 
+def test_scalar_census_refuses_range_observations_before_two_valued_counting():
+    condition = {"col": "x", "op": ">=", "value": 1}
+    scalar = {"col": "y", "op": ">=", "value": 1}
+    for observation in ({"min": 0, "max": 2}, {"min": 1, "max": 2}, {"min": 0, "max": 0}):
+        rows = [{"x": observation, "y": 1}]
+        for target, candidates in (([condition], [scalar]), ([scalar], [condition])):
+            with pytest.raises(mp.PoolError, match="range observations"):
+                mp.scan(rows, target, candidates)
+
+
 @pytest.mark.parametrize("bad", [{"col": "x", "op": "~", "value": 1}, {"col": "x", "op": "<"}, "x < 1"])
 def test_a_malformed_condition_is_refused(bad):
     with pytest.raises(mp.PoolError, match="condition"):

@@ -94,6 +94,10 @@ def _mask(rows: list[dict], conds: list[dict]) -> int:
     mask = (1 << len(rows)) - 1
     for condition in conds:
         slim = {k: condition[k] for k in ("col", "op", "value")}
+        # This census is two-valued. A numeric interval may be indeterminate;
+        # do not silently turn that new provider observation into a negative unit.
+        if any(type(row.get(slim["col"])) is dict for row in rows):
+            raise PoolError("range observations are not supported by the scalar census")
         mask &= _pyth.to_bits(_conditions.compare_condition(row, slim) is True for row in rows)
     return mask
 

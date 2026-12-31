@@ -19,22 +19,23 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/BlueProbe.git\ncd BlueProbe"
           - type: section
             title: ▶️ 実行
-            blocks[3]:
-              - type: card
-                title: 🔭 ページを観測
-                text: 受け入れた件数だけでなく、受け入れなかった件数と、どの分類にも当たらなかった原文も返します。 observation.json を開いて、調べた URL と記録内容を照合します。ここで分かるのは取得したページに何が見えたかまでです。後で比較するなら、この回のファイルを別名で残してください。
-                blocks[1]{type,text}:
-                  output,"$ python blueprobe.py https://openai.com --out observation.json"
-              - type: card
-                title: 📋 パターン一覧
-                text: 使える DOM パターンの一覧を表示します。
-                blocks[1]{type,text}:
-                  output,$ python blueprobe.py --list-patterns
-              - type: card
-                title: ❓ ヘルプ
-                text: 引数の一覧です。
-                blocks[1]{type,text}:
-                  output,$ python blueprobe.py --help
+            blocks[1]:
+              - type: gallery
+                label: 実行の例
+                look: wide
+                items[3]:
+                  - title: 🔭 ページを観測
+                    note: 受け入れた件数だけでなく、受け入れなかった件数と、どの分類にも当たらなかった原文も返します。 observation.json を開いて、調べた URL と記録内容を照合します。ここで分かるのは取得したページに何が見えたかまでです。後で比較するなら、この回のファイルを別名で残してください。
+                    blocks[1]{type,text}:
+                      output,"$ python blueprobe.py https://openai.com --out observation.json"
+                  - title: 📋 パターン一覧
+                    note: 使える DOM パターンの一覧を表示します。
+                    blocks[1]{type,text}:
+                      output,$ python blueprobe.py --list-patterns
+                  - title: ❓ ヘルプ
+                    note: 引数の一覧です。
+                    blocks[1]{type,text}:
+                      output,$ python blueprobe.py --help
       - label: 🔬 検証ガイド
         blocks[1]:
           - type: runbook

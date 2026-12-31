@@ -32,6 +32,16 @@ from triglib.primitives import (
     trig_to_angle,
     wave_roundtrip,
 )
+from triglib.steiner_curvature import (
+    convex_body_measures,
+    gauss_bonnet_total_curvature,
+    polyhedron_gauss_bonnet,
+    polyhedron_total_mean_curvature,
+    steiner_2d,
+    steiner_3d,
+    surface_curvature,
+    volume_derivative_by_parameter,
+)
 
 __all__ = (
     "angle_to_trig",
@@ -56,4 +66,12 @@ __all__ = (
     "spherical_meridian_point",
     "double_shell_section",
     "thrust_line_section_check",
+    "surface_curvature",
+    "gauss_bonnet_total_curvature",
+    "polyhedron_gauss_bonnet",
+    "polyhedron_total_mean_curvature",
+    "convex_body_measures",
+    "steiner_2d",
+    "steiner_3d",
+    "volume_derivative_by_parameter",
 )

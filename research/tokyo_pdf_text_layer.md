@@ -1770,3 +1770,37 @@ forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-housing-benefit-occupational-consultation,練馬区 住居確保給付金 職業相談確認票,"https://www.city.nerima.tokyo.jp/kurashi/jinken/komatta/jyukyokakuhokyuhukin.files/syusyokukakunin.pdf",334004bb8e3ea514ca23f887669fdf45c602792b1e29609fd60cd54b422df773,243370,1,923,112,280,2,0,463521,28347,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
   nerima-housing-benefit-employment-notice,練馬区 住居確保給付金 常用就職届,"https://www.city.nerima.tokyo.jp/kurashi/jinken/komatta/jyukyokakuhokyuhukin.files/20260701.pdf",f896febad1ee61ce3fe21718717990d3e288d0f3c14e327119d5dbafa6ad84e8,6671,1,637,73,382,0,0,428704,25838,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 04:15 JST 巡回 — 練馬区 福祉用具購入費の条件付添付書類・軽度者貸与確認申請
+
+練馬区公式の福祉用具購入費支給申請（償還払い・受領委任払い、2027年1月1日更新）および軽度者の福祉用具貸与に係る確認申請（2024年9月3日更新）の現行リンクから、福祉用具購入費の受領委任状、被保険者死亡時の請求申立書、2回目給付理由書、排せつ予測支援機器確認調書、軽度者の福祉用具貸与に係る確認申請書の5原本を確認した。公式PDFビューアで全6頁を目視し、いずれも未記入用（軽度者確認申請の背面は判断基準の選択欄、表面には区の処理欄及び固定番号印字がある）。2回目理由書・排せつ予測機器確認調書は受領委任払いの別URLと原本SHA256がそれぞれ完全一致したため、重複登録しない。記入例・案内等は除外した。
+
+原PDF 117,432 B（6頁）、抽出文字4,810、スパン378、get_drawings辞書1,605、rawdict画像ブロック1、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 2,478,294 B → zlib9 158,384 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。画像部分・OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録350原本のID・URL・SHA256と重複なし、累計355原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録とし、原PDF・全文・画像・座標・フォント・個人情報は再配布せず、公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T04:17:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.html"
+source_title: 練馬区 福祉用具購入費支給申請（償還払い）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-equipment-reimbursement-proxy,練馬区 介護保険福祉用具購入費受領委任状,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.files/202204ininnjou.pdf",0b80e1fefb11a4da9604243487a5ca36e0870c89d00dd067e05bd2295daed576,45899,1,330,27,7,0,0,99796,6024,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-equipment-deceased-claim-declaration,練馬区 介護給付費に係る請求申立書（福祉用具購入費）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.files/mousitatesyo-yougu.pdf",d316ba021db110ffbf754b8b86c016aeeaeb025529a22e5c7e23dceec1017990,35167,1,370,56,41,0,0,150781,12875,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-equipment-repeat-benefit-reason,練馬区 介護保険特定福祉用具購入費2回目給付理由書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.files/nikaimekyuuhu.pdf",5ed51868cf2450e48fa1af29c1347ccf01d022b63309d8871b9eb1e58acecabc,8937,1,615,33,70,1,0,207729,17489,true,reference-only; measured 1 blank page(s); same original also linked by delegated-payment page; no full text or geometry distributed; original untouched
+  nerima-care-equipment-excretion-prediction-confirmation,練馬区 排せつ予測支援機器確認調書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.files/202208haisetuyosoku.pdf",4b534853925600c9146418191b74f08ef84337aba2cd9caa921388430994c06e,6647,1,827,58,189,0,0,377067,24640,true,reference-only; measured 1 blank page(s); same original also linked by delegated-payment page; no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T04:17:10+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/keidosha.html"
+source_title: 練馬区 軽度者の福祉用具貸与に係る確認申請（軽度者申請）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-equipment-exceptional-lending-application,練馬区 介護保険 軽度者の福祉用具貸与に係る確認申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/keidosha.files/20240903keidosha.pdf",faa359587d61c4a8b0c909ca2bdcbb78486b379cb293b63b69c95009d28cf024,20782,2,2668,204,1298,0,0,1642921,97356,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+```

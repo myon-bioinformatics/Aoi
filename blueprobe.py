@@ -1711,15 +1711,11 @@ def _role(node):
     return None
 
 
-def _associated_labels(elements):
-    """Index live HTML label associations once, in document order."""
-    first_ids = {}
+def _associated_labels(elements, ids):
+    """Index live HTML label associations using the shared document ID index."""
     labelable = set()
     label_nodes = []
     for node in elements:
-        identifier = node.attributes.get("id")
-        if identifier:
-            first_ids.setdefault(identifier, node)
         if node.tag == "label":
             label_nodes.append(node)
         if node.tag in ("button", "input", "select", "textarea", "meter", "output", "progress"):
@@ -1728,7 +1724,7 @@ def _associated_labels(elements):
     result = {}
     for label in label_nodes:
         if "for" in label.attributes:
-            control = first_ids.get(label.attributes["for"])
+            control = ids.get(label.attributes["for"])
         else:
             control = next((node for node in _walk_elements(label) if node in labelable), None)
         if control in labelable:
@@ -1852,14 +1848,14 @@ def _names_observe(html: str, url: str | None = None) -> dict:
     return _names_from_nodes(*_accessibility_nodes(html), url)
 
 
-def _live_labels(nodes, visibility):
-    return _associated_labels(node for index, node in enumerate(nodes)
-                              if not visibility[index] & 4)
+def _live_labels(nodes, ids, visibility):
+    return _associated_labels((node for index, node in enumerate(nodes)
+                               if not visibility[index] & 4), ids)
 
 
 def _names_from_nodes(nodes, ids, visibility, url, labels=None):
     if labels is None:
-        labels = _live_labels(nodes, visibility)
+        labels = _live_labels(nodes, ids, visibility)
     report = new_report()
     for index, node in enumerate(nodes):
         if visibility[index] & 4:
@@ -2092,7 +2088,7 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
 
 def _headings_from_nodes(nodes, ids, visibility, url, labels=None):
     if labels is None:
-        labels = _live_labels(nodes, visibility)
+        labels = _live_labels(nodes, ids, visibility)
     report = new_report()
 
     last_visible_level = 0
@@ -2170,7 +2166,7 @@ def observe_accessibility(capture: dict) -> dict:
     html = _capture_html(capture)
     nodes, ids, visibility = _accessibility_nodes(html)
     url = capture.get("url")
-    labels = _live_labels(nodes, visibility)
+    labels = _live_labels(nodes, ids, visibility)
     return {
         "names": _compare_captured_names(_names_from_nodes(nodes, ids, visibility, url, labels), capture),
         "headings": _headings_from_nodes(nodes, ids, visibility, url, labels),

@@ -1453,3 +1453,26 @@ reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   nerima-child-medical-reimbursement,練馬区 子ども医療助成費支給申請兼請求書,"https://www.city.nerima.tokyo.jp/kosodatekyoiku/kodomo/teateiryo/shinsei.files/kodomo_haraimodoshi_5_2.pdf",5f942cdc82d084934bed4e190d41a64a6ade06b4a3011ad9c2d9e8774783d85b,246126,1,761,101,403,0,0,465803,33694,true,"reference-only; original 2 pages; measured blank p1 only; filled example p2 excluded; office fields distinguished; no full text or geometry distributed"
 ```
+
+
+## 2026-12-31 20:15 JST 巡回 — 練馬区 保育園等の認定変更・保育料・退園
+
+練馬区公式「保育園等申込書および各種書類ダウンロード」（2026年10月6日更新、10月1日の新様式掲載を明記）から、教育・保育給付認定変更、通園停止兼保育料免除、保育料減額、内定辞退・利用申込取下げ、認可保育園の退園の5原本を取得した。現在掲載しているPDFリンクと取得先の公式ドメインを照合した。保育料減額の第2頁は第1頁と一緒に使用する申請理由のチェック欄と説明で、未記入の両頁を観測対象とした。全6頁をローカル画面で確認し、記入済みのサンプルは含まれなかった。区・施設の処理欄や確認欄は申請者入力と区別する。対象者・添付・窓口・期限は公式案内で確認し、認定変更の様式を新規申込みや退園の代替としない。ファイル名にR9が付く版はそれを参照識別子に保持し、単なるファイル名から提出適否を推定しない。
+
+原PDF 894,059 B（6頁）、未記入の申請・チェック頁6頁、抽出文字6,603、スパン513、get_drawings辞書6,424、rawdict画像ブロック219、置換文字0。ページ寸法・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 5,444,594 B → zlib9 314,803 B、5/5の抽出構造・TOON再生成バイト・圧縮復元完全一致。get_image_infoによる配置画像は認定変更1箇所・認可保育園退園218箇所（延べ219箇所）。抽出構造から画像バイトを除いており、画像部分、選択肢と注意書きの網羅性、OCR、原字形・印刷再現、提出適否は未検証である。get_drawings辞書数は意味上の枠線の数ではない。既登録312原本のID・URL・SHA256と重複なし、累計317原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止し、リンク元URLの連絡を求める。原PDF・全文・画像・座標・フォント・個人情報は再配布せず、公式参照識別子・SHA256・集計値のみ公開する。連絡未実施。世田谷区の国保脱退届とさくら証の版不整合は引き続き保留。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T20:24:19+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.html"
+source_title: 練馬区 保育園等申込書および各種書類ダウンロード
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-childcare-recognition-change,練馬区 子どものための教育・保育給付認定変更申請書兼教育・保育給付認定変更届,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/37_kodomokyufuninteihenkotodoke.pdf",0051745867bd59d4131852145cef9c6b8eccca8e2bbc45ef9bcd1ecf4d774a93,174670,1,1647,86,4066,1,0,2748139,127122,true,reference-only; measured 1 blank/checklist page(s); no full text or geometry distributed; original untouched
+  nerima-childcare-attendance-suspension-fee-waiver-r9,練馬区 通園停止申請書兼保育料免除申請書,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/14_R9_tuuennteisisinseisyo.pdf",cfc462b93bb6469600b71f548465cf9218fcf1a15803df73b32c4bf72bee38db,106690,1,640,104,467,0,0,458706,29480,true,reference-only; measured 1 blank/checklist page(s); no full text or geometry distributed; original untouched
+  nerima-childcare-fee-reduction-r9,練馬区 保育料減額申請書,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/40_R9_hoikuryougengakusinnseisyo.pdf",828e8fa3bff0f555b5f679b1ad2a1af954eb115610f62b5384adfd768e85a0bf,286156,2,2077,171,698,0,0,975412,70500,true,reference-only; original p1 application and p2 required checklist/instructions; no full text or geometry distributed
+  nerima-childcare-admission-decline-withdrawal-r9,練馬区 保育園等内定辞退届・利用申込取下げ書,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/08_R9_naiteizitai_torisage.pdf",c59de8f4c4aec30d2007e77cb19b1a9d2eeadc3b23ef6fc705102b63dd9a03fd,194139,1,791,66,711,0,0,613806,39425,true,reference-only; measured 1 blank/checklist page(s); no full text or geometry distributed; original untouched
+  nerima-childcare-authorized-nursery-withdrawal-r9,練馬区 認可保育園用 退園（継続通園）届,"https://www.city.nerima.tokyo.jp/dl/shussan/hoikuen.files/18_R9_taienntodoke.pdf",4871ea61dec307cb08fa779df1cf76814c93ad4a57042b037c971942e72782b0,132404,1,1448,86,482,218,0,648531,48276,true,reference-only; measured 1 blank/checklist page(s); no full text or geometry distributed; original untouched
+```

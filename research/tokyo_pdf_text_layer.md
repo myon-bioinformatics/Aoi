@@ -1310,3 +1310,49 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   setagaya-care-home-renovation-change,世田谷区 介護保険住宅改修・工事変更報告書,"https://www.city.setagaya.lg.jp/documents/2239/19.pdf",ac4b765b9bf8d8cfab1a66dd04273468bfb83e4b8f5d5551d8af3421d3527a1f,50765,1,598,85,230,0,0,317792,22696,true,"reference-only; blank report; conditional changed detail documents separate; office-only sections not applicant input where present; no full text or geometry distributed"
   setagaya-care-home-renovation-withdrawal,世田谷区 介護保険住宅改修費支給・事前申請取下げ依頼書,"https://www.city.setagaya.lg.jp/documents/2239/23.pdf",f192196f82f55ec0ace5b4c6bc9d0a71b88c3af2667d5ca0337f20ee365785e2,62990,1,209,44,0,0,0,76468,5270,true,"reference-only; blank withdrawal request; zero drawing dictionaries not a visual completeness claim; office-only sections not applicant input where present; no full text or geometry distributed"
 ```
+
+## 2026-12-31 16:15 JST 巡回 — 世田谷区 就学援助・新入学用品費・特別支援教育就学奨励
+
+[就学援助費](https://www.city.setagaya.lg.jp/02046/3112.html)、[新入学用品費の入学前支給](https://www.city.setagaya.lg.jp/02046/15849.html)、[就学奨励費（通常学級）](https://www.city.setagaya.lg.jp/02046/15579.html) の現行公式添付欄から、令和8年度の就学援助、令和9年4月入学予定者の就学援助、令和8年度特別支援教育就学奨励の空欄3原本を取得した。6頁全てを目視確認し、別掲の記入見本を除外。就学援助の裏面には見本への参照文言があるが、実際は空欄の世帯状況申告欄なので含めた。新入学用品費の裏面も条件付の世帯状況欄、奨励費の裏面は学校生活上の制限等を記入する欄であり、原本のページ順に観測した。
+
+就学援助では区外居住・海外所得等に応じた課税証明等が必要で、個別添付は[公式電子申請案内](https://www.city.setagaya.lg.jp/02046/8070.html)を確認する。入学前支給は令和9年1月15日の申請期限、入学後の援助申請は別手続。通常学級の特別支援教育就学奨励には該当する障害に関する証明等が必要で、提出期限は令和9年2月19日。特別支援学級等の申請書は学校等で配布するため、案内だけのPDFは原本に数えない。適用条件・提出受理・電子入力の可否は未確認。
+
+[さくら証](https://www.city.setagaya.lg.jp/02061/2243.html) の公式リンクで取得した空欄一式は収入申告欄の対象年が令和6年のままで、12月申請の案内が前年書類を要求することと一致しない。原本の版を確定できないため今回は保留。既存の国保脱退届の版不整合も保留を継続する。
+
+原PDF 787,384 B、観測6頁、抽出文字4,986、スパン520、描画辞書4,479、画像ブロック236除外、置換文字0。固定Ironmate TOON 3,893,680 B → zlib9 218,419 B、3/3抽出構造・TOONバイト・圧縮復元完全一致。画像を除外しているため、原本再構成、全必須項目・注意事項・選択肢の完全性は保証しない。OCR精度は未測定。先行の資格確認書の空欄1頁を同条件で再検算（915文字、418,325 B → 35,258 B、一致）。既登録296原本とのID・URL・SHA重複なし、累計299原本候補。[世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い原本・全文・座標・画像は再配布せず、公式参照・SHA256・測定値のみ公開する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T16:13:43+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02046/3112.html"
+source_title: 世田谷区 就学援助費
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-school-expense-r8,世田谷区 令和8年度就学援助費受給申請書,"https://www.city.setagaya.lg.jp/documents/3112/shinsei.pdf",f4451f778918db919f212c5697324f6ba078e7c0d9b9843dd09eb0532f8854cf,447630,2,1810,136,3791,0,0,2529486,118638,true,"reference-only; both blank pages including conditional household details; page 2 refers to separate filled example but is blank; separate examples excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T16:13:43+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02046/15849.html"
+source_title: 世田谷区 就学援助費（新入学用品費）入学前支給
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-school-entry-expense-r9,世田谷区 令和9年4月小学校入学予定者 就学援助費受給申請書（兼口座振込依頼書）,"https://www.city.setagaya.lg.jp/documents/15849/02_sinnnyuugakusinnseisho.pdf",aed25a6e183115e57cb84a95f6e9967f6dd193835fa566643dc6f57e386d6834,141004,2,1822,138,118,50,0,588653,51279,true,"reference-only; both blank pages including conditional household details; image blocks excluded; separate examples excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T16:13:43+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02046/15579.html"
+source_title: 世田谷区 就学奨励費（通常学級）
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-special-education-expense-r8,世田谷区 令和8年度特別支援教育就学奨励費受給申請書,"https://www.city.setagaya.lg.jp/documents/15579/sinnseisyo_01.pdf",dd9ee280c995eb96b9e15bb7413649b46d76f96e9bbea45c38e911fb1c74bd9e,198750,2,1354,246,570,186,0,775541,48502,true,"reference-only; both blank pages including reverse school-life restriction notes; image blocks excluded; separate examples excluded; no full text or geometry distributed"
+```

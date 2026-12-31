@@ -210,6 +210,36 @@ def test_landmark_name_and_reference_ambiguity_are_independent():
     assert all(row["target_count"] == 2 and row["target_node"] is None for row in ambiguous)
 
 
+@pytest.mark.parametrize("html,name,source", [
+    ('<svg role="img"><title>図 Graph</title><text>Other</text></svg>', "図 Graph", "title"),
+    ('<svg role="img"><g><title>Nested</title></g></svg>', "", None),
+    ('<svg role="img"><title>First</title><title>Second</title></svg>', "First", "title"),
+    ('<svg role="img"><title></title><title>Second</title></svg>', "", None),
+    ('<svg role="img" aria-label="ARIA"><title>Graph</title></svg>', "ARIA", "aria-label"),
+    ('<span id="r">Ref</span><svg role="img" aria-labelledby="r"><title>Graph</title></svg>', "Ref", "aria-labelledby"),
+    ('<span id="renamed">Ref</span><svg role="img" aria-labelledby="renamed"><title>Graph</title></svg>', "Ref", "aria-labelledby"),
+    ('<svg role="img" title="Attribute"><title>Graph</title></svg>', "Graph", "title"),
+    ('<svg role="img"><title hidden>Graph</title></svg>', "Graph", "title"),
+    ('<svg role="img"><title>  </title><desc>Description</desc></svg>', "", None),
+    ('<svg role="img"><desc>Description</desc></svg>', "", None),
+    ('<svg role="img" title="Attribute"></svg>', "Attribute", "title"),
+    ('<svg role="img" title="Attribute"><title> </title></svg>', "", None),
+    ('<svg role="img"><title>A &amp; B</title></svg>', "A & B", "title"),
+])
+def test_native_svg_title_name(html, name, source):
+    row, = names.observe(html)["records"]
+    assert (row["name"], row["name_source"]) == (name, source)
+    assert ("empty_name" in row["flags"]) == (not name)
+
+
+@pytest.mark.parametrize("identifier", ["s", "renamed"])
+def test_native_svg_title_is_shared_with_idref_name(identifier):
+    html = (f'<svg id="{identifier}" role="img"><title>Graph</title><text>Other</text></svg>'
+            f'<button aria-labelledby="{identifier}">Own</button>')
+    assert [(row["name"], row["name_source"]) for row in names.observe(html)["records"]] == [
+        ("Graph", "title"), ("Graph", "aria-labelledby")]
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

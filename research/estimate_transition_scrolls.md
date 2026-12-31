@@ -1,7 +1,7 @@
 # 推定・推移工房：検算済みの三つの巻物
 
 SSIS・FFSSの同じ観測レコードから表とDRAWの図を生成する。実測値・測定精度や実験結果ではない。
-提供元固定SHAは既存Aoi結合CIの rotor-replay 両チェックアウト（SSIS d17e439d75df280df96b2b862ac1008d04a7fe3a、FFSS 8a341578c8dc4f340af5c1341b80d161248e30e6）。2026-12-27の最新mainで対象の関数・共通数値計算の同一blobも照合した。
+提供元固定SHAは既存Aoi結合CIの rotor-replay 両チェックアウト（SSIS 6224fa7b3eba6b2affddeec9322abf7869525572、FFSS c5cdea0903b68b1adb07fce0e7607ff971696de6）。2026-12-31の正規版で実計算と既存原稿値の全件一致を確認した。
 
 ```toon
 schema: aoi-estimate-transition-scrolls/1

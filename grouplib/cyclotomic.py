@@ -373,10 +373,15 @@ def unitary_residual(matrix: Sequence[Sequence[complex]]) -> float:
     d = len(matrix)
     if d == 0 or any(len(row) != d for row in matrix):
         raise ValueError("matrix must be a non-empty square matrix")
+    entries = [[complex(value) for value in row] for row in matrix]
+    if any(not (math.isfinite(z.real) and math.isfinite(z.imag)) for row in entries for z in row):
+        raise ValueError("matrix entries must be finite")
     err = 0.0
     for i in range(d):
         for j in range(d):
-            entry = sum(complex(matrix[k][i]).conjugate() * complex(matrix[k][j]) for k in range(d))
+            entry = sum(entries[k][i].conjugate() * entries[k][j] for k in range(d))
+            if not (math.isfinite(entry.real) and math.isfinite(entry.imag)):
+                return math.inf  # finite inputs whose Gram product overflows are not unitary
             expected = 1.0 + 0.0j if i == j else 0.0j
             err = max(err, abs(entry - expected))
     return err

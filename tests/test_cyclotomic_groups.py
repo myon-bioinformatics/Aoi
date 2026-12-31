@@ -127,6 +127,19 @@ class ComplexDimensionGroupTests(unittest.TestCase):
         norm_out = sum(abs(v) ** 2 for v in out)
         self.assertAlmostEqual(norm_in, norm_out, places=12)
 
+    def test_unitary_residual_rejects_nonfinite_entries(self) -> None:
+        for matrix in (
+            [[complex(math.nan, 0.0)]], [[complex(0.0, math.nan)]],
+            [[complex(math.inf, 0.0)]], [[complex(0.0, -math.inf)]],
+            [[1, 0], [0, complex(math.nan, 0.0)]],
+            [], [[1, 0]], [[1], [0]],
+        ):
+            with self.subTest(matrix=matrix), self.assertRaises(ValueError):
+                unitary_residual(matrix)
+        self.assertEqual(unitary_residual([[1j, 0], [0, -1j]]), 0.0)
+        self.assertEqual(unitary_residual([[2.0]]), 3.0)
+        self.assertEqual(unitary_residual([[complex(1e308, 1e308)]]), math.inf)
+
     def test_torus_and_shephard_todd_reflection_groups(self) -> None:
         torus = complex_torus_group((4, 6))
         self.assertEqual(torus["order"], 24)

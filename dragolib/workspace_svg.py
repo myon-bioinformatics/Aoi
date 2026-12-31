@@ -117,17 +117,24 @@ def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
 
 
 def dial_feedback_svg(*, rotation_deg, travel_deg, at_stopper,
-                      cx=560.0, cy=400.0, radius=56.0):
+                      cx=560.0, cy=400.0, radius=56.0,
+                      returning=False, return_ms=600.0):
     """回転ダイヤルの視覚フィードバック（回転角の弧＋ストッパー到達表示）。
 
     到達判定そのものは呼び出し側（Aoi/PSWB）が済ませ、ここは
-    ``at_stopper`` を色とクラスへ写すだけ。復帰アニメーションは
-    組み立て側がCSS transitionで rotation を0へ戻す。
+    ``at_stopper`` を色とクラスへ写すだけ。``returning`` はリリース後の
+    復帰中であることを呼び出し側が判定済みで渡す値で、真のときだけ
+    現在角から0へ戻る宣言的アニメーション（SMIL、JSなし）を描く。
+    動きを減らす設定の利用者向けに止めるかどうかも呼び出し側が決め、
+    その場合は ``returning=False`` で静止表示になる。
     """
     rotation = _finite(rotation_deg, "rotation_deg")
     travel = _finite(travel_deg, "travel_deg")
     if travel <= 0:
         raise ValueError("travel_deg must be > 0")
+    duration = _finite(return_ms, "return_ms")
+    if returning and duration <= 0:
+        raise ValueError("return_ms must be > 0 when returning")
     shown = min(max(rotation, 0.0), travel)
     # 真上から時計回り（PSWB/Aoiと同一の角度約束）
     def point(angle_deg):
@@ -138,14 +145,29 @@ def dial_feedback_svg(*, rotation_deg, travel_deg, at_stopper,
     xs, ys = point(travel)
     large = 1 if shown > 180 else 0
     cls = "workspace-dial at-stopper" if at_stopper else "workspace-dial"
+    if returning:
+        cls += " returning"
     color = "#2a9d4a" if at_stopper else "#36c"
+    rotor = ""
+    if returning and shown > 0:
+        # マーカーは真上（0度）に置き、現在角から0へ回して復帰を見せる。
+        # 状態は変えない描画だけのアニメーションで、終了後は0で静止する。
+        rotor = (
+            f'<g class="workspace-dial-rotor">'
+            f'<animateTransform attributeName="transform" type="rotate" '
+            f'from="{_fmt(shown)} {_fmt(cx)} {_fmt(cy)}" '
+            f'to="0 {_fmt(cx)} {_fmt(cy)}" dur="{_fmt(duration)}ms" '
+            f'fill="freeze"/>'
+            f'<circle cx="{_fmt(x0)}" cy="{_fmt(y0)}" r="7" '
+            f'fill="{color}"/></g>')
+    returning_attr = ' data-returning="true"' if returning else ""
     return (
         f'<g class="{cls}" data-rotation="{_fmt(shown)}" '
-        f'data-at-stopper="{str(bool(at_stopper)).lower()}">'
+        f'data-at-stopper="{str(bool(at_stopper)).lower()}"{returning_attr}>'
         f'<circle cx="{_fmt(cx)}" cy="{_fmt(cy)}" r="{_fmt(radius)}" '
         f'fill="none" stroke="#bbb"/>'
         f'<path d="M {_fmt(x0)} {_fmt(y0)} A {_fmt(radius)} {_fmt(radius)} 0 '
         f'{large} 1 {_fmt(x1)} {_fmt(y1)}" fill="none" stroke="{color}" '
         f'stroke-width="5"/>'
         f'<circle class="workspace-dial-stopper" cx="{_fmt(xs)}" cy="{_fmt(ys)}" '
-        f'r="6" fill="{color}"/></g>')
+        f'r="6" fill="{color}"/>{rotor}</g>')

@@ -71,6 +71,29 @@ class DialFeedbackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dial_feedback_svg(rotation_deg=0, travel_deg=0, at_stopper=False)
 
+    def test_return_animation_is_rendering_only_and_opt_in(self):
+        still = dial_feedback_svg(rotation_deg=90, travel_deg=90,
+                                  at_stopper=True)
+        self.assertNotIn("animateTransform", still)
+        self.assertNotIn("data-returning", still)
+        returning = dial_feedback_svg(rotation_deg=90, travel_deg=90,
+                                      at_stopper=True, returning=True,
+                                      return_ms=450)
+        self.assertIn('data-returning="true"', returning)
+        self.assertIn("workspace-dial-rotor", returning)
+        # 現在角90度から0へ、中心まわりに宣言的アニメーションで戻る
+        self.assertIn('from="90 560 400"', returning)
+        self.assertIn('to="0 560 400"', returning)
+        self.assertIn('dur="450ms"', returning)
+        self.assertIn('fill="freeze"', returning)
+        # 0度では戻る距離がないのでアニメーション自体を出さない
+        at_rest = dial_feedback_svg(rotation_deg=0, travel_deg=90,
+                                    at_stopper=False, returning=True)
+        self.assertNotIn("animateTransform", at_rest)
+        with self.assertRaises(ValueError):
+            dial_feedback_svg(rotation_deg=90, travel_deg=90,
+                              at_stopper=True, returning=True, return_ms=0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -88,6 +88,16 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         // JS heap does not include all native/WASM/worker allocations.
         page_js_heap_bytes:{before:null,resident:null,after_llm:null,after_all:null},
         total_process_peak_ram_bytes:null};
+    // Record browser observations without starting a second runtime or assuming a UA implies support.
+    // A page Resource Timing entry can be missing for a Worker fetch, cached response or failed load.
+    const evidence=generate?out.runtime_evidence={
+        cross_origin_isolated:typeof globalThis.crossOriginIsolated==="boolean"?globalThis.crossOriginIsolated:null,
+        jspi_api:typeof globalThis.WebAssembly?.Suspending==="function"&&typeof globalThis.WebAssembly?.promising==="function",
+        webgpu_api:!!globalThis.navigator?.gpu,
+        phase:"memory_guard",last_warm_status:null,page_wasm_resources:[]
+    }:null;
+    const notePhase=phase=>{if(evidence)evidence.phase=phase};
+    const warmShow=label=>{if(evidence)evidence.last_warm_status=String(label)};
     const heap=()=>{const n=globalThis.performance?.memory?.usedJSHeapSize;return Number.isFinite(n)&&n>0?n:null};
     if(generate && plan.level!=='full'){out.status='blocked';out.error='actual browser guard did not admit full model';return out}
     const messages=[{role:'user',content:'Reply with OK.'}], show=()=>{};
@@ -108,13 +118,16 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         out.page_js_heap_bytes.before=heap();
         const begin=performance.now();
         if(generate){
-            await generate.warm(messages,show);llmWarmMs=performance.now()-begin;
+            notePhase("llm_warm");
+            await generate.warm(messages,warmShow);llmWarmMs=performance.now()-begin;
+            notePhase("judge_warm");
             if(!waking)throw Error('coordinated judge did not start');
             await waking;
             out.combined_warm_ms=performance.now()-begin;
         } else await coordinated.warm();
         out.judge_startup_ms=judgeStartupMs;out.llm_warm_ms=llmWarmMs;
         out.page_js_heap_bytes.resident=heap();
+        notePhase("judge_score");
         for(const c of cases){
             const start=performance.now(), scores=await judge.score(c.premise,c.hypotheses);
             out.rows.push({id:c.id,scores,score_ms:performance.now()-start});
@@ -122,6 +135,7 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         if(generate){
             // Release NLI only first; LLM can still answer. Explicitly warm NLI again,
             // then release only the LLM and check the same judge still answers.
+            notePhase("selective_release");
             const startCount=nliStarts, stopCount=nliStops;
             await generate.unload('nli');
             const {output}=await generate(messages,show,8);
@@ -136,6 +150,7 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
                 nli_worker_reused:typeof originalWorker==="function"?reopened===startCount+1&&nliStarts===reopened:null,
                 nli_scores:after,case_id:c.id};
         }
+        notePhase("completed");
         out.status='measured';
     } catch(e){out.error=String(e);out.status='failed'}
     finally{
@@ -145,6 +160,14 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         out.nli_worker_starts=typeof originalWorker==="function"?nliStarts:null;
         out.nli_worker_stops=typeof originalWorker==="function"?nliStops:null;
         if(typeof originalWorker==="function")globalThis.Worker=originalWorker;
+        if(evidence){
+            const entries=globalThis.performance?.getEntriesByType?.("resource")??[];
+            evidence.page_wasm_resources=entries.flatMap(entry=>{
+                if(!/\/(?:@wllama\/wllama(?:-compat)?@[^/]+\/.*\/)?wllama\.wasm(?:[?#]|$)/.test(entry.name))return [];
+                return [{url:entry.name.split(/[?#]/)[0],duration_ms:entry.duration,
+                    response_status:entry.responseStatus>0?entry.responseStatus:null}];
+            });
+        }
     }
     // Model payload sizes are not memory or network transfer: decoded CacheStorage inventory only.
     try{

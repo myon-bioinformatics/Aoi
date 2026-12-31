@@ -17,9 +17,15 @@ __all__ = ["workspace_svg", "dial_feedback_svg"]
 
 
 def _finite(value, name):
-    if type(value) not in (int, float) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
+    if type(value) in (int, float):
+        try:
+            number = float(value)
+        except OverflowError:
+            pass
+        else:
+            if math.isfinite(number):
+                return number
+    raise ValueError(f"{name} must be a finite number")
 
 
 def _vec3(value, name):
@@ -38,30 +44,47 @@ def _rotate(point, rotation_deg):
     return (x, y, z)
 
 
+def _contour_point(value):
+    """輪郭点は固有座標の2点（平面 z=0）か3点。形状そのものは変更しない。"""
+    if isinstance(value, (str, bytes)) or len(value) not in (2, 3):
+        raise ValueError("contour point must be a 2- or 3-sequence")
+    x, y = _finite(value[0], "contour"), _finite(value[1], "contour")
+    return (x, y, _finite(value[2], "contour") if len(value) == 3 else 0.0)
+
+
 def _project(obj, *, cx, cy, unit):
-    vertices = [_vec3(v, "vertex") for v in obj["vertices"]]
-    if not vertices:
-        raise ValueError("object needs at least one vertex")
+    vertices = [_vec3(v, "vertex") for v in obj.get("vertices") or ()]
+    contour = [_contour_point(v) for v in obj.get("contour") or ()]
+    if contour and len(contour) < 3:
+        raise ValueError("contour needs at least three points")
+    if not vertices and not contour:
+        raise ValueError("object needs vertices or a contour")
     position = _vec3(obj.get("position", (0, 0, 0)), "position")
     rotation = _vec3(obj.get("rotation_deg", (0, 0, 0)), "rotation_deg")
     scale = _vec3(obj.get("scale", (1, 1, 1)), "scale")
-    points = []
-    for vertex in vertices:
-        local = tuple(v * s for v, s in zip(vertex, scale))
-        world = tuple(p + r for p, r in zip(position, _rotate(local, rotation)))
-        points.append((cx + world[0] * unit, cy - world[1] * unit, world[2]))
-    return points
+    def place(local_points):
+        placed = []
+        for vertex in local_points:
+            local = tuple(v * s for v, s in zip(vertex, scale))
+            world = tuple(p + r for p, r in zip(position, _rotate(local, rotation)))
+            placed.append((cx + world[0] * unit, cy - world[1] * unit, world[2]))
+        return placed
+
+    return place(vertices), place(contour)
 
 
 def _fmt(value):
-    return f"{value:.2f}".rstrip("0").rstrip(".") or "0"
+    return f"{_finite(value, 'SVG number'):.2f}".rstrip("0").rstrip(".") or "0"
 
 
 def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
     """物体列をSVG文字列へ。objects は素のdict列（状態判定は済んでいる前提）。
 
-    各dict: ``id``, ``vertices``, 任意で ``faces`` / ``position`` /
-    ``rotation_deg`` / ``scale`` / ``stashed``。``dial`` は
+    各dict: ``id`` と、固有座標の ``vertices``（任意で ``faces``）か
+    閉じた輪郭 ``contour``（2点=平面上の固有座標、3点も可）の少なくとも
+    一方。任意で ``position`` / ``rotation_deg`` / ``scale`` / ``stashed``。
+    輪郭も形状の一部として保持し、Transformだけを適用して描く（紙面の
+    ような2D物体を3D頂点へ無理に変換しない）。``dial`` は
     :func:`dial_feedback_svg` へそのまま渡すdict。
     """
     w = _finite(width, "width")
@@ -78,12 +101,18 @@ def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
         object_id = escape(str(obj["id"]), quote=True)
         stashed = bool(obj.get("stashed", False))
         stashed_count += stashed
-        points = _project(obj, cx=w / 2, cy=h / 2, unit=u)
+        points, contour_points = _project(obj, cx=w / 2, cy=h / 2, unit=u)
         cls = "workspace-object stashed" if stashed else "workspace-object"
         style = (
             'fill="none" stroke="#888" stroke-dasharray="4 3" opacity="0.55"'
             if stashed else 'fill="rgba(80,140,255,0.25)" stroke="#36c"'
         )
+        if contour_points:
+            pts = " ".join(f"{_fmt(x)},{_fmt(y)}" for x, y, _ in contour_points)
+            parts.append(
+                f'<polygon class="{cls} workspace-contour" '
+                f'data-object-id="{object_id}" '
+                f'data-stashed="{str(stashed).lower()}" points="{pts}" {style}/>')
         faces = obj.get("faces") or []
         if faces:
             for face in faces:
@@ -97,7 +126,7 @@ def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
                 parts.append(
                     f'<polygon class="{cls}" data-object-id="{object_id}" '
                     f'data-stashed="{str(stashed).lower()}" points="{pts}" {style}/>')
-        else:
+        elif points:
             pts = " ".join(f"{_fmt(x)},{_fmt(y)}" for x, y, _ in points)
             parts.append(
                 f'<polyline class="{cls}" data-object-id="{object_id}" '
@@ -132,6 +161,9 @@ def dial_feedback_svg(*, rotation_deg, travel_deg, at_stopper,
     travel = _finite(travel_deg, "travel_deg")
     if travel <= 0:
         raise ValueError("travel_deg must be > 0")
+    cx = _finite(cx, "cx")
+    cy = _finite(cy, "cy")
+    radius = _finite(radius, "radius")
     duration = _finite(return_ms, "return_ms")
     if returning and duration <= 0:
         raise ValueError("return_ms must be > 0 when returning")

@@ -1626,9 +1626,30 @@ def _equal_series_axes(spec, equal_axes):
     layout["yaxis"].update(scaleanchor="x", scaleratio=1)
 
 
+def _series_native_layout(spec, width, height, font_size):
+    """Opt-in native dimensions and typography, with unchanged unqualified figures."""
+    layout = spec["layout"]
+    for key, value, lower, upper in (("width", width, 240, 4096),
+                                      ("height", height, 240, 4096),
+                                      ("font_size", font_size, 8, 48)):
+        if value is None:
+            continue
+        if type(value) is not int or not lower <= value <= upper:
+            raise ValueError(f"{key} must be an integer in {lower}..{upper}")
+        if key != "font_size":
+            layout[key] = value
+    if font_size is not None:
+        layout["font"]["size"] = font_size
+        for title in (layout["title"], layout["xaxis"]["title"], layout["yaxis"]["title"]):
+            title.setdefault("font", {})["size"] = font_size
+    if any(value is not None for value in (width, height, font_size)):
+        return static_svg().apply_spacing(spec, require_plot_area=True)
+    return spec
+
+
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
                   x_guides=None, y_guides=None, point_labels=None, axes=None,
-                  annotations=None, equal_axes=False) -> dict:
+                  annotations=None, equal_axes=False, width=None, height=None, font_size=None) -> dict:
     """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。
 
     Optional numeric axis guides are (lower, center, upper) supplied by the
@@ -1684,12 +1705,13 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     _apply_axes(spec, axes)
     _equal_series_axes(spec, equal_axes)
     _apply_annotations(spec, annotations)
+    spec = _series_native_layout(spec, width, height, font_size)
     json.dumps(spec, allow_nan=False)
     return spec
 
 
 def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None,
-                        annotations=None, equal_axes=False) -> dict:
+                        annotations=None, equal_axes=False, width=None, height=None, font_size=None) -> dict:
     """Compose series_figure traces on one plane, preserving their order and gaps.
 
     Each entry is {x, y[, name, mode, color, dash, point_labels]}: mode as series_figure (default "lines"),
@@ -1732,6 +1754,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
     _apply_axes(spec, axes)
     _equal_series_axes(spec, equal_axes)
     _apply_annotations(spec, annotations)
+    spec = _series_native_layout(spec, width, height, font_size)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -4475,7 +4498,9 @@ def _figure_spec(record: dict, spacing: str) -> dict:
     regular = kind in {"series", "multi-series", "bar", "stacked-bar", "matrix", "pie", "sankey", "waterfall"}
     if kind != "graph" and (selected != "normal" or "spacing" in record["args"]):
         spec = static_svg().apply_spacing(spec, selected,
-                    preserve_margin=("margin" in args or not regular))
+                    preserve_margin=("margin" in args or not regular),
+                    require_plot_area=(kind in {"series", "multi-series"} and
+                                       any(args.get(key) is not None for key in ("width", "height", "font_size"))))
     return _ink(spec, ink)
 
 

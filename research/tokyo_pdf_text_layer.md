@@ -1715,3 +1715,37 @@ forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-monitoring-ict-proxy,練馬区 見守りICT機器導入費用助成委任状,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/mimamoriict.files/ininjou.pdf",098aa89c98231f0df9bcebb17b77b183eed9494c9012f442c2ee64a9ba3ea3bf,52646,1,528,50,0,0,0,154427,8377,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
 
+
+
+## 2027-01-01 02:15 JST 巡回 — 練馬区 福祉用具購入費（償還払い・受領委任払い）
+
+練馬区公式の福祉用具購入費支給申請（償還払い・受領委任払い）の現行掲載ページ（いずれも2027年1月1日更新）から、償還払いの支給申請書と請求書、受領委任払いの承認申請書・支給申請書・請求書を取得した。5原本6頁をローカル表示で確認し、すべて未記入用（償還払い申請背面は追加品目欄）。記入見本・案内・別リンクの委任状は今回の集計に含めない。固定印字と個人欄を区別し、添付資料・承認手順・提出経路は公式案内で確認する。
+
+原PDF 100,821 B（6頁）、抽出文字5,023、スパン715、get_drawings辞書2,030、rawdict画像ブロック59、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書の型付きJSON構造に対して、固定Ironmate TOON 2,838,385 B → zlib9 159,156 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。画像部分は計測対象構造から除外し、OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録342原本のID・URL・SHA256と重複なし、累計347原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録として原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T02:20:49+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.html"
+source_title: 練馬区 福祉用具購入費支給申請（償還払い）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-equipment-reimbursement-application,練馬区 介護保険 居宅介護（介護予防）福祉用具購入費支給申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.files/syoukansinsai.pdf",6196813194f541922fb373a2592cb33e418ef10080ae78afda00d8e5b9328c91,16544,2,1837,251,980,59,0,1182855,62095,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-equipment-reimbursement-claim,練馬区 介護保険福祉用具購入費請求書（償還払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougukounyuuhi.files/202301seikyuusyo.pdf",844116377820d833b0021dd52bc171e949982eca01f65b0c45e8b034d0f0c9ef,56707,1,499,48,35,0,0,170534,15975,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T02:20:49+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougujuryouinin.html"
+source_title: 練馬区 福祉用具購入費支給申請（受領委任払い）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-equipment-delegated-approval,練馬区 介護保険居宅介護（介護予防）福祉用具購入費受領委任払い承認申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougujuryouinin.files/syouninsinsei.pdf",632ad34973d264436b75215e0419651fd4420df42bc59f5af4cc04975d552e47,8172,1,987,151,428,0,0,578916,32020,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-equipment-delegated-application,練馬区 介護保険福祉用具購入費支給申請書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougujuryouinin.files/sikyusinsei.pdf",b1ee929f2d8bb35ac62e1d8d69f81ea5ecbb29e75cad514c223fba33c91445dc,13209,1,955,175,300,0,0,505397,27573,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-equipment-delegated-claim,練馬区 福祉用具購入費請求書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/yougujuryouinin.files/seikyusyojuryouinin.pdf",2ec684bb7e1b554fe19e0ca644406735379bdcce051365e2e7ab9822d9564c33,6189,1,745,90,287,0,0,400683,21493,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

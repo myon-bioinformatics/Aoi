@@ -12,7 +12,7 @@ from btklib.element_overlay import render_svg_overlay
 from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint, temporary_style
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
-from dragowing import (figure_markdown, figure_fence_html, figure_svg, figure_themed_svg, graph_figure, multi_series_figure, series_figure,
+from dragowing import (figure_markdown, figure_fence_html, figure_fence_spec, figure_spacing_options, figure_svg, figure_themed_svg, graph_figure, multi_series_figure, series_figure,
                        svg_data_uri, _ink)
 
 args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["a", "b"], ["b", "a"],
@@ -1096,6 +1096,120 @@ def check_spatial(browser, directory):
             source.unlink(missing_ok=True)
 
 
+def check_spacing(browser, directory):
+    """The native chart and its full text remain readable through the existing scroll surface."""
+    from pswlib import parts as partslib, sources as sourceslib, theme as themelib
+    from dragowing import fetch_plotly_js
+    bundle = fetch_plotly_js()  # the existing verified pinned Plotly bytes
+    cases = {
+        "series": dict(series=[dict(name="観測値", x=[0, 1, 2], y=[0, None, 2]),
+                                dict(name="比較値", x=[0, 1, 2], y=[2, 1, 0])],
+                       title="表示の余白", x_title="時間 t (s)", y_title="位置 x (m)"),
+        "bar": dict(labels=["東京都の長い日本語の申請名称", "短い比較対象"],
+                    values=[101325, 448], orientation="h", title="行政申請の比較",
+                    x_title="圧力 (Pa)", y_title="申請名称", value_suffix=" Pa"),
+    }
+    reports = []
+    for width, dark in product((320, 1280), (False, True)):
+        page = browser.new_page(viewport={"width": width, "height": 848},
+                                color_scheme="dark" if dark else "light")
+        plotly_page = browser.new_page(viewport={"width": width, "height": 848},
+                                       color_scheme="dark" if dark else "light")
+        try:
+            plotly_page.set_content("<!doctype html><style>"+themelib.core_css("modern" if dark else "github-like")
+                                    +"body{margin:8px}section{overflow:auto;max-width:100%}"
+                                    "#spacing-plotly{width:700px;height:500px}</style>"
+                                    "<section><div id=spacing-plotly></div></section>")
+            plotly_page.add_script_tag(content=bundle)
+            for name, args in cases.items():
+                areas, plotly_areas = [], []
+                for spacing in figure_spacing_options():
+                    kind = "multi-series" if name == "series" else name
+                    record = json.dumps({"kind": kind, "args": {**args, "spacing": spacing}}, ensure_ascii=False)
+                    spec = figure_fence_spec(record)
+                    svg = figure_themed_svg(spec, label=args["title"])
+                    fragment = partslib.scroll_html(svg, label=args["title"], kind="table", id="spacing-scroll")
+                    page.set_content("<!doctype html><html lang=ja><meta charset=utf-8><style>"
+                                     + themelib.core_css("modern" if dark else "github-like")
+                                     + sourceslib.css_source("scroll.css")
+                                     + "body{margin:8px}#spacing-scroll{max-height:none;overflow-y:hidden;scrollbar-gutter:auto}"
+                                       "#spacing-scroll svg{display:block;max-width:none;height:auto}</style>"
+                                     + fragment)
+                    report = page.locator("#spacing-scroll svg").evaluate("""svg => {
+                      const s = svg.getBoundingClientRect(), scroll = svg.closest('[data-ui-scroll]');
+                      const labels = [...svg.querySelectorAll('text')].map(t => {
+                        const r = t.getBoundingClientRect();
+                        return {label:t.textContent, x:r.left-s.left, y:r.top-s.top,
+                                right:r.right-s.left,bottom:r.bottom-s.top,font:parseFloat(getComputedStyle(t).fontSize)};
+                      });
+                      const initial = scroll.scrollLeft, maximum = scroll.scrollWidth - scroll.clientWidth;
+                      scroll.scrollLeft = scroll.scrollWidth;
+                      const reached = scroll.scrollLeft;
+                      scroll.scrollLeft = initial;
+                      return {width:s.width,height:s.height,labels,maximum,reached,
+                              document_width:document.documentElement.scrollWidth};
+                    }""")
+                    # All text remains within the actual native canvas, at a readable size.
+                    assert report["document_width"] <= width, report
+                    assert abs(report["reached"] - report["maximum"]) < 2, report
+                    assert all(row["font"] >= 12 and row["x"] >= -1 and row["y"] >= -1
+                               and row["right"] <= report["width"]+1 and row["bottom"] <= report["height"]+1
+                               for row in report["labels"]), report
+                    texts = [row["label"] for row in report["labels"]]
+                    for label in (args["title"], args["x_title"], args["y_title"]):
+                        assert label in texts, (label, report)
+                    if name == "series":
+                        assert all(label in texts for label in ("観測値", "比較値"))
+                    else:
+                        assert all(label in texts for label in args["labels"]), report
+                    # No axis title may overlap the visible tick or another label.
+                    by_text = {row["label"]:row for row in report["labels"]}
+                    for title in (args["x_title"], args["y_title"]):
+                        label = by_text[title]
+                        assert not any(other is not label and
+                                       min(label["right"], other["right"])-max(label["x"], other["x"]) > 1 and
+                                       min(label["bottom"], other["bottom"])-max(label["y"], other["y"]) > 1
+                                       for other in report["labels"]), report
+                    # Plotly and static share the native numerical input; measure actual rect from SVG.
+                    native = figure_svg(spec).decode()
+                    rect = re.search(r'<clipPath[^>]*><rect x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)"', native)
+                    area = float(rect[1]) * float(rect[2])
+                    areas.append(area)
+                    # Project the exact same numerical layout via Plotly. Force
+                    # native size in the test, then check its actual text boxes.
+                    plotly_spec = _ink(json.loads(json.dumps(spec)), "#f6f8fa" if dark else "#1a1a1a")
+                    plotly_spec["layout"].update(width=700, height=500)
+                    plotly_page.evaluate("(s)=>Plotly.newPlot('spacing-plotly',s.data,s.layout,{displaylogo:false,responsive:false})",
+                                         plotly_spec)
+                    plotly_report = plotly_page.locator("#spacing-plotly").evaluate("""e=>{
+                      const b=e.getBoundingClientRect();
+                      return {area:e._fullLayout._size.w*e._fullLayout._size.h,
+                              labels:[...e.querySelectorAll('.xtick text,.ytick text,.xtitle,.ytitle,.legendtext,.bartext')].map(t=>{
+                                const r=t.getBoundingClientRect();
+                                return {label:t.textContent,x:r.left-b.left,y:r.top-b.top,right:r.right-b.left,
+                                        bottom:r.bottom-b.top,font:parseFloat(getComputedStyle(t).fontSize)};
+                              })};
+                    }""")
+                    assert all(row["font"] >= 12 and row["x"] >= -1 and row["y"] >= -1
+                               and row["right"] <= 701 and row["bottom"] <= 501
+                               for row in plotly_report["labels"]), plotly_report
+                    shown = [row["label"] for row in plotly_report["labels"]]
+                    assert args["x_title"] in shown and args["y_title"] in shown, plotly_report
+                    expected = ("観測値", "比較値") if name == "series" else (*args["labels"], "101325 Pa", "448 Pa")
+                    assert all(value in shown for value in expected), plotly_report
+                    plotly_areas.append(plotly_report["area"])
+                    reports.append(dict(viewport_width=width,dark=dark,kind=name,spacing=spacing,plot_area=area,
+                                        plotly=plotly_report,**report))
+                assert areas[0] > areas[1] > areas[2], (name, areas)
+                assert plotly_areas[0] > plotly_areas[1] > plotly_areas[2], (name, plotly_areas)
+        finally:
+            page.close()
+            plotly_page.close()
+    (directory / "figure-spacing-observations.json").write_text(json.dumps(reports, ensure_ascii=False, indent=2)+"\n",
+                                                              encoding="utf-8")
+
+
+
 def capture(directory):
     with sync_playwright() as pw:
         found = find_browser("chromium", pw.chromium.executable_path)
@@ -1145,6 +1259,7 @@ def capture(directory):
             check_steps(browser, directory)
             check_themes(browser, directory)
             check_native_graph(browser, directory)
+            check_spacing(browser, directory)
             check_spatial(browser, directory)
         finally:
             browser.close()

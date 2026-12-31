@@ -667,6 +667,38 @@ html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fenc
 
 `dragowing-figure` は `{"kind": "...", "args": {...}}` のJSONフェンスです。
 対応する `kind` は冒頭の用途表のとおりで、`FIGURE_KINDS`（kind から構築関数への読み取り専用の対応）が正本です。
+
+### 図の余白・軸ラベルの間隔
+
+`args.spacing`（`narrow` / `normal` / `wide`）で表示上の余白を選べる。
+無指定の提供元既定は従来の `normal`。ホストは
+`figure_fence_html(source, spacing="narrow")` で既定を指定でき、
+原稿内の選択がホストの既定に優先する。たとえば：
+
+~~~toon
+kind: series
+args:
+  x[3]: 1,2,4
+  y[3]: 2,3,5
+  x_title: 標本数 n
+  y_title: 値
+  spacing: narrow
+~~~
+
+ネイティブの描画余白は左右上下（px）で `narrow = 40,32,48,40`、
+`normal = 80,80,100,80`、`wide = 112,112,128,112` が基準。
+構築関数自身の既定余白がある図はその差分を用い、軸目盛・長い日本語・凡例の
+実際の寸法に必要な範囲は縮めない。狭い設定では目盛と題の距離を控えめにし、
+題の既定文字を 12 px にできるが、指定済みの文字サイズ、単位、文字列や数値は変えない。
+固定サイズに余裕がない場合は無理に押し込まず元の描画を保つ。
+数値で指定した `margin` はどの設定でも優先。関係図は `graph_figure(..., spacing="narrow")`
+でラベル衝突の計算前に余白を決める。すでに配置済みの関係図・GIF の座標は変更しない。
+一般の Plotly JSON は `figure_spacing(spec, "narrow")`（入力非破壊）で指定でき、
+SVG も Plotly も同じ解決済み layout を用いる。ホスト用の選択肢は `figure_spacing_options()`、
+HTML の外側の表示領域には `data-figure-spacing` を付ける（原稿明示は
+`data-figure-spacing-explicit="true"`）。表のセル余白や画面上の外余白は
+Markdown / PSWB の共有表示側の責務であり、図の数値余白とは別。
+
 ホストは種類の一覧を自分で持たず、ここから読みます。図の配置・数値・単位・欠測の扱いは
 それぞれの構築関数が正本です。
 静止2Dは既存のstatic_svgによるSVGを画像として埋め込むため、

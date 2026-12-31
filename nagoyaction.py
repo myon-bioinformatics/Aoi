@@ -2750,9 +2750,10 @@ def local_forge_main(argv=None, prog: str = "nagoyaction hub"):
 # setup アクションの SHA でないピンを失敗にする。setup 以外の actions/* の
 # メジャータグ `vN`（checkout、upload-artifact、download-artifact、cache など）は許す。
 #
-# workflow linter（jdx/jactionlint）の版もソースに固定しない。実行のたびに最新リリースを解決し、
-# タグ・資産名・検証した sha256 を記録する。GitHub Actions では取得か検証に
-# 失敗したら停止する。手元では、解決済みのタグだけ `go run ...@<tag>` に戻る。
+# workflow linter（jdx/arbitre）の版はネイティブ CI と同じ v3.2.0 に固定し、
+# タグ・資産名・検証した sha256 を記録する。取得か検証に失敗したら、best effort
+# （手元の `actionlint`）では検証済み cache → PATH の arbitre → skip に戻り、
+# strict と GitHub Actions では停止する。arbitre v3 に Go fallback は無い。
 # `.localci/refs.env` は追記しない。キーごとに1行へ原子的に書き換え、同じキーは
 # 後の値を残し、並びはファイルに最初に出た順を保つ。
 #
@@ -3242,8 +3243,7 @@ def running_in_github_actions() -> bool:
 
 def format_actionlint_line(record: ActionlintRecord) -> str:
     sha = record.sha256 if record.sha256 else "unverified"
-    via = f"go@{record.tag}" if record.via == "go" and record.tag else record.via
-    return f"actionlint tag={record.tag} asset={record.asset} sha256={sha} via={via}"
+    return f"actionlint tag={record.tag} asset={record.asset} sha256={sha} via={record.via}"
 
 
 def format_actionlint_env(record: ActionlintRecord) -> str:
@@ -3268,8 +3268,7 @@ def format_run_summary(resolved: list[Resolved], actionlint: ActionlintRecord | 
             lines.append(f"- sha256: `{actionlint.sha256}`")
         else:
             lines.append("- sha256: not verified")
-        via = f"go@{actionlint.tag}" if actionlint.via == "go" else actionlint.via
-        lines.append(f"- via: `{via}`")
+        lines.append(f"- via: `{actionlint.via}`")
     return "\n".join(lines) + "\n"
 
 
@@ -3650,13 +3649,18 @@ def _rfp_cli(root, args):
     return 1 if findings else 0
 
 
-def actionlint_archive(version: str, system: str, machine: str) -> str:
+# ネイティブ CI（親 reusable workflow）と同じ arbitre の版に固定する。
+ARBITRE_VERSION = "3.2.0"
+ARBITRE_TAG = "v" + ARBITRE_VERSION
+
+
+def arbitre_archive(version: str, system: str, machine: str) -> str:
     goos = _OS.get(system)
     goarch = _ARCH.get(machine)
     if not goos or not goarch:
         raise LocalCIError(f"unsupported platform {system}/{machine}")
     ext = "zip" if goos == "windows" else "tar.gz"
-    return f"jactionlint_{version}_{goos}_{goarch}.{ext}"
+    return f"arbitre_{version}_{goos}_{goarch}.{ext}"
 
 
 def checksum_for(text: str, filename: str) -> str:
@@ -3683,29 +3687,29 @@ def _asset_digest(asset: dict) -> str | None:
     return None
 
 
-def extract_actionlint(archive: bytes, filename: str) -> bytes:
-    name = "jactionlint.exe" if filename.endswith(".zip") else "jactionlint"
+def extract_arbitre(archive: bytes, filename: str) -> bytes:
+    name = "arbitre.exe" if filename.endswith(".zip") else "arbitre"
     if filename.endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(archive)) as zf:
             member = next((info for info in zf.infolist() if Path(info.filename).name == name), None)
             if member is None or member.is_dir():
-                raise LocalCIError("jactionlint binary missing from archive")
+                raise LocalCIError("arbitre binary missing from archive")
             return zf.read(member)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
         member = next((info for info in tar.getmembers() if Path(info.name).name == name and info.isfile()), None)
         if member is None or member.issym() or member.islnk():
-            raise LocalCIError("jactionlint binary missing from archive")
+            raise LocalCIError("arbitre binary missing from archive")
         extracted = tar.extractfile(member)
         if extracted is None:
-            raise LocalCIError("jactionlint binary missing from archive")
+            raise LocalCIError("arbitre binary missing from archive")
         return extracted.read()
 
 
-_ACTIONLINT_RECORD = "jactionlint.record.json"
+_ARBITRE_RECORD = "arbitre.record.json"
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
-def _read_actionlint_record(path: Path) -> dict | None:
+def _read_arbitre_record(path: Path) -> dict | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -3718,19 +3722,19 @@ def _read_actionlint_record(path: Path) -> dict | None:
     return {"tag": str(data.get("tag", "")), "asset": str(data.get("asset", "")), "sha256": sha}
 
 
-def _install_actionlint(cache: Path, release: dict, tag: str, version: str, filename: str, *,
+def _install_arbitre(cache: Path, release: dict, tag: str, version: str, filename: str, *,
                         token: str, opener) -> ActionlintRecord:
-    dest = cache / "jactionlint" / version / ("jactionlint.exe" if filename.endswith(".zip") else "jactionlint")
-    record_path = dest.parent / _ACTIONLINT_RECORD
-    saved = _read_actionlint_record(record_path)
+    dest = cache / "arbitre" / version / ("arbitre.exe" if filename.endswith(".zip") else "arbitre")
+    record_path = dest.parent / _ARBITRE_RECORD
+    saved = _read_arbitre_record(record_path)
     if dest.is_file() and os.access(dest, os.X_OK) and saved and saved["tag"] == tag and saved["asset"] == filename:
         return ActionlintRecord(tag, filename, saved["sha256"], dest, "release")
     assets = {item.get("name"): item for item in release.get("assets", [])}
     archive_asset = assets.get(filename)
-    checksum_name = f"jactionlint_{version}_checksums.txt"
+    checksum_name = f"arbitre_{version}_checksums.txt"
     checksum_asset = assets.get(checksum_name)
     if not archive_asset or not checksum_asset:
-        raise LocalCIError(f"jactionlint release is missing {filename}")
+        raise LocalCIError(f"arbitre release is missing {filename}")
     archive = fetch_bytes(archive_asset["browser_download_url"], token, opener)
     checksum_bytes = fetch_bytes(checksum_asset["browser_download_url"], token, opener)
     archive_digest = _asset_digest(archive_asset)
@@ -3741,7 +3745,7 @@ def _install_actionlint(cache: Path, release: dict, tag: str, version: str, file
         verify_bytes(checksum_bytes, checksum_digest, checksum_name)
     expected = checksum_for(checksum_bytes.decode("utf-8", "replace"), filename).lower()
     verify_bytes(archive, expected, filename)
-    payload = extract_actionlint(archive, filename)
+    payload = extract_arbitre(archive, filename)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(payload)
     dest.chmod(0o755)
@@ -3752,13 +3756,14 @@ def _install_actionlint(cache: Path, release: dict, tag: str, version: str, file
     return ActionlintRecord(tag, filename, expected, dest, "release")
 
 
-def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.urlopen,
+def ensure_arbitre(cache: Path, *, token: str = "", opener=urllib.request.urlopen,
                       system: str | None = None, machine: str | None = None) -> ActionlintRecord:
-    """ネイティブ CI と同じ jactionlint v2.7.1 を解決する。
+    """ネイティブ CI と同じ arbitre v3.2.0 を解決する。
 
     取得と checksum/digest の検証に成功した sha256 だけを記録する。
-    GitHub Actions では失敗したらそこで止まる。手元では、タグを解決できたときだけ
-    Go のそのタグへ戻す（`@latest` には戻さない）。
+    失敗は例外のまま返し、best effort の呼び出し側が検証済み cache →
+    PATH の arbitre → skip に戻る。strict と GitHub Actions では停止する。
+    arbitre v3 に Go fallback は無い。
     """
     system = system or sys.platform
     if system == "linux":
@@ -3772,33 +3777,26 @@ def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.url
             machine = os.environ.get("PROCESSOR_ARCHITECTURE", "amd64")
         else:
             machine = os.uname().machine
-    release = github_json("https://api.github.com/repos/jdx/arbitre/releases/tags/v2.7.1", token, opener)
+    release = github_json(f"https://api.github.com/repos/jdx/arbitre/releases/tags/{ARBITRE_TAG}", token, opener)
     tag = str(release.get("tag_name", ""))
     version = tag[1:] if tag.startswith("v") else tag
     if not version:
-        raise LocalCIError("jactionlint release has no tag")
-    if tag != "v2.7.1":
-        raise LocalCIError(f"expected jactionlint v2.7.1, got {tag}")
+        raise LocalCIError("arbitre release has no tag")
+    if tag != ARBITRE_TAG:
+        raise LocalCIError(f"expected arbitre {ARBITRE_TAG}, got {tag}")
     try:
-        filename = actionlint_archive(version, system, machine)
-        return _install_actionlint(cache, release, tag, version, filename, token=token, opener=opener)
+        filename = arbitre_archive(version, system, machine)
+        return _install_arbitre(cache, release, tag, version, filename, token=token, opener=opener)
     except (LocalCIError, OSError) as exc:
-        if running_in_github_actions():
-            raise LocalCIError(f"jactionlint {tag}: {exc}") from exc
-        asset = ""
-        try:
-            asset = actionlint_archive(version, system, machine)
-        except LocalCIError:
-            asset = ""
-        return ActionlintRecord(tag, asset, "", None, "go")
+        raise LocalCIError(f"arbitre {tag}: {exc}") from exc
 
 
-def cached_actionlint(cache: Path) -> ActionlintRecord | None:
+def cached_arbitre(cache: Path) -> ActionlintRecord | None:
     """以前の実行が取得して検証した中で、いちばん新しい版。"""
     found = []
-    for record_path in (cache / "jactionlint").glob(f"*/{_ACTIONLINT_RECORD}"):
-        saved = _read_actionlint_record(record_path)
-        binary = next((path for name in ("jactionlint", "jactionlint.exe")
+    for record_path in (cache / "arbitre").glob(f"*/{_ARBITRE_RECORD}"):
+        saved = _read_arbitre_record(record_path)
+        binary = next((path for name in ("arbitre", "arbitre.exe")
                        if (path := record_path.parent / name).is_file() and os.access(path, os.X_OK)), None)
         if saved and binary:
             version = tuple(int(part) for part in re.findall(r"\d+", record_path.parent.name))
@@ -3806,29 +3804,27 @@ def cached_actionlint(cache: Path) -> ActionlintRecord | None:
     return max(found, key=lambda item: item[0])[1] if found else None
 
 
-def local_actionlint(cache: Path, note: str, which=None) -> ActionlintRecord:
-    """best effort: 最新版を使えないとき、検証済み版 → PATH の jactionlint → 無し（skip）。"""
-    if record := cached_actionlint(cache):
+def local_arbitre(cache: Path, note: str, which=None) -> ActionlintRecord:
+    """best effort: 固定版を使えないとき、検証済み cache → PATH の arbitre → 無し（skip）。
+
+    旧 jactionlint / rhysd/actionlint の cache と PATH は再利用しない。
+    """
+    if record := cached_arbitre(cache):
         return ActionlintRecord(record.tag, record.asset, record.sha256, record.binary, "cache", note)
-    if found := (which or shutil.which)("jactionlint"):
+    if found := (which or shutil.which)("arbitre"):
         return ActionlintRecord("", "", "", Path(found), "path", note)
     return ActionlintRecord("", "", "", None, "none", note)
 
 
 def format_best_effort_line(record: ActionlintRecord) -> str:
-    use = {"cache": f"取得済みの {record.tag} を使う", "path": f"PATH の {record.binary} を使う"}.get(record.via, "使えるものが無いので検査しない。jactionlint を PATH に置けば使う")
-    return f"actionlint: 最新版を使えない（{record.note}）→ {use}"
+    use = {"cache": f"取得済みの {record.tag} を使う", "path": f"PATH の {record.binary} を使う"}.get(record.via, "使えるものが無いので検査しない。arbitre を PATH に置けば使う")
+    return f"actionlint: arbitre {ARBITRE_TAG} を使えない（{record.note}）→ {use}"
 
 
-def actionlint_argv(binary: Path | None, files: list[str], shellcheck: str | None,
-                    go_ref: str | None = None) -> list[str]:
-    if binary is not None:
-        cmd = [str(binary)]
-    elif go_ref and go_ref not in {"latest", "@latest"}:
-        ref = go_ref[1:] if go_ref.startswith("@") else go_ref
-        cmd = ["go", "run", f"github.com/jdx/jactionlint/v2/cmd/jactionlint@{ref}"]
-    else:
-        raise LocalCIError("actionlint tag was not resolved")
+def arbitre_argv(binary: Path | None, files: list[str], shellcheck: str | None) -> list[str]:
+    if binary is None:
+        raise LocalCIError("arbitre binary was not resolved")
+    cmd = [str(binary)]
     # The correctness profile validates native parallel/background controls.
     # Runner labels and new syntax are checked, never hidden by an ignore rule.
     cmd.extend(["--profile", "correctness", "--color"])
@@ -4159,7 +4155,7 @@ class Session:
         self.best_effort = best_effort and not running_in_github_actions()
         self.offline = ""  # GitHub が応答しなかった理由。入ったら、以降は問い合わせない
         self.unasked: dict[str, str] = {}  # repo → 最新リリースを聞けなかった理由
-        self.cache = cache or root / ".localci"  # actionlint binary + record
+        self.cache = cache or root / ".localci"  # arbitre binary + record
         self.token = token
         self.strict = strict
         self.runner = runner
@@ -4181,18 +4177,13 @@ class Session:
             self.actionlint_record = ActionlintRecord("", "", "", self.actionlint, "path")
             return self.actionlint_record
         try:
-            record = ensure_actionlint(self.cache, token=self.token, opener=self.opener)
-            if record.via == "go":
-                if not record.tag:
-                    raise LocalCIError("actionlint tag was not resolved")
-                if shutil.which("go") is None:
-                    raise LocalCIError(f"actionlint {record.tag} の取得に失敗し、go も PATH に無い")
+            record = ensure_arbitre(self.cache, token=self.token, opener=self.opener)
         except LocalCIError as exc:
             if not self.best_effort:
                 raise
             if isinstance(exc, Unreachable):
                 self.offline = str(exc)
-            record = local_actionlint(self.cache, str(exc))
+            record = local_arbitre(self.cache, str(exc))
         self.actionlint_record = record
         return record
 
@@ -4276,8 +4267,7 @@ class Session:
         if record is not None and record.via == "none":
             return Outcome("skip", f"actionlint を使えないので検査していない（{record.note}）", [])
         binary = None if record is None else record.binary
-        go_ref = record.tag if record is not None and record.via == "go" else None
-        argv = actionlint_argv(binary, [str(self.root / check.target)], self.shellcheck, go_ref=go_ref)
+        argv = arbitre_argv(binary, [str(self.root / check.target)], self.shellcheck)
         try:
             out = self.runner(argv, cwd=self.root, capture_output=True, text=True, check=False, timeout=180)
         except (OSError, subprocess.SubprocessError) as exc:

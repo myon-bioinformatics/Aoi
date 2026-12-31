@@ -2637,6 +2637,7 @@ def _references_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py references", description="Observe explicit saved DOM ID references offline")
     ap.add_argument("path", type=Path, help="HTML/SVG or btk-browser-dom/1 / html-snapshot/1 JSON")
     ap.add_argument("--format", choices=_FORMATS, default="text")
+    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require nonempty, complete and resolved static ID references with no ID anomalies")
     args = ap.parse_args(argv)
@@ -2820,6 +2821,7 @@ def _structure_main(argv=None) -> int:
     ap.add_argument("before", type=Path)
     ap.add_argument("after", type=Path)
     ap.add_argument("--format", choices=_FORMATS, default="text")
+    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true",
                     help="Require complete, nonempty, unambiguous anchor observations (not unchanged content)")
@@ -3051,6 +3053,7 @@ def _assets_main(argv=None) -> int:
     ap.add_argument("--url", help="Absolute HTTP(S) document URL; required for saved HTML/SVG, optional if a capture JSON already has a URL")
     ap.add_argument("--manifest", type=Path, help="📥 JSON or TOON array of declared absolute asset URLs")
     ap.add_argument("--format", choices=_FORMATS, default="text")
+    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require complete, nonempty and declared asset observations")
     args = ap.parse_args(argv)
@@ -3619,6 +3622,7 @@ def _scripts_main(argv=None) -> int:
                                  description="Observe script elements in saved HTML offline")
     ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
     ap.add_argument("--format", choices=_FORMATS, default="text")
+    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     args = ap.parse_args(argv)
 
@@ -4094,19 +4098,56 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
     }
 
 
+_HYGIENE_COMPARE_KEYS = ("buttons_without_type", "inline_event_handlers", "inline_style_attributes",
+                         "duplicate_style_elements", "external_subresources", "autoplay_media", "url_titles")
+
+
+def compare_hygiene(before: str, after: str, *, max_records: int = 5000) -> dict:
+    """Before/after delta of the hygiene counters, so a page diff cannot grow them unnoticed.
+
+    Each counter reports ``before`` / ``after`` / ``delta``; ``increased`` lists the counter
+    names whose delta is positive (device-access APIs and external origins appear as
+    ``device:<api>`` / ``origin:<origin>``). Facts only: whether an increase is a violation
+    (a dial hole's position style) or a defect (a duplicated stylesheet) is the caller's call.
+    """
+    def counters(html):
+        report = observe_html_hygiene(html, max_records=max_records)
+        flat = {key: report[key] for key in _HYGIENE_COMPARE_KEYS}
+        flat.update({f"origin:{origin}": count
+                     for origin, count in report["external_subresource_origins"].items()})
+        flat.update({f"device:{api}": count for api, count in
+                     observe_inline_scripts(html, max_records=max_records)["device_access_references"].items()})
+        return report, flat
+    before_report, before_counts = counters(before)
+    after_report, after_counts = counters(after)
+    names = list(_HYGIENE_COMPARE_KEYS) + sorted((set(before_counts) | set(after_counts))
+                                                 - set(_HYGIENE_COMPARE_KEYS))
+    deltas = {name: {"before": before_counts.get(name, 0), "after": after_counts.get(name, 0),
+                     "delta": after_counts.get(name, 0) - before_counts.get(name, 0)} for name in names}
+    return {"schema": "blueprobe-hygiene-compare/1", "scope": "static-html",
+            "before_sha256": before_report["source_sha256"], "after_sha256": after_report["source_sha256"],
+            "counters": deltas,
+            "increased": [name for name in names if deltas[name]["delta"] > 0]}
+
+
 def _hygiene_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py hygiene",
                                  description="🧼 CSS / HTML / inline-script hygiene facts in saved HTML, offline")
     ap.add_argument("path", type=Path, help="HTML, CSS or btk-browser-dom/1 / html-snapshot/1 JSON")
     ap.add_argument("--part", choices=("css", "html", "scripts"), action="append",
                     help="observe only this part (repeatable; default all three)")
+    ap.add_argument("--against", type=Path, help="earlier saved HTML: report hygiene counter deltas instead")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--format", choices=_FORMATS[1:], default="json", help="📤 output format (default: json)")
     args = ap.parse_args(argv)
     observers = {"css": observe_css_hygiene, "html": observe_html_hygiene, "scripts": observe_inline_scripts}
     try:
         text, _url = _read_saved_dom(args.path)
-        report = {part: observers[part](text, max_records=args.max_records) for part in args.part or observers}
+        if args.against:
+            before, _before_url = _read_saved_dom(args.against)
+            report = compare_hygiene(before, text, max_records=args.max_records)
+        else:
+            report = {part: observers[part](text, max_records=args.max_records) for part in args.part or observers}
     except (OSError, ValueError, RecursionError, UnicodeDecodeError) as error:
         print(f"hygiene: {error}", file=sys.stderr)
         return 2
@@ -4125,7 +4166,7 @@ names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_c
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
 locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, filter_items=filter_locale_items, main=_locale_main)
 web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, main=_web_main)
-hygiene = SimpleNamespace(observe_css=observe_css_hygiene, observe_html=observe_html_hygiene, observe_scripts=observe_inline_scripts, main=_hygiene_main)
+hygiene = SimpleNamespace(observe_css=observe_css_hygiene, observe_html=observe_html_hygiene, observe_scripts=observe_inline_scripts, compare=compare_hygiene, main=_hygiene_main)
 
 
 def main(argv=None) -> int:

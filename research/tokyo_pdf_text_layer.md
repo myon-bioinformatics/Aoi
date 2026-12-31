@@ -1356,3 +1356,34 @@ reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   setagaya-special-education-expense-r8,世田谷区 令和8年度特別支援教育就学奨励費受給申請書,"https://www.city.setagaya.lg.jp/documents/15579/sinnseisyo_01.pdf",dd9ee280c995eb96b9e15bb7413649b46d76f96e9bbea45c38e911fb1c74bd9e,198750,2,1354,246,570,186,0,775541,48502,true,"reference-only; both blank pages including reverse school-life restriction notes; image blocks excluded; separate examples excluded; no full text or geometry distributed"
 ```
+
+## 2026-12-31 17:15 JST 巡回 — 世田谷区 高齢者補聴器・障害福祉手当関連の申請と届出
+
+[高齢者補聴器購入費助成](https://www.city.setagaya.lg.jp/02082/10803.html) と [心身障害者福祉手当](https://www.city.setagaya.lg.jp/02083/2692.html) の現行公式添付欄から、令和8年度の購入費助成申請書、福祉手当等の口座振替依頼書兼変更届、受給者異動届の空欄3原本を取得。4頁全てを目視確認した。補聴器申請の裏面は医師の意見とオージオグラムの記入・貼付欄なので含め、別掲の記入例と案内は除外した。補聴器の見積書が必要で、購入前の申請が要件。口座振替依頼書と異動届は給付を受ける人の変更手続であり、手当の新規認定申請とは区別する。振込先を示す資料、個別の認定・異動に必要な証明等は上記公式案内を確認する。事務処理欄は申請者記入欄とは区別。提出受理、資格判定、電子入力の可否は未確認。
+
+原PDF 349,547 B、観測4頁、抽出文字2,820、スパン313、描画辞書448、画像ブロック479除外、置換文字0。固定Ironmate TOON 1,104,128 B → zlib9 87,089 B、3/3抽出構造・TOONバイト・圧縮復元完全一致。画像内の文字やQRコード、全必須項目・注意事項・選択肢の完全性は未確認であり、原本再構成を保証しない。OCR精度未測定。先行の資格確認書の空欄1頁を同じルート配列で再検算（915文字、418,325 B → 35,258 B、完全一致）。既登録299原本とのID・URL・SHA重複なし、累計302原本候補。[世田谷区サイトポリシー](https://www.city.setagaya.lg.jp/02002/7723.html) に従い、原本・全文・座標・画像・フォントは再配布せず、公式参照・SHA256・測定値のみ公開する。国保脱退届及びさくら証の版不整合は引き続き保留。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T17:14:05+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02082/10803.html"
+source_title: 世田谷区 高齢者補聴器購入費助成
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-hearing-aid-purchase-r8,世田谷区 高齢者補聴器購入費助成申請書,"https://www.city.setagaya.lg.jp/documents/10803/reiwa8_sinseisyo.pdf",4c94a14c143cbc995213833d09c5328622afa4d5289fa35aa05818f97393782e,179252,2,1299,109,119,3,0,445137,38225,true,"reference-only; both blank pages including clinician opinion and audiogram attachment section; separate filled example excluded; no full text or geometry distributed"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-31T17:14:05+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.setagaya.lg.jp/02083/2692.html"
+source_title: 世田谷区 心身障害者福祉手当
+reuse_policy: "https://www.city.setagaya.lg.jp/02002/7723.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  setagaya-disability-allowance-bank-change,世田谷区 口座振替依頼書（兼変更届）,"https://www.city.setagaya.lg.jp/documents/2692/kouzahurikae.pdf",4e9a68940ee289d21f16c979a9e42d6abc8ca88e6fe79f086500f0ec4da91632,115304,1,907,141,178,475,0,392746,28379,true,"reference-only; blank payment account instruction/change form; QR and image blocks excluded; not an initial entitlement claim; no full text or geometry distributed"
+  setagaya-disability-allowance-recipient-change,世田谷区 心身障害者福祉手当受給者異動届,"https://www.city.setagaya.lg.jp/documents/2692/zyukyuusyaidoutodoke.pdf",cc99c1ca64abf45f6be5dd7b722c330d422c7433d3e175f94b40aa741f194008,54991,1,614,63,151,1,0,266245,20485,true,"reference-only; blank recipient change/withdrawal notification; QR image excluded; no full text or geometry distributed"
+```

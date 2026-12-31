@@ -240,6 +240,26 @@ def test_native_svg_title_is_shared_with_idref_name(identifier):
         ("Graph", "title"), ("Graph", "aria-labelledby")]
 
 
+@pytest.mark.parametrize("graphic,expected", [
+    ('<svg role="img"><title>図 Graph</title><text>Other</text></svg>', "Before 図 Graph After"),
+    ('<svg><title>Graph</title><text>Other</text></svg>', "Before Graph After"),
+    ('<svg role="img"><title>First</title><title>Second</title><desc>Desc</desc><text>Other</text></svg>', "Before First After"),
+    ('<svg role="img"><title></title><title>Second</title><text>Other</text></svg>', "Before After"),
+    ('<svg role="img" aria-label="ARIA"><title>Graph</title><text>Other</text></svg>', "Before ARIA After"),
+    ('<svg role="img" aria-hidden="true"><title>Graph</title></svg>', "Before After"),
+])
+@pytest.mark.parametrize("container,role,source", [
+    ('<button>Before {graphic} After</button>', "button", "content"),
+    ('<label for="field">Before {graphic} After</label><input id="field">', "textbox", "label"),
+    ('<span id="ref">Before {graphic} After</span><button aria-labelledby="ref">Own</button>', "button", "aria-labelledby"),
+    ('<span id="renamed">Before {graphic} After</span><button aria-labelledby="renamed">Own</button>', "button", "aria-labelledby"),
+])
+def test_embedded_native_svg_title_is_one_text_alternative(graphic, expected, container, role, source):
+    html = container.format(graphic=graphic)
+    row, = (row for row in names.observe(html)["records"] if row["role"] == role)
+    assert (row["name"], row["name_source"]) == (expected, source)
+
+
 def test_aria_snapshot_parser_and_comparison_categories():
     snapshot = '- link "[GitHub]":\n  - /url: x\n- button "Save"\n- button\n- heading "Title" [level=1]\n- textbox "Esc \\"q\\""'
     assert an.parse_aria_snapshot(snapshot) == [("link", "[GitHub]"), ("button", "Save"), ("button", ""),

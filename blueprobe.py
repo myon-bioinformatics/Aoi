@@ -1745,6 +1745,13 @@ def _name(node, role, ids, labels, *, referenced=False):
             return text, "label"
     if (node.tag == "img" or (node.tag == "input" and (attrs.get("type") or "").lower() == "image")) and (attrs.get("alt") or "").strip():
         return _flat(attrs["alt"]), "alt"
+    if node.tag == "svg":
+        # SVG-AAM: a direct title is a host-language name, not the
+        # text of nested graphics or the HTML title attribute.
+        for child in node.children:
+            if not isinstance(child, _TextNode) and child.tag == "title":
+                text = _text(child, ids)
+                return text, "title" if text else None
     if referenced or role in _NAME_FROM_CONTENT or node.tag == "button":
         text = _text(node, ids)
         if text:

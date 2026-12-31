@@ -1804,3 +1804,70 @@ reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   nerima-care-equipment-exceptional-lending-application,練馬区 介護保険 軽度者の福祉用具貸与に係る確認申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/keidosha.files/20240903keidosha.pdf",faa359587d61c4a8b0c909ca2bdcbb78486b379cb293b63b69c95009d28cf024,20782,2,2668,204,1298,0,0,1642921,97356,true,reference-only; measured 2 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 05:15 JST 巡回 — 練馬区 居宅・介護予防サービス計画届出と被保険者証等再交付
+
+練馬区公式の居宅サービス計画作成依頼（変更）、小規模多機能・看護小規模多機能用、依頼取下げ、介護予防サービス計画作成・介護予防ケアマネジメント依頼（変更・終了）の各案内（2027年1月1日更新）、被保険者証・負担割合証再交付申請（2026年12月22日更新）の現行リンクを確認した。小規模多機能・取下げ・介護予防は検索時の旧バージョンを採らず、2027年1月の現行様式を採用した。すべて公式PDFビューアで各1頁の未記入用を確認し、記入例・注意書きは除外した。
+
+原PDF 357,239 B（5頁）、抽出文字4,150、スパン570、get_drawings辞書1,388、rawdict画像ブロック1,898、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 2,511,940 B → zlib9 153,047 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。画像部分・OCRは対象外であり、画像ブロック数と描画辞書数は意味上の図形や枠線の数ではない。全必須項目・選択肢の完全性、原字形・印刷再現、提出適否は未検証。既登録355原本のID・URL・SHA256と重複なし、累計360原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録とし、原PDF・全文・画像・座標・フォント・個人情報は再配布せず、公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T05:25:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/plan-todokede.html"
+source_title: 練馬区 居宅サービス計画作成依頼（変更）届出書
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-plan-home-request-change,練馬区 居宅サービス計画作成依頼（変更）届出書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/plan-todokede.files/01a_202104_kyotaku.pdf",f7aa8fb04ec71131518863f1873df80da46a5c3b7c20fe6feefef17c54c7442a,14033,1,757,129,290,190,0,427224,24370,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T05:25:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/plan-shoukibo.html"
+source_title: 練馬区 居宅サービス計画作成依頼（変更）届出書（小規模多機能・看護小規模多機能用）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-plan-small-multifunction-request-change,練馬区 居宅サービス計画作成依頼（変更）届出書（小規模多機能・看護小規模多機能）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/plan-shoukibo.files/02a_202701_syoutaki.pdf",69aabf86ecbc6490f8c088af845bac863277c37c097d5f5abafa80659186ed0a,150396,1,1239,160,258,1147,0,548302,40968,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T05:25:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/plan-torisage.html"
+source_title: 練馬区 居宅サービス計画作成依頼取下届
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-plan-home-withdrawal,練馬区 居宅サービス計画作成依頼等取下届,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/plan-torisage.files/03a_202701_torisage.pdf",faf705bc722d61318e77588873e075c8d1251186b83edc3e8ec1d9744d31a8c1,59684,1,425,70,113,0,0,212727,14675,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T05:25:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/kaigoyoboutodokedesy.html"
+source_title: 練馬区 介護予防サービス計画作成・介護予防ケアマネジメント依頼（変更・終了）届出書
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-plan-preventive-request-change-end,練馬区 介護予防サービス計画作成・介護予防ケアマネジメント依頼（変更・終了）届出書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/kaigoyoboutodokedesy.files/04a_202701_yobou.pdf",062a063a361ab73029e86de4617649af34785a724816e4238c2255e1643baa07,109742,1,1084,103,338,190,0,524963,33520,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T05:25:11+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/saikoufu.html"
+source_title: 練馬区 介護保険被保険者証・負担割合証再交付申請書
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-insured-ratio-certificate-reissue,練馬区 介護保険 被保険者証・負担割合証再交付申請書,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/saikoufu.files/0409saikouhu.sinnseisyo.pdf",80df7f235bcdede70f3f38f7d7a5aaebe135cf541694ca4f6c15193249fae567,23384,1,645,108,389,371,0,798724,39514,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

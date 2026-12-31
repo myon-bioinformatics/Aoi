@@ -12,6 +12,12 @@ from triglib.magsafe import (
     normalize_angle_deg,
     normalize_angle_rad,
 )
+from triglib.octagonal_dome import (
+    double_shell_section,
+    regular_polygon_geometry,
+    spherical_meridian_point,
+    thrust_line_section_check,
+)
 from triglib.primitives import (
     angle_roundtrip,
     angle_to_trig,
@@ -46,4 +52,8 @@ __all__ = (
     "magsafe_potential",
     "magsafe_force_2d",
     "classify_magsafe_state",
+    "regular_polygon_geometry",
+    "spherical_meridian_point",
+    "double_shell_section",
+    "thrust_line_section_check",
 )

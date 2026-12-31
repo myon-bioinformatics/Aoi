@@ -1290,7 +1290,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 2013,
+      "attribute_uses": 2015,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1301,7 +1301,7 @@
         "fixture": 58,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 426,
+        "mark.parametrize": 428,
         "mark.skipif": 24,
         "mark.usefixtures": 3,
         "param": 1,
@@ -1319,7 +1319,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 112,
+          "attribute_uses": 114,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -1328,7 +1328,7 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 51,
+            "mark.parametrize": 53,
             "mark.usefixtures": 3,
             "raises": 39
           },
@@ -1676,7 +1676,7 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 10,
+        "mark.parametrize": 12,
         "raises": 7
       },
       "dynamic_lines": [],

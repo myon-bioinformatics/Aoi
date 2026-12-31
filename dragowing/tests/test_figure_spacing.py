@@ -24,6 +24,53 @@ def plot_area(spec):
 
 
 class FigureSpacingTests(unittest.TestCase):
+    def test_equal_coordinate_scale_keeps_order_labels_gaps_and_repeated_x(self):
+        # Gaussian unit roots from the caller (not a new rotation solver).
+        series = [dict(name="C4", x=[1, 0, -1, 0, 1, None], y=[0, 1, 0, -1, 0, None],
+                       mode="lines+markers", point_labels=["0", "1", "2", "3", "4", "欠測"])]
+        args = dict(series=series, x_title="実部", y_title="虚部", equal_axes=True)
+        source = body("multi-series", **args)
+        normal = multi_series_figure(series, x_title="実部", y_title="虚部")
+        for spacing in figure_spacing_options():
+            with self.subTest(spacing=spacing):
+                spec = figure_fence_spec(source, spacing=spacing)
+                self.assertEqual(spec["data"], normal["data"])
+                self.assertEqual(spec["layout"]["yaxis"]["scaleanchor"], "x")
+                self.assertEqual(spec["layout"]["yaxis"]["scaleratio"], 1)
+                root = ET.fromstring(figure_svg(spec))
+                # Marker centres, not the aspect ratio of the enclosing SVG.
+                centers = [(float(n.get("cx")), float(n.get("cy"))) for n in root.iter() if n.tag.endswith("circle")]
+                self.assertEqual(len(centers), 5)
+                self.assertEqual(centers[0], centers[4])
+                self.assertAlmostEqual(abs(centers[0][0]-centers[2][0]), abs(centers[1][1]-centers[3][1]), places=2)
+                rendered = figure_fence_html(source, spacing=spacing)
+                self.assertNotIn('class="dw-scrub"', rendered)
+                self.assertIn("実部", rendered)
+                self.assertIn("虚部", rendered)
+        self.assertIn("観測値（入力順・間引きなし）", figure_fence_text(source))
+        self.assertIn("# | 実部 | 虚部 | 点ラベル", figure_fence_text(source))
+        lines = figure_fence_text(source).splitlines()
+        ordered = ["0 | 1 | 0 | 0", "1 | 0 | 1 | 1", "2 | -1 | 0 | 2",
+                   "3 | 0 | -1 | 3", "4 | 1 | 0 | 4", "5 | 欠測 | 欠測 | 欠測"]
+        self.assertEqual([line for line in lines if line in ordered], ordered)
+        self.assertEqual(figure_fence_spec(source), figure_fence_spec(
+            "\n".join(figure_markdown("multi-series", to="toon", **args).splitlines()[1:-1])))
+        self.assertEqual(normal, multi_series_figure(series, x_title="実部", y_title="虚部", equal_axes=False))
+        # Even a unique x sequence on a plane is not a time-series cursor.
+        plane = body("series", x=[1, 0, -1], y=[0, 1, 0], equal_axes=True)
+        self.assertNotIn('class="dw-scrub"', figure_fence_html(plane))
+        self.assertIn('class="dw-scrub"', figure_fence_html(body("series", x=[1, 0, -1], y=[0, 1, 0])))
+
+    def test_equal_coordinate_scale_rejects_categories_and_non_numeric_inputs(self):
+        for x, y, flag in ((["a"], [0], True), ([True], [0], True), ([None], [0], True),
+                           ([float("inf")], [0], True), ([0], [float("nan")], True),
+                           ([0], [0], "true"), ([0], [0], 1), ([0], [0], None)):
+            with self.subTest(x=x,y=y,flag=flag), self.assertRaises(ValueError):
+                series_figure(x, y, equal_axes=flag)
+        with self.assertRaises(ValueError):
+            multi_series_figure([dict(x=[0], y=[1])], equal_axes=True,
+                                axes={"x":{"label":"x","type":"category"},"y":{"label":"y","type":"continuous"}})
+
     def test_three_presets_measure_before_render_and_do_not_change_values(self):
         spec = multi_series_figure([
             dict(name="観測値", x=[0, 1, 2], y=[0, None, 2]),

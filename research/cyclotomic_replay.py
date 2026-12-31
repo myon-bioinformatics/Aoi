@@ -31,25 +31,39 @@ def _pair(z: complex) -> list[float]:
     return [z.real, z.imag]
 
 
+def cyclic_projection(order: int) -> dict[str, object]:
+    """Project one validated C_n, retaining exact phase indices and ring coordinates."""
+    phases = cyclic_phase_group(order)
+    step_angle = float(phases["angle_step_deg"])
+    group = angle_to_cyclic_order(step_angle)
+    indices = [k % order for k in range(order + 1)]
+    elements = phases["elements"]
+    points = [_pair(elements[k]) for k in indices]
+    row = {
+        "angle_deg": group["angle_deg"], "angle_step_deg": step_angle,
+        "order": order, "ring": group["ring"],
+        "generator_symbol": group["generator_symbol"],
+        "restriction": crystallographic_restriction_check(order),
+        "phase_indices": indices,
+        "points": points,
+        "character_orthogonality_error": phases["orthogonality_error"],
+    }
+    if order in (1, 2):
+        row["integer_points"] = [[int(p[0]), int(p[1])] for p in points]
+    elif order in (3, 4, 6):
+        rotate, project = {
+            3: (eisenstein_rotate_120, eisenstein_to_complex),
+            4: (gaussian_rotate_90, gaussian_to_complex),
+            6: (eisenstein_rotate_60, eisenstein_to_complex),
+        }[order]
+        integer_points = [rotate((1, 0), k) for k in indices]
+        row["integer_points"] = [list(p) for p in integer_points]
+        row["points"] = [_pair(project(p)) for p in integer_points]
+    return row
+
+
 def build_record() -> dict[str, object]:
-    angles = []
-    for angle, rotate, project in (
-        (60, eisenstein_rotate_60, eisenstein_to_complex),
-        (120, eisenstein_rotate_120, eisenstein_to_complex),
-        (90, gaussian_rotate_90, gaussian_to_complex),
-    ):
-        group = angle_to_cyclic_order(angle)
-        order = int(group["order"])
-        integer_points = [rotate((1, 0), k) for k in range(order + 1)]
-        phases = cyclic_phase_group(order)
-        angles.append({
-            "angle_deg": group["angle_deg"], "order": order, "ring": group["ring"],
-            "generator_symbol": group["generator_symbol"],
-            "restriction": crystallographic_restriction_check(order),
-            "integer_points": [list(p) for p in integer_points],
-            "points": [_pair(project(p)) for p in integer_points],
-            "character_orthogonality_error": phases["orthogonality_error"],
-        })
+    angles = [cyclic_projection(order) for order in range(1, 17)]
     m = 4
     perm, phases = (0, 1), (1, 0)
     operator_order = complex_monomial_order(m, {"perm": perm, "phases": phases})
@@ -85,7 +99,7 @@ def build_record() -> dict[str, object]:
             raise ValueError("FFSS quantum walk failed norm or Bloch acceptance")
         bloch.append({"sites": sites, "reference": reference, "walk": walk})
     return {
-        "schema": "aoi-cyclotomic-replay/1",
+        "schema": "aoi-cyclotomic-replay/2",
         "scope": "finite_algebraic_and_numerical_examples_not_measured_motion",
         "angles": angles,
         "monomial": {
@@ -100,8 +114,8 @@ def manuscript(record: dict[str, object], *, dump_toon) -> str:
     """Write the one reviewed record; renderers only consume it."""
     return (
         "# 回転工房：円分整数と複素空間の回転\n\n"
-        "60°は Eisenstein 整数の ζ₆=1+ω、120°は ω、90°は Gaussian 整数の i。"
-        "整数座標を厳密に保持し、描画座標だけを複素数から投影する。\n\n"
+        "C₁〜C₁₆ の全回転を、共通の整数位相番号 k mod n で保持する。位相0は常に恒等作用1、C₁は恒等作用のみ、n=0は群の位数として扱わない。60°は Eisenstein 整数の ζ₆=1+ω、120°は ω、90°は Gaussian 整数の i。"
+        "整数環が使える場合は整数座標を厳密に保持し、それ以外は描画用の浮動小数点座標に投影する。通常の周期的二次元結晶格子の許容位数1,2,3,4,6は一般の回転群の制限ではない。\n\n"
         "複素2次元の U=diag(i,1) の作用の位数は4。"
         "初期ベクトル (1,1)、(0,1)、(10⁻¹²,1) の初回帰はそれぞれ4、1、4。"
         "FFSS の有限観測における座標相対許容差1e−9であり、作用の位数と各点の軌道を区別する。"

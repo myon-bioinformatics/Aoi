@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import cmath
+import itertools
 import math
 import unittest
 
@@ -126,6 +127,44 @@ class ComplexDimensionGroupTests(unittest.TestCase):
         norm_in = sum(abs(v) ** 2 for v in vec)
         norm_out = sum(abs(v) ** 2 for v in out)
         self.assertAlmostEqual(norm_in, norm_out, places=12)
+
+    def test_monomial_order_matches_iterated_composition(self) -> None:
+        # Independent exact multiplication witness, including fixed points
+        # and negative phase representatives, not another cycle formula.
+        for m in range(1, 7):
+            for d in range(1, 4):
+                identity = complex_monomial_identity(m, d)
+                for perm in itertools.permutations(range(d)):
+                    for phases in itertools.product(range(m), repeat=d):
+                        elem = {"perm": perm, "phases": tuple(k - m for k in phases)}
+                        current = identity
+                        for step in range(1, 129):
+                            current = complex_monomial_compose(m, current, elem)
+                            if current == identity:
+                                break
+                        else:
+                            self.fail(f"small group orbit failed to close: {elem}")
+                        self.assertEqual(complex_monomial_order(m, elem), step)
+                        if step > 1:
+                            with self.assertRaisesRegex(ValueError, "exceeds max_order"):
+                                complex_monomial_order(m, elem, max_order=step - 1)
+
+    def test_monomial_order_large_cycles_and_cap(self) -> None:
+        # Cycle lengths 3, 5 and 8, each accumulating phase index 1.
+        elem = {
+            "perm": (1, 2, 0, 4, 5, 6, 7, 3, 9, 10, 11, 12, 13, 14, 15, 8),
+            "phases": (1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0),
+        }
+        self.assertEqual(complex_monomial_order(16, elem), 1920)
+        with self.assertRaisesRegex(ValueError, "exceeds max_order=4096"):
+            complex_monomial_order(128, elem)
+        with self.assertRaisesRegex(ValueError, "exceeds max_order=15359"):
+            complex_monomial_order(128, elem, max_order=15359)
+        self.assertEqual(complex_monomial_order(128, elem, max_order=15360), 15360)
+        with self.assertRaises(ValueError):
+            complex_monomial_order(4, {"perm": tuple(range(17)), "phases": (0,) * 17})
+        with self.assertRaises(ValueError):
+            complex_monomial_order(4, complex_monomial_identity(4, 1), max_order=True)
 
     def test_unitary_residual_rejects_nonfinite_entries(self) -> None:
         for matrix in (

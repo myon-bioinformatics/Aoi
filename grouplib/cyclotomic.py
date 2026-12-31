@@ -20,6 +20,7 @@ from fractions import Fraction
 from grouplib.symmetric import (
     _check_int,
     compose_perm,
+    cycle_decomposition,
     invert_perm,
     perm_parity,
     symmetric_group,
@@ -317,16 +318,22 @@ def complex_monomial_invert(m: int, elem: dict[str, object]) -> dict[str, tuple[
 
 
 def complex_monomial_order(m: int, elem: dict[str, object], *, max_order: int = 4096) -> int:
-    """Return the exact finite order of ``elem`` in ``C_m ≀ S_d``."""
+    """Return the exact operator order using the disjoint permutation cycles.
+
+    A cycle of length L contributes phase exponent S after L applications;
+    its block order is L*m/gcd(m,S). The whole operator order is their LCM.
+    It need not equal the first return of a particular vector.
+    """
     perm, phases = _validate_monomial(m, elem)
     limit = _check_int(max_order, "max_order", low=1)
-    ident = complex_monomial_identity(m, len(perm))
-    cur = {"perm": perm, "phases": phases}
-    for step in range(1, limit + 1):
-        if cur == ident:
-            return step
-        cur = complex_monomial_compose(m, cur, {"perm": perm, "phases": phases})
-    raise ValueError(f"monomial element order exceeds max_order={limit}")
+    _check_int(len(perm), "d", low=1, high=16)
+    order = math.lcm(*(
+        len(cycle) * m // math.gcd(m, sum(phases[i] for i in cycle))
+        for cycle in cycle_decomposition(perm, include_fixed=True)
+    ))
+    if order > limit:
+        raise ValueError(f"monomial element order exceeds max_order={limit}")
+    return order
 
 
 def complex_monomial_matrix(m: int, elem: dict[str, object]) -> list[list[complex]]:

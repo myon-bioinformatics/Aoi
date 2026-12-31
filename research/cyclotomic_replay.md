@@ -1,6 +1,6 @@
 # 回転工房：円分整数と複素空間の回転
 
-60°は Eisenstein 整数の ζ₆=1+ω、120°は ω、90°は Gaussian 整数の i。整数座標を厳密に保持し、描画座標だけを複素数から投影する。
+C₁〜C₁₆ の全回転を、共通の整数位相番号 k mod n で保持する。位相0は常に恒等作用1、C₁は恒等作用のみ、n=0は群の位数として扱わない。60°は Eisenstein 整数の ζ₆=1+ω、120°は ω、90°は Gaussian 整数の i。整数環が使える場合は整数座標を厳密に保持し、それ以外は描画用の浮動小数点座標に投影する。通常の周期的二次元結晶格子の許容位数1,2,3,4,6は一般の回転群の制限ではない。
 
 複素2次元の U=diag(i,1) の作用の位数は4。初期ベクトル (1,1)、(0,1)、(10⁻¹²,1) の初回帰はそれぞれ4、1、4。FFSS の有限観測における座標相対許容差1e−9であり、作用の位数と各点の軌道を区別する。数値例であり実物測定・無損失機構を主張しない。
 
@@ -11,39 +11,55 @@ C4/C6 の SSIS 固有値は eV、FFSS の Schrödinger 模型の数値係数は 
 - Aoi: research.cyclotomic_replay.build_record()、既存の grouplib.cyclotomic、Ironmate TOON 往復。
 
 ```toon
-schema: aoi-cyclotomic-replay/1
+schema: aoi-cyclotomic-replay/2
 scope: finite_algebraic_and_numerical_examples_not_measured_motion
-angles[3]:
-  - angle_deg: 60
-    order: 6
-    ring: eisenstein
-    generator_symbol: ζ_6 = -ω² = 1+ω
+angles[16]:
+  - angle_deg: 0
+    angle_step_deg: 360
+    order: 1
+    ring: real
+    generator_symbol: "1"
     restriction:
       schema: ssis-crystallographic-restriction/1
-      n: 6
-      angle_deg: 60
-      trace: 1.0000000000000002
-      nearest_int: 1
+      n: 1
+      angle_deg: 360
+      trace: 2
+      nearest_int: 2
       allowed: true
-      lattice_family: hexagonal_eisenstein
-    integer_points[7]:
+      lattice_family: oblique
+    phase_indices[2]: 0,0
+    points[2]:
       - [2]: 1,0
-      - [2]: 1,1
-      - [2]: 0,1
+      - [2]: 1,0
+    character_orthogonality_error: 0
+    integer_points[2]:
+      - [2]: 1,0
+      - [2]: 1,0
+  - angle_deg: 180
+    angle_step_deg: 180
+    order: 2
+    ring: real
+    generator_symbol: "-1"
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 2
+      angle_deg: 180
+      trace: -2
+      nearest_int: -2
+      allowed: true
+      lattice_family: rectangular
+    phase_indices[3]: 0,1,0
+    points[3]:
+      - [2]: 1,0
       - [2]: -1,0
-      - [2]: -1,-1
-      - [2]: 0,-1
       - [2]: 1,0
-    points[7]:
+    character_orthogonality_error: 0
+    integer_points[3]:
       - [2]: 1,0
-      - [2]: 0.5,0.8660254037844386
-      - [2]: -0.5,0.8660254037844386
       - [2]: -1,0
-      - [2]: -0.5,-0.8660254037844386
-      - [2]: 0.5,-0.8660254037844386
       - [2]: 1,0
-    character_orthogonality_error: 2.220446049250313e-16
   - angle_deg: 120
+    angle_step_deg: 120
     order: 3
     ring: eisenstein
     generator_symbol: ω
@@ -55,18 +71,20 @@ angles[3]:
       nearest_int: -1
       allowed: true
       lattice_family: hexagonal_eisenstein
-    integer_points[4]:
-      - [2]: 1,0
-      - [2]: 0,1
-      - [2]: -1,-1
-      - [2]: 1,0
+    phase_indices[4]: 0,1,2,0
     points[4]:
       - [2]: 1,0
       - [2]: -0.5,0.8660254037844386
       - [2]: -0.5,-0.8660254037844386
       - [2]: 1,0
     character_orthogonality_error: 2.220446049250313e-16
+    integer_points[4]:
+      - [2]: 1,0
+      - [2]: 0,1
+      - [2]: -1,-1
+      - [2]: 1,0
   - angle_deg: 90
+    angle_step_deg: 90
     order: 4
     ring: gaussian
     generator_symbol: i
@@ -78,12 +96,7 @@ angles[3]:
       nearest_int: 0
       allowed: true
       lattice_family: square_gaussian
-    integer_points[5]:
-      - [2]: 1,0
-      - [2]: 0,1
-      - [2]: -1,0
-      - [2]: 0,-1
-      - [2]: 1,0
+    phase_indices[5]: 0,1,2,3,0
     points[5]:
       - [2]: 1,0
       - [2]: 0,1
@@ -91,6 +104,350 @@ angles[3]:
       - [2]: 0,-1
       - [2]: 1,0
     character_orthogonality_error: 0
+    integer_points[5]:
+      - [2]: 1,0
+      - [2]: 0,1
+      - [2]: -1,0
+      - [2]: 0,-1
+      - [2]: 1,0
+  - angle_deg: 72
+    angle_step_deg: 72
+    order: 5
+    ring: cyclotomic
+    generator_symbol: ζ_5
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 5
+      angle_deg: 72
+      trace: 0.6180339887498949
+      nearest_int: 1
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[6]: 0,1,2,3,4,0
+    points[6]:
+      - [2]: 1,0
+      - [2]: 0.30901699437494745,0.9510565162951535
+      - [2]: -0.8090169943749473,0.5877852522924732
+      - [2]: -0.8090169943749476,-0.587785252292473
+      - [2]: 0.30901699437494723,-0.9510565162951536
+      - [2]: 1,0
+    character_orthogonality_error: 9.155133597044475e-17
+  - angle_deg: 60
+    angle_step_deg: 60
+    order: 6
+    ring: eisenstein
+    generator_symbol: ζ_6 = -ω² = 1+ω
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 6
+      angle_deg: 60
+      trace: 1.0000000000000002
+      nearest_int: 1
+      allowed: true
+      lattice_family: hexagonal_eisenstein
+    phase_indices[7]: 0,1,2,3,4,5,0
+    points[7]:
+      - [2]: 1,0
+      - [2]: 0.5,0.8660254037844386
+      - [2]: -0.5,0.8660254037844386
+      - [2]: -1,0
+      - [2]: -0.5,-0.8660254037844386
+      - [2]: 0.5,-0.8660254037844386
+      - [2]: 1,0
+    character_orthogonality_error: 2.220446049250313e-16
+    integer_points[7]:
+      - [2]: 1,0
+      - [2]: 1,1
+      - [2]: 0,1
+      - [2]: -1,0
+      - [2]: -1,-1
+      - [2]: 0,-1
+      - [2]: 1,0
+  - angle_deg: 51.42857142857143
+    angle_step_deg: 51.42857142857143
+    order: 7
+    ring: cyclotomic
+    generator_symbol: ζ_7
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 7
+      angle_deg: 51.42857142857143
+      trace: 1.2469796037174672
+      nearest_int: 1
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[8]: 0,1,2,3,4,5,6,0
+    points[8]:
+      - [2]: 1,0
+      - [2]: 0.6234898018587336,0.7818314824680298
+      - [2]: -0.22252093395631434,0.9749279121818236
+      - [2]: -0.900968867902419,0.43388373911755823
+      - [2]: -0.9009688679024191,-0.433883739117558
+      - [2]: -0.2225209339563146,-0.9749279121818236
+      - [2]: 0.6234898018587334,-0.7818314824680299
+      - [2]: 1,0
+    character_orthogonality_error: 8.541048514688309e-17
+  - angle_deg: 45
+    angle_step_deg: 45
+    order: 8
+    ring: cyclotomic
+    generator_symbol: ζ_8
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 8
+      angle_deg: 45
+      trace: 1.4142135623730951
+      nearest_int: 1
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[9]: 0,1,2,3,4,5,6,7,0
+    points[9]:
+      - [2]: 1,0
+      - [2]: 0.7071067811865476,0.7071067811865475
+      - [2]: 0,1
+      - [2]: -0.7071067811865475,0.7071067811865476
+      - [2]: -1,0
+      - [2]: -0.7071067811865477,-0.7071067811865475
+      - [2]: 0,-1
+      - [2]: 0.7071067811865474,-0.7071067811865477
+      - [2]: 1,0
+    character_orthogonality_error: 5.003707553108401e-17
+  - angle_deg: 40
+    angle_step_deg: 40
+    order: 9
+    ring: cyclotomic
+    generator_symbol: ζ_9
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 9
+      angle_deg: 40
+      trace: 1.532088886237956
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[10]: 0,1,2,3,4,5,6,7,8,0
+    points[10]:
+      - [2]: 1,0
+      - [2]: 0.766044443118978,0.6427876096865393
+      - [2]: 0.17364817766693041,0.984807753012208
+      - [2]: -0.4999999999999998,0.8660254037844387
+      - [2]: -0.9396926207859083,0.3420201433256689
+      - [2]: -0.9396926207859084,-0.34202014332566866
+      - [2]: -0.5000000000000004,-0.8660254037844384
+      - [2]: 0.17364817766692997,-0.9848077530122081
+      - [2]: 0.7660444431189778,-0.6427876096865396
+      - [2]: 1,0
+    character_orthogonality_error: 2.220446049250313e-16
+  - angle_deg: 36
+    angle_step_deg: 36
+    order: 10
+    ring: cyclotomic
+    generator_symbol: ζ_10
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 10
+      angle_deg: 36
+      trace: 1.618033988749895
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[11]: 0,1,2,3,4,5,6,7,8,9,0
+    points[11]:
+      - [2]: 1,0
+      - [2]: 0.8090169943749475,0.5877852522924731
+      - [2]: 0.30901699437494745,0.9510565162951535
+      - [2]: -0.30901699437494734,0.9510565162951536
+      - [2]: -0.8090169943749473,0.5877852522924732
+      - [2]: -1,0
+      - [2]: -0.8090169943749476,-0.587785252292473
+      - [2]: -0.30901699437494756,-0.9510565162951535
+      - [2]: 0.30901699437494723,-0.9510565162951536
+      - [2]: 0.8090169943749473,-0.5877852522924734
+      - [2]: 1,0
+    character_orthogonality_error: 8.95090418262362e-17
+  - angle_deg: 32.72727272727273
+    angle_step_deg: 32.72727272727273
+    order: 11
+    ring: cyclotomic
+    generator_symbol: ζ_11
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 11
+      angle_deg: 32.72727272727273
+      trace: 1.6825070656623624
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[12]: 0,1,2,3,4,5,6,7,8,9,10,0
+    points[12]:
+      - [2]: 1,0
+      - [2]: 0.8412535328311812,0.5406408174555976
+      - [2]: 0.41541501300188644,0.9096319953545183
+      - [2]: -0.142314838273285,0.9898214418809328
+      - [2]: -0.654860733945285,0.7557495743542583
+      - [2]: -0.9594929736144974,0.28173255684142967
+      - [2]: -0.9594929736144975,-0.2817325568414294
+      - [2]: -0.6548607339452852,-0.7557495743542582
+      - [2]: -0.14231483827328523,-0.9898214418809327
+      - [2]: 0.41541501300188605,-0.9096319953545186
+      - [2]: 0.8412535328311812,-0.5406408174555974
+      - [2]: 1,0
+    character_orthogonality_error: 1.5406199066454613e-16
+  - angle_deg: 30
+    angle_step_deg: 30
+    order: 12
+    ring: cyclotomic
+    generator_symbol: ζ_12
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 12
+      angle_deg: 30
+      trace: 1.7320508075688774
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[13]: 0,1,2,3,4,5,6,7,8,9,10,11,0
+    points[13]:
+      - [2]: 1,0
+      - [2]: 0.8660254037844387,0.49999999999999994
+      - [2]: 0.5000000000000001,0.8660254037844386
+      - [2]: 0,1
+      - [2]: -0.4999999999999998,0.8660254037844387
+      - [2]: -0.8660254037844387,0.49999999999999994
+      - [2]: -1,0
+      - [2]: -0.8660254037844388,-0.4999999999999997
+      - [2]: -0.5000000000000004,-0.8660254037844384
+      - [2]: 0,-1
+      - [2]: 0.5000000000000001,-0.8660254037844386
+      - [2]: 0.8660254037844384,-0.5000000000000004
+      - [2]: 1,0
+    character_orthogonality_error: 2.220446049250313e-16
+  - angle_deg: 27.692307692307693
+    angle_step_deg: 27.692307692307693
+    order: 13
+    ring: cyclotomic
+    generator_symbol: ζ_13
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 13
+      angle_deg: 27.692307692307693
+      trace: 1.7709120513064198
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[14]: 0,1,2,3,4,5,6,7,8,9,10,11,12,0
+    points[14]:
+      - [2]: 1,0
+      - [2]: 0.8854560256532099,0.4647231720437685
+      - [2]: 0.5680647467311559,0.8229838658936564
+      - [2]: 0.120536680255323,0.992708874098054
+      - [2]: -0.35460488704253545,0.9350162426854148
+      - [2]: -0.7485107481711012,0.6631226582407952
+      - [2]: -0.970941817426052,0.23931566428755768
+      - [2]: -0.9709418174260521,-0.23931566428755743
+      - [2]: -0.7485107481711013,-0.663122658240795
+      - [2]: -0.3546048870425359,-0.9350162426854147
+      - [2]: 0.1205366802553232,-0.992708874098054
+      - [2]: 0.5680647467311548,-0.822983865893657
+      - [2]: 0.88545602565321,-0.4647231720437684
+      - [2]: 1,0
+    character_orthogonality_error: 2.246569842629413e-16
+  - angle_deg: 25.714285714285715
+    angle_step_deg: 25.714285714285715
+    order: 14
+    ring: cyclotomic
+    generator_symbol: ζ_14
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 14
+      angle_deg: 25.714285714285715
+      trace: 1.8019377358048383
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[15]: 0,1,2,3,4,5,6,7,8,9,10,11,12,13,0
+    points[15]:
+      - [2]: 1,0
+      - [2]: 0.9009688679024191,0.4338837391175581
+      - [2]: 0.6234898018587336,0.7818314824680298
+      - [2]: 0.22252093395631445,0.9749279121818236
+      - [2]: -0.22252093395631434,0.9749279121818236
+      - [2]: -0.6234898018587335,0.7818314824680299
+      - [2]: -0.900968867902419,0.43388373911755823
+      - [2]: -1,0
+      - [2]: -0.9009688679024191,-0.433883739117558
+      - [2]: -0.6234898018587337,-0.7818314824680297
+      - [2]: -0.2225209339563146,-0.9749279121818236
+      - [2]: 0.22252093395631334,-0.9749279121818238
+      - [2]: 0.6234898018587334,-0.7818314824680299
+      - [2]: 0.9009688679024194,-0.4338837391175575
+      - [2]: 1,0
+    character_orthogonality_error: 1.8580969324848716e-16
+  - angle_deg: 24
+    angle_step_deg: 24
+    order: 15
+    ring: cyclotomic
+    generator_symbol: ζ_15
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 15
+      angle_deg: 24
+      trace: 1.8270909152852017
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[16]: 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,0
+    points[16]:
+      - [2]: 1,0
+      - [2]: 0.9135454576426009,0.40673664307580015
+      - [2]: 0.6691306063588582,0.7431448254773941
+      - [2]: 0.30901699437494745,0.9510565162951535
+      - [2]: -0.10452846326765333,0.9945218953682734
+      - [2]: -0.4999999999999998,0.8660254037844387
+      - [2]: -0.8090169943749473,0.5877852522924732
+      - [2]: -0.9781476007338057,0.20791169081775931
+      - [2]: -0.9781476007338057,-0.20791169081775907
+      - [2]: -0.8090169943749476,-0.587785252292473
+      - [2]: -0.5000000000000004,-0.8660254037844384
+      - [2]: -0.10452846326765423,-0.9945218953682733
+      - [2]: 0.30901699437494723,-0.9510565162951536
+      - [2]: 0.6691306063588585,-0.743144825477394
+      - [2]: 0.913545457642601,-0.40673664307580015
+      - [2]: 1,0
+    character_orthogonality_error: 2.220446049250313e-16
+  - angle_deg: 22.5
+    angle_step_deg: 22.5
+    order: 16
+    ring: cyclotomic
+    generator_symbol: ζ_16
+    restriction:
+      schema: ssis-crystallographic-restriction/1
+      n: 16
+      angle_deg: 22.5
+      trace: 1.8477590650225735
+      nearest_int: 2
+      allowed: false
+      lattice_family: forbidden_quasicrystal
+    phase_indices[17]: 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0
+    points[17]:
+      - [2]: 1,0
+      - [2]: 0.9238795325112867,0.3826834323650898
+      - [2]: 0.7071067811865476,0.7071067811865475
+      - [2]: 0.38268343236508984,0.9238795325112867
+      - [2]: 0,1
+      - [2]: -0.3826834323650897,0.9238795325112867
+      - [2]: -0.7071067811865475,0.7071067811865476
+      - [2]: -0.9238795325112867,0.3826834323650899
+      - [2]: -1,0
+      - [2]: -0.9238795325112868,-0.38268343236508967
+      - [2]: -0.7071067811865477,-0.7071067811865475
+      - [2]: -0.38268343236509034,-0.9238795325112865
+      - [2]: 0,-1
+      - [2]: 0.38268343236509,-0.9238795325112866
+      - [2]: 0.7071067811865474,-0.7071067811865477
+      - [2]: 0.9238795325112865,-0.3826834323650904
+      - [2]: 1,0
+    character_orthogonality_error: 1.2509268882771003e-16
 monomial:
   m: 4
   dimension: 2

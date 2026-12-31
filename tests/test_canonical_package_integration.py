@@ -558,7 +558,7 @@ for path, expected in (
 ):
     assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
 sys.path[:0] = [str(root), str(ssis), str(ffss)]
-from research.cyclotomic_replay import build_record, manuscript
+from research.cyclotomic_replay import build_record, cyclic_projection
 from grouplib import cyclotomic
 from ssislib import crystal_lattice_reference
 from fluidlib import cyclotomic_orbit_sim
@@ -580,17 +580,41 @@ def same(a, b):
     if type(a) is dict: return a.keys()==b.keys() and all(same(a[k], b[k]) for k in a)
     return a==b
 assert same(data, stored)
-assert data["schema"] == "aoi-cyclotomic-replay/1"
-assert [a["order"] for a in data["angles"]] == [6, 3, 4]
-for row in data["angles"]:
-    assert row["restriction"]["allowed"]
-    assert len(row["integer_points"]) == row["order"] + 1
-    assert len(set(map(tuple, row["integer_points"][:-1]))) == row["order"]
-    assert row["integer_points"][0] == row["integer_points"][-1] == [1,0]
+assert data["schema"] == "aoi-cyclotomic-replay/2"
+assert [a["order"] for a in data["angles"]] == list(range(1,17))
+assert [a["order"] for a in data["angles"] if a["restriction"]["allowed"]] == [1,2,3,4,6]
+assert data["angles"][0]["angle_deg"] == 0 and data["angles"][0]["angle_step_deg"] == 360
+assert data["angles"][0]["phase_indices"] == [0,0]
+for row, saved in zip(data["angles"], stored["angles"], strict=True):
+    n = row["order"]
+    assert row["phase_indices"] == saved["phase_indices"] == list(range(n)) + [0]
+    assert all(type(k) is int for k in saved["phase_indices"])
+    assert math.isclose(row["angle_step_deg"] * n, 360.0, abs_tol=1e-12)
     assert row["points"][0] == row["points"][-1] == [1,0]
-    for k, (x,y) in enumerate(row["points"]):
-        assert abs(complex(x,y) - complex(math.cos(math.radians(row["angle_deg"]*k)),
-                                         math.sin(math.radians(row["angle_deg"]*k)))) < 1e-12
+    assert len(row["points"]) == n + 1 and len(set(map(tuple, row["points"][:-1]))) == n
+    assert row["character_orthogonality_error"] < 1e-12
+    if n in (1,2,3,4,6):
+        assert len(row["integer_points"]) == n + 1
+        assert len(set(map(tuple, row["integer_points"][:-1]))) == n
+        assert row["integer_points"][0] == row["integer_points"][-1] == [1,0]
+        assert row["integer_points"] == saved["integer_points"]
+        assert all(type(v) is int for p in saved["integer_points"] for v in p)
+    else:
+        assert "integer_points" not in row and row["ring"] == "cyclotomic"
+    for k, (x,y) in zip(row["phase_indices"], row["points"], strict=True):
+        expected = complex(math.cos(math.tau*k/n), math.sin(math.tau*k/n))
+        assert abs(complex(x,y) - expected) < 1e-12
+for n in range(1,65):
+    row = cyclic_projection(n)
+    assert row["order"] == n and row["phase_indices"] == list(range(n)) + [0]
+    assert row["points"][0] == row["points"][-1] == [1,0]
+for bad in (0, -1, True, 1.0, 65):
+    try:
+        cyclic_projection(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(f"invalid cyclic order accepted: {bad}")
 m = data["monomial"]
 assert m["operator_order"] == 4
 assert [case["return_step"] for case in m["cases"]] == [4,1,4]

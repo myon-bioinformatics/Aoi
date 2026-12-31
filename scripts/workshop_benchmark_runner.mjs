@@ -84,22 +84,50 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
     const generate=runtime?makeLocal(runtime,{nCtx,judge:coordinated}):null;
     const plan=generate?.plan()??null;
     const out={dtype,source,nCtx:nCtx??null,plan,status:'not_measured',rows:[],judge_startup_ms:null,
-        llm_warm_ms:null,combined_warm_ms:null,selective_release:null,cache_files:null,
+        llm_warm_ms:null,combined_warm_ms:null,first_inference_output_chars:null,selective_release:null,cache_files:null,
         // JS heap does not include all native/WASM/worker allocations.
         page_js_heap_bytes:{before:null,resident:null,after_llm:null,after_all:null},
         total_process_peak_ram_bytes:null};
     // Record browser observations without starting a second runtime or assuming a UA implies support.
     // A page Resource Timing entry can be missing for a Worker fetch, cached response or failed load.
+    // Environment fields are verbatim observations for telling Chromium/WebKit/Safari runs apart;
+    // they never estimate RAM or admit a model (the PSWB guard alone decides that).
+    const nav=globalThis.navigator??{};
+    const uaData=nav.userAgentData??null;
     const evidence=generate?out.runtime_evidence={
         cross_origin_isolated:typeof globalThis.crossOriginIsolated==="boolean"?globalThis.crossOriginIsolated:null,
         jspi_api:typeof globalThis.WebAssembly?.Suspending==="function"&&typeof globalThis.WebAssembly?.promising==="function",
-        webgpu_api:!!globalThis.navigator?.gpu,
-        phase:"memory_guard",last_warm_status:null,page_wasm_resources:[]
+        webgpu_api:!!nav.gpu,
+        environment:{
+            user_agent:typeof nav.userAgent==="string"?nav.userAgent:null,
+            ua_platform:typeof uaData?.platform==="string"?uaData.platform:null,
+            ua_mobile:typeof uaData?.mobile==="boolean"?uaData.mobile:null,
+            ua_brands:Array.isArray(uaData?.brands)?uaData.brands.map(b=>({brand:String(b.brand),version:String(b.version)})):null,
+            device_memory_gb:Number.isFinite(nav.deviceMemory)?nav.deviceMemory:null,
+            device_memory_observed:Number.isFinite(nav.deviceMemory),
+            hardware_concurrency:Number.isFinite(nav.hardwareConcurrency)?nav.hardwareConcurrency:null
+        },
+        lite_specified:typeof runtime?.lite==="string"&&runtime.lite.length>0,
+        nli_combined:true,
+        phase:"memory_guard",last_warm_status:null,stages:[],page_wasm_resources:[],
+        page_resource_is_execution_evidence:false
     }:null;
     const notePhase=phase=>{if(evidence)evidence.phase=phase};
     const warmShow=label=>{if(evidence)evidence.last_warm_status=String(label)};
+    // Per-stage success/failure with the raw error, so a real Safari run shows
+    // exactly which stage stopped instead of only the last phase reached.
+    const runStage=async(stage,fn)=>{
+        notePhase(stage);
+        try{const value=await fn();evidence?.stages.push({stage,status:"ok",error:null});return value}
+        catch(e){evidence?.stages.push({stage,status:"failed",error:String(e)});throw e}
+    };
     const heap=()=>{const n=globalThis.performance?.memory?.usedJSHeapSize;return Number.isFinite(n)&&n>0?n:null};
-    if(generate && plan.level!=='full'){out.status='blocked';out.error='actual browser guard did not admit full model';return out}
+    if(generate && plan.level!=='full'){
+        out.status='blocked';out.error='actual browser guard did not admit full model';
+        evidence.stages.push({stage:"memory_guard",status:"blocked",error:out.error});
+        return out;
+    }
+    if(evidence)evidence.stages.push({stage:"memory_guard",status:"ok",error:null});
     const messages=[{role:'user',content:'Reply with OK.'}], show=()=>{};
     const originalWorker=globalThis.Worker;
     let nliStarts=0, nliStops=0;
@@ -118,37 +146,48 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         out.page_js_heap_bytes.before=heap();
         const begin=performance.now();
         if(generate){
-            notePhase("llm_warm");
-            await generate.warm(messages,warmShow);llmWarmMs=performance.now()-begin;
-            notePhase("judge_warm");
-            if(!waking)throw Error('coordinated judge did not start');
-            await waking;
+            // llm_warm covers WASM/Worker/CDN init and GGUF load inside PSWB warm;
+            // last_warm_status keeps PSWB's own label for splitting those further.
+            await runStage("llm_warm",async()=>{await generate.warm(messages,warmShow);llmWarmMs=performance.now()-begin});
+            await runStage("judge_warm",async()=>{
+                if(!waking)throw Error('coordinated judge did not start');
+                await waking;
+            });
             out.combined_warm_ms=performance.now()-begin;
         } else await coordinated.warm();
         out.judge_startup_ms=judgeStartupMs;out.llm_warm_ms=llmWarmMs;
         out.page_js_heap_bytes.resident=heap();
-        notePhase("judge_score");
-        for(const c of cases){
-            const start=performance.now(), scores=await judge.score(c.premise,c.hypotheses);
-            out.rows.push({id:c.id,scores,score_ms:performance.now()-start});
-        }
+        await runStage("judge_score",async()=>{
+            for(const c of cases){
+                const start=performance.now(), scores=await judge.score(c.premise,c.hypotheses);
+                out.rows.push({id:c.id,scores,score_ms:performance.now()-start});
+            }
+        });
         if(generate){
+            // First LLM inference as its own stage (output length only, not content),
+            // before the selective-release dance generates again.
+            out.first_inference_output_chars=await runStage("first_inference",async()=>{
+                const {output}=await generate(messages,show,8);
+                if(typeof output!=='string'||!output.length)throw Error('first inference returned no output');
+                return output.length;
+            });
             // Release NLI only first; LLM can still answer. Explicitly warm NLI again,
             // then release only the LLM and check the same judge still answers.
-            notePhase("selective_release");
-            const startCount=nliStarts, stopCount=nliStops;
-            await generate.unload('nli');
-            const {output}=await generate(messages,show,8);
-            const llmStillAnswers=typeof output==='string' && output.length>0;
-            const nliStopped=typeof originalWorker==="function"?nliStops===stopCount+1&&nliStarts===startCount:null;
-            await coordinated.warm();
-            const reopened=nliStarts;
-            await generate.unload('llm');
-            out.page_js_heap_bytes.after_llm=heap();
-            const c=cases[0], after=await judge.score(c.premise,c.hypotheses);
-            out.selective_release={llm_still_answers:llmStillAnswers,nli_stopped:nliStopped,
-                nli_worker_reused:typeof originalWorker==="function"?reopened===startCount+1&&nliStarts===reopened:null,
-                nli_scores:after,case_id:c.id};
+            await runStage("selective_release",async()=>{
+                const startCount=nliStarts, stopCount=nliStops;
+                await generate.unload('nli');
+                const {output}=await generate(messages,show,8);
+                const llmStillAnswers=typeof output==='string' && output.length>0;
+                const nliStopped=typeof originalWorker==="function"?nliStops===stopCount+1&&nliStarts===startCount:null;
+                await coordinated.warm();
+                const reopened=nliStarts;
+                await generate.unload('llm');
+                out.page_js_heap_bytes.after_llm=heap();
+                const c=cases[0], after=await judge.score(c.premise,c.hypotheses);
+                out.selective_release={llm_still_answers:llmStillAnswers,nli_stopped:nliStopped,
+                    nli_worker_reused:typeof originalWorker==="function"?reopened===startCount+1&&nliStarts===reopened:null,
+                    nli_scores:after,case_id:c.id};
+            });
         }
         notePhase("completed");
         out.status='measured';
@@ -164,7 +203,10 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
             const entries=globalThis.performance?.getEntriesByType?.("resource")??[];
             evidence.page_wasm_resources=entries.flatMap(entry=>{
                 if(!/\/(?:@wllama\/wllama(?:-compat)?@[^/]+\/.*\/)?wllama\.wasm(?:[?#]|$)/.test(entry.name))return [];
-                return [{url:entry.name.split(/[?#]/)[0],duration_ms:entry.duration,
+                // Classify the observed fetch only; it does not prove that binary executed.
+                const variant=/\/@wllama\/wllama-compat@/.test(entry.name)?"compat":
+                    /\/@wllama\/wllama@/.test(entry.name)?"normal":"unknown";
+                return [{url:entry.name.split(/[?#]/)[0],variant,duration_ms:entry.duration,
                     response_status:entry.responseStatus>0?entry.responseStatus:null}];
             });
         }

@@ -582,6 +582,46 @@ graph:
     "#1f77b4",EoRR強化が未済
 ```
 
+### 名前付きの図スタイル
+
+同じ色・線種・太さを繰り返すときは `styles` に名前を付け、
+`node_styles` と `edge_styles` に節点・辺と同じ順でその名前を書けます。
+節点のスタイルは `color` のみ、辺は `color` に加え `dash` と `width`。
+`dash` を省くと実線、どれかの辺スタイルに `width` を書く場合は
+全辺に書き、色・線種・太さは既存の範囲と同じです。未使用・未定義名、
+同じ属性の明示配列との併記は拒否します。図の形や辺の意味は変わりません。
+旧明示配列と同じ Plotly 仕様・HTML・端末文字を出力します。48 節点・47 辺の
+1 色ずつ（辺は破線、幅 3 px）を繰り返す TOON 例では 2,496 → 1,471 バイト
+（UTF-8、`figure_markdown(..., to="toon")` の出力、41.1% 減）でした。
+
+```toon
+graph:
+  title: 原稿から公開へ
+  nodes[3]: 原稿,確認,公開
+  edges[3]:
+    - [2]: 原稿,確認
+    - [2]: 確認,公開
+    - [2]: 確認,原稿
+  directed: true
+  styles:
+    完了:
+      color: "#16a34a"
+    作業:
+      color: "#2563eb"
+    進む:
+      color: "#16a34a"
+      width: 3
+    戻す:
+      color: "#b87c2d"
+      dash: dash
+      width: 2
+  node_styles[3]: 作業,作業,完了
+  edge_styles[3]: 進む,進む,戻す
+  legend[2]{color,label}:
+    "#16a34a",進む・完了
+    "#b87c2d",再確認
+```
+
 ### 📨 手順ごとに点が辺を進む（steps）
 
 `graph` の任意引数 `steps` は `{from, to, text[, color]}` の列で、パケット・受け渡し・信号などの順番を表す。

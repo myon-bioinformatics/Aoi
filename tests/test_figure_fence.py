@@ -300,6 +300,60 @@ class FigureFenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stacked_bar_figure(["A"], [{"name": "a", "values": [1]}], barmode="overlay")
 
+    def test_graph_named_styles_match_explicit_graph_in_every_projection(self):
+        args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["c", "a"]],
+                    directed=True, node_labels={"a": "原稿", "b": "確認", "c": "公開"},
+                    edge_labels=["進む", "確定", "戻す"],
+                    legend=[{"color": "#16a34a", "label": "完了"}])
+        named = dict(styles={"開始": {"color": "#16a34a"},
+                             "処理": {"color": "#2563eb"},
+                             "経路": {"color": "#16a34a", "width": 3},
+                             "再確認": {"color": "#b87c2d", "dash": "dash", "width": 2}},
+                     node_styles=["開始", "処理", "開始"],
+                     edge_styles=["経路", "経路", "再確認"])
+        explicit = dict(node_colors=["#16a34a", "#2563eb", "#16a34a"],
+                        edge_colors=["#16a34a", "#16a34a", "#b87c2d"],
+                        edge_dashes=["solid", "solid", "dash"], edge_widths=[3, 3, 2])
+        named_source = "\n".join(figure_markdown("graph", to="toon", **args, **named).splitlines()[1:-1])
+        direct_source = self.body("graph", dict(args, **explicit))
+        expected = graph_figure(**args, **explicit)
+        self.assertEqual(graph_figure(**args, **named), expected)
+        self.assertEqual(figure_fence_spec(named_source), expected)
+        self.assertEqual(figure_fence_spec(direct_source), expected)
+        self.assertEqual(figure_fence_html(named_source), figure_fence_html(direct_source))
+        self.assertEqual(figure_fence_text(named_source), figure_fence_text(direct_source))
+        self.assertIn("凡例: #16a34a 完了", figure_fence_text(named_source))
+        self.assertIn("node_styles[3]:", named_source)
+
+    def test_graph_named_styles_invalid(self):
+        args = dict(nodes=["a", "b"], edges=[["a", "b"], ["b", "a"]])
+        styles = {"start": {"color": "#16a34a"}, "route": {"color": "#12abef", "width": 2}}
+        good = dict(styles=styles, node_styles=["start", "start"], edge_styles=["route", "route"])
+        cases = [
+            {"styles": None},
+            {"styles": {}},
+            {"node_styles": ["start"]},
+            {"node_styles": ["start", "unknown"]},
+            {"edge_styles": ["route", []]},
+            {"node_styles": ["route", "route"]},
+            {"styles": dict(styles, unused={"color": "#000000"})},
+            {"styles": dict(styles, start={"color": "red"})},
+            {"styles": dict(styles, start={"color": '#000000";display:none'})},
+            {"styles": dict(styles, start={"color": "#000000", "fill": "#ffffff"})},
+            {"styles": dict(styles, route={"color": "#12abef", "dash": "dotted"})},
+            {"styles": dict(styles, route={"color": "#12abef", "width": True})},
+            {"styles": dict(styles, route={"color": "#12abef", "width": 17})},
+            {"styles": dict(styles, next={"color": "#f0f0f0"}), "edge_styles": ["route", "next"]},
+            {"node_colors": ["#000000", "#000000"]},
+            {"edge_colors": ["#000000", "#000000"]},
+            {"edge_widths": [2, 2]},
+            {"styles": dict(styles, route={"color": "#12abef", "dash": "dot"}),
+             "edge_dashes": ["solid", "solid"]},
+        ]
+        for change in cases:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                graph_figure(**args, **dict(good, **change))
+
     def test_graph_annotation_and_dash_fence_preserve_topology(self):
         args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["a", "c"]],
                     positions={"a": [0, 0], "b": [2, 0], "c": [4, 0]},

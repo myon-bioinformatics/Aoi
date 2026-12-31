@@ -1645,6 +1645,14 @@ def _hidden(node):
     return "hidden" in node.attributes or node.attributes.get("aria-hidden") == "true"
 
 
+def _svg_title_text(node, ids, depth=0, *, exclude=None):
+    """Return the first direct SVG title, distinguishing absent from empty."""
+    for child in node.children:
+        if not isinstance(child, _TextNode) and child.tag == "title":
+            return _text(child, ids, depth, exclude=exclude)
+    return None
+
+
 def _text(node, ids, depth=0, *, exclude=None):
     """Name from content, skipping hidden subtrees and an optional labelled control."""
     parts = []
@@ -1661,6 +1669,14 @@ def _text(node, ids, depth=0, *, exclude=None):
                 parts.append(" " + label + " ")
             elif child.tag == "img":
                 parts.append(" " + (child.attributes.get("alt") or "") + " ")
+            elif (child.tag == "svg"
+                  and child.attributes.get("role", "").split()[:1] in ([], ["img"])
+                  and not child.attributes.get("aria-labelledby")
+                  and (svg_title := _svg_title_text(
+                      child, ids, depth + 1, exclude=exclude)) is not None):
+                # The native title is the embedded graphic's alternative,
+                # not an additional string alongside its drawing contents.
+                parts.append(" " + svg_title + " ")
             elif child.tag in ("br",):
                 parts.append(" ")
             else:
@@ -1748,10 +1764,9 @@ def _name(node, role, ids, labels, *, referenced=False):
     if node.tag == "svg":
         # SVG-AAM: a direct title is a host-language name, not the
         # text of nested graphics or the HTML title attribute.
-        for child in node.children:
-            if not isinstance(child, _TextNode) and child.tag == "title":
-                text = _text(child, ids)
-                return text, "title" if text else None
+        text = _svg_title_text(node, ids)
+        if text is not None:
+            return text, "title" if text else None
     if referenced or role in _NAME_FROM_CONTENT or node.tag == "button":
         text = _text(node, ids)
         if text:

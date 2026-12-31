@@ -87,8 +87,11 @@ def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
         faces = obj.get("faces") or []
         if faces:
             for face in faces:
-                if len(face) != 3:
+                if not isinstance(face, (list, tuple)) or len(face) != 3:
                     raise ValueError("face must be a triangle")
+                if any(isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(points)
+                       for i in face):
+                    raise ValueError("face indices must be integers in vertex range")
                 pts = " ".join(
                     f"{_fmt(points[i][0])},{_fmt(points[i][1])}" for i in face)
                 parts.append(

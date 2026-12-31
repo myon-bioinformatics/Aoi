@@ -1601,3 +1601,71 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-single-parent-medical-reimbursement,練馬区 ひとり親家庭等医療助成費支給申請兼請求書,"https://www.city.nerima.tokyo.jp/kosodatekyoiku/kodomo/teateiryo/haraimodoshi.files/50603maruoya_haraimodoshi.pdf",517d8806c3af34bf84e5d1a5d0789df0f6bd45d5eb7294bc8c4d89bdf4191b7d,432682,2,902,98,525,0,0,605804,40754,true,reference-only; measured original p1 blank; p2 filled instruction sample excluded; no full text or geometry distributed
 ```
 
+
+
+## 2027-01-01 00:15 JST 巡回 — 練馬区 高齢者の日常生活支援・住宅改修
+
+練馬区公式の紙おむつ等（2026年11月11日更新）、寝具乾燥・クリーニング事業と出張調髪（各2026年4月1日更新）、車いす・介護用ベッドの短期貸出（2025年4月1日更新）、住宅改修予防給付（2026年3月18日更新）の現行PDFリンクから5申請原本を取得した。原本6頁をローカル表示で確認し、紙おむつ登録申請書の第2頁は記入説明のみであるため計測対象外とした。他4原本は各1頁の未記入様式であり、全5未記入頁のみ計測した。住宅改修の申請書は設備改修の公式案内にも別URLで掲載され、実取得のSHA256・全バイトが同一であったため重複登録しない。制度ごとの対象・添付・窓口・着工前申請の要件は各公式案内で確認し、区処理欄と申請者欄を区別する。
+
+原PDF 515,662 B（原本6頁）、未記入の観測対象5頁、抽出文字3,409、スパン541、get_drawings辞書1,085、rawdict画像ブロック0、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書を型付きJSON構造へ正規化し、固定Ironmate TOON 1,807,323 B → zlib9 113,021 B、5/5で抽出構造・TOON再生成バイト・圧縮復元完全一致。pagesは原本頁数であり他の抽出集計は未記入頁のみである。画像/OCR、選択肢・注意事項の網羅性、原字形・印刷再現、提出適否は未検証。get_drawings辞書数は意味上の枠線数ではない。既登録332原本のID・URL・SHA256と重複なし、累計337原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）は転載・複製を原則禁止しリンク元URLの連絡を求めるため、連絡未実施の参照登録として原PDF・全文・画像・座標・フォント・個人情報を再配布せず、公式参照識別子・SHA256・集計値のみ記録する。世田谷区の国保脱退届およびさくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T00:24:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/kamiomutsu.html"
+source_title: 練馬区 高齢者等の紙おむつなどの支給
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-diaper-registration,練馬区 高齢者等紙おむつ等受給者登録申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/kamiomutsu.files/0703272.pdf",2320a87c8890fa58802ebc7875409421747c43f457e9ef238e4a3ed2d252aa8e,128752,2,877,144,458,0,0,576676,32746,true,reference-only; measured original p1 blank; p2 instruction-only page excluded; no full text or geometry distributed
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T00:24:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/futon.html"
+source_title: 練馬区 高齢者寝具乾燥・クリーニング事業
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-bedding-service,練馬区 高齢者寝具乾燥・クリーニング事業利用申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/futon.files/sinnsei.pdf",52758a51810d7e08fdbeace155e293c646c33bfb1da456fb378d46a5df25b730,89074,1,598,98,157,0,0,295759,17852,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T00:24:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/shucchochohatsu.html"
+source_title: 練馬区 高齢者の出張調髪サービス
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-haircut-service,練馬区 出張調髪利用申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/shucchochohatsu.files/sinsei.pdf",1c4708b9d6537a25ce428fbc6baaae736f65d74c2c113bfa515b054d4265461f,79061,1,442,102,135,0,0,250665,14729,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T00:24:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/wheelchair_bed.html"
+source_title: 練馬区 車いす・介護用ベッドの貸し出し（短期）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-wheelchair-bed-loan,練馬区 車いす等貸与申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/nichijo/wheelchair_bed.files/2025032501.pdf",147eff5e8079bdbf0fbd1f8fece25ab2f299c8b9760c37b07b85969451fb0127,88558,1,642,97,84,0,0,259330,20140,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T00:24:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/yobo_kaishu.html"
+source_title: 練馬区 自立支援住宅改修給付　予防給付
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-independent-home-renovation,練馬区 高齢者自立支援住宅改修給付申請書,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/yobo_kaishu.files/2704jiritusinseisyo.pdf",87afcbddf5eeddf97809662c1f3154db95c5410eea9299b0ed472079f7e64e3e,130217,1,850,100,251,0,0,424893,27554,true,reference-only; measured 1 blank page; no full text or geometry distributed; original untouched
+```
+

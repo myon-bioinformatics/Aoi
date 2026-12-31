@@ -17,9 +17,15 @@ __all__ = ["workspace_svg", "dial_feedback_svg"]
 
 
 def _finite(value, name):
-    if type(value) not in (int, float) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
+    if type(value) in (int, float):
+        try:
+            number = float(value)
+        except OverflowError:
+            pass
+        else:
+            if math.isfinite(number):
+                return number
+    raise ValueError(f"{name} must be a finite number")
 
 
 def _vec3(value, name):
@@ -68,7 +74,7 @@ def _project(obj, *, cx, cy, unit):
 
 
 def _fmt(value):
-    return f"{value:.2f}".rstrip("0").rstrip(".") or "0"
+    return f"{_finite(value, 'SVG number'):.2f}".rstrip("0").rstrip(".") or "0"
 
 
 def workspace_svg(objects, *, width=640, height=480, unit=40.0, dial=None):
@@ -155,6 +161,9 @@ def dial_feedback_svg(*, rotation_deg, travel_deg, at_stopper,
     travel = _finite(travel_deg, "travel_deg")
     if travel <= 0:
         raise ValueError("travel_deg must be > 0")
+    cx = _finite(cx, "cx")
+    cy = _finite(cy, "cy")
+    radius = _finite(radius, "radius")
     duration = _finite(return_ms, "return_ms")
     if returning and duration <= 0:
         raise ValueError("return_ms must be > 0 when returning")

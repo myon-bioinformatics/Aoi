@@ -854,8 +854,21 @@ def _merged_mesh3d(meshes):
     return merged
 
 
+def _usd_float32(value):
+    """Use the representable coordinates actually stored by USD point3f."""
+    try:
+        result = struct.unpack("<f", struct.pack("<f", value))[0]
+    except OverflowError as exc:
+        raise ValueError("USDZ coordinates exceed finite float32 range") from exc
+    if not math.isfinite(result) or (value != 0.0 and result == 0.0):
+        raise ValueError("USDZ coordinates exceed finite float32 range")
+    return _zero(result)
+
+
 def _usd_numbers(values):
-    return ", ".join(f"{_zero(round(value, 9)):.9g}" for value in values)
+    # Nine significant decimal digits are enough to round-trip a float32,
+    # including small nonzero coordinates; rounding decimal places loses them.
+    return ", ".join(f"{_zero(value):.9g}" for value in values)
 
 
 def mesh3d_scene_to_usdz(parts, unit="mm", ground_to_floor=True, fit_m=None, name="mesh3d"):
@@ -876,27 +889,38 @@ def mesh3d_scene_to_usdz(parts, unit="mm", ground_to_floor=True, fit_m=None, nam
     colors = [_validate_color_rgba(part.get("color_rgba", _DEFAULT_COLOR_RGBA)) for part in parts]
     meshes = [transform_mesh3d(part["mesh"], scale=unit_scale_to_meters(unit), target_up_axis="y") for part in parts]
     everything = validate_mesh3d(_merged_mesh3d(meshes))
-    low = [min(everything[axis]) for axis in ("x", "y", "z")]
-    high = [max(everything[axis]) for axis in ("x", "y", "z")]
+    referenced = set(everything["i"]) | set(everything["j"]) | set(everything["k"])
+    low = [min(everything[axis][index] for index in referenced) for axis in ("x", "y", "z")]
+    high = [max(everything[axis][index] for index in referenced) for axis in ("x", "y", "z")]
     factor = 1.0
     if fit_m is not None:
         target, longest = _finite(fit_m, "fit_m"), max(b - a for a, b in zip(low, high))
-        if target <= 0.0 or longest <= 0.0:
-            raise ValueError("fit_m needs a positive length and a mesh with some size")
+        if target <= 0.0 or not math.isfinite(longest) or longest <= 0.0:
+            raise ValueError("fit_m needs a positive length and a mesh with some finite size")
         factor = target / longest
-    shift = [-(low[0] + high[0]) / 2, -low[1] if ground_to_floor else 0.0, -(low[2] + high[2]) / 2]
+        if not math.isfinite(factor) or factor <= 0.0:
+            raise ValueError("fit_m scale must be finite and positive")
+    shift = [-(low[0] / 2 + high[0] / 2), -low[1] if ground_to_floor else 0.0,
+             -(low[2] / 2 + high[2] / 2)]
 
     prims, materials = [], []
     for number, (mesh, color) in enumerate(zip(meshes, colors), 1):
-        corners = list(zip(*([(value + move) * factor for value in mesh[axis]] for axis, move in zip(("x", "y", "z"), shift))))
+        used = set(mesh["i"]) | set(mesh["j"]) | set(mesh["k"])
+        corners = {index: tuple(_usd_float32((mesh[axis][index] + move) * factor)
+                                for axis, move in zip(("x", "y", "z"), shift))
+                   for index in used}
         points, normals = [], []
         for face in zip(mesh["i"], mesh["j"], mesh["k"]):
             a, b, c = (corners[index] for index in face)
-            # Scaled up first: the normal of a millimetre face must not fall under the degenerate-face limit.
-            size = max(abs(v) for side in (_sub(b, a), _sub(c, a)) for v in side) or 1.0
-            normal = _face_normal(*(tuple(v / size for v in point) for point in (a, b, c)))
+            # Use edges of the represented triangle, not absolute points. Its
+            # flat normal and geometry must agree even for tiny meshes.
+            normal = _cross(_sub(b, a), _sub(c, a))
+            length = math.hypot(*normal)
+            if length == 0.0:
+                raise ValueError("USDZ triangle is degenerate after float32 conversion")
+            normal = tuple(_zero(v / length) for v in normal)
             points += [a, b, c]
-            normals += [normal if any(normal) else (0.0, 1.0, 0.0)] * 3
+            normals += [normal] * 3
         lows = [min(point[axis] for point in points) for axis in range(3)]
         highs = [max(point[axis] for point in points) for axis in range(3)]
         triples = lambda rows: ", ".join(f"({_usd_numbers(row)})" for row in rows)  # noqa: E731

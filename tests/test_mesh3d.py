@@ -323,6 +323,46 @@ class Mesh3DTests(unittest.TestCase):
         self.assertEqual(many["inspection"]["triangle_count"], 18)
         self.assertEqual(len(base64.b64decode(many["base64"])), many["bytes"])
 
+    def test_usdz_fits_referenced_vertices_and_preserves_float32_geometry(self):
+        def layer(mesh, fit=None, ground=True):
+            raw = mesh3d_scene_to_usdz([{"mesh": mesh}], unit="m", fit_m=fit,
+                                      ground_to_floor=ground, name="../unsafe\\sample")
+            with zipfile.ZipFile(io.BytesIO(raw)) as package:
+                self.assertIsNone(package.testzip())
+                (entry,) = package.infolist()
+                self.assertEqual(entry.compress_type, zipfile.ZIP_STORED)
+                self.assertNotIn("/", entry.filename)
+                self.assertNotIn("\\", entry.filename)
+                self.assertEqual(raw.index(b"#usda 1.0") % 64, 0)
+                return package.read(entry).decode("ascii")
+
+        def points(text):
+            tuples = re.findall(r"\(([^()]*)\)", re.search(r"points = \[(.*)\]", text)[1])
+            return [tuple(struct.unpack("<f", struct.pack("<f", float(v)))[0]
+                          for v in row.split(", ")) for row in tuples]
+
+        tri = {"type": "mesh3d", "x": [0, 1, 0], "y": [0, 0, 1], "z": [0, 0, 0],
+               "i": [0], "j": [1], "k": [2]}
+        orphan = tri | {"x": [0, 1, 0, 100], "y": [0, 0, 1, 0], "z": [0, 0, 0, -100]}
+        self.assertEqual(layer(orphan, 1), layer(tri, 1))
+        elevated = tri | {"z": [2, 2, 2, -100], "x": orphan["x"], "y": orphan["y"]}
+        self.assertEqual({p[1] for p in points(layer(elevated, 1))}, {0.0})
+        self.assertEqual({p[1] for p in points(layer(elevated, 1, False))}, {2.0})
+
+        small = tri | {"x": [0, 1e-10, 0], "y": [0, 0, 1e-10]}
+        tiny = points(layer(small))
+        self.assertEqual(len(set(tiny)), 3)
+        self.assertAlmostEqual((max(p[0] for p in tiny) - min(p[0] for p in tiny))/1e-10, 1, places=6)
+        self.assertEqual(points(layer(tri, 1e-10)), tiny)
+        for fit in (1e40, 1e-46):
+            with self.subTest(fit=fit), self.assertRaisesRegex(ValueError, "finite float32 range"):
+                layer(tri, fit)
+        # Every source vertex is distinct, but the two far-right vertices
+        # of this face become identical in the encoded point3f representation.
+        collapsed = tri | {"x": [0, 1, 1 + 1e-10], "y": [0, 1, 1]}
+        with self.assertRaisesRegex(ValueError, "degenerate after float32 conversion"):
+            layer(collapsed)
+
     def test_silhouette_edges_cube_axis_and_diagonal_views(self):
         cube = _cube(10.0)
         top = silhouette_edges_mesh3d(cube, (0, 0, 1))

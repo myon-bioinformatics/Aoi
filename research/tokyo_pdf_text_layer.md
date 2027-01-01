@@ -2262,7 +2262,7 @@ observed_at: "2027-01-01T16:16:21+09:00"
 extractor: PyMuPDF 1.26.6
 ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
 source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1003693.html"
-source_title: 板橋区 介護保険居宅介護（介護予防）住宅改修費支給申請書（償還払い用）
+source_title: 板橋区 介護保険居宅介護（介護予防）住宅改修費支給申請書
 reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "itabashi-care-home-renovation-reimbursement","板橋区 介護保険居宅介護（介護予防）住宅改修費支給申請書（償還払い用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/693/jukaishoukanshinseisho.pdf","f78cbe9e52e7231aaec3079c2367f8657238b1e24a6bac0d8a1894c219a8edd9",228797,2,1039,113,716,0,0,1683741,56464,true,"reference-only; measured 2 blank pages; front and back including pre/post submission and issuer processing; no bank details or personal values acquired; no full text or geometry distributed; original untouched"
@@ -2402,5 +2402,50 @@ source_title: 板橋区 介護予防サービス計画作成・ケアマネジ�
 reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "itabashi-care-prevention-service-plan-notice","板橋区 介護予防サービス計画作成依頼（変更）届出書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/696/attach_76998_11.pdf","664b9ab37f12b55509992bb1dc7629cd1fa3b6028a884dd4435622f83539fc58",122332,2,0,0,0,2,0,340,116,true,"reference-only; measured 2 blank pages; raster-only two pages; no text layer or vector drawings; 2 image blocks excluded; roundtrip exact for page metadata only; OCR and visual review required; no full text or geometry distributed; original untouched"
+```
+
+
+## 2027-01-01 19:15 JST 巡回 — 板橋区 住宅改修費受領委任・認定情報提供・再交付の委任状
+
+板橋区公式ホームページの現行添付から、住宅改修費受領委任払いの支給申請・委任状兼承諾書・工事完了届（案内2026年3月27日更新）、要介護・要支援認定情報提供申請書（同4月2日更新）、介護保険被保険者証の再交付に係る委任状（同12月1日更新）の5原本を確認した。認定情報提供申請書は様式1で令和4年4月以降を示す印字があるが、案内更新日と様式施行日を同一視しない。住宅改修費の償還払い用申請は既登録のため追加しない。住宅改修の公式案内見出しは両支払方式を扱うため、先行の同一 source_index のグループ表示名から償還払い限定の補記だけを外し、既登録原本のID・名称・URL・SHA・計測値は維持した。住宅改修費等の委任状兼承諾書は福祉用具購入費の公式案内にも別URLで添付されるが、原本SHAが同一（e0e12903fa940d81ebaaab20d41b111e983cc034e9b087b2d3d4cfe8bdc67d6b）のため後者を別原本として数えない。出典識別子: https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/694/attach_24348_4_02.pdf 。記入例・チェックリスト・在職証明書・認定情報そのもの・個人本人確認書類・添付写真等は今回対象外とした。全6頁を計測と同じ原PDFバイトからメモリ内で表示し、住所・氏名・個人番号・口座／費用・工事内容・申請者／受任者情報・同意署名などの記入欄は未記入と目視した。固定印字の保険者番号・通知先・選択肢と区処理欄は本人値ではない。個別の権限・利用可否・給付額は独自推定せず、同意・委任・提出を代行しない。
+
+既登録418件のID・公式URL・原本SHA256と新規相互で照合し、同一SHAの別添付を除いた5原本で重複なし。原本644,064 B、未記入6頁、文字3,451・スパン384・描画1,014、画像ブロック0・置換文字0。固定Ironmate TOONとCCCC Deflate9で型付き抽出構造3,792,543 B → 124,742 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列とSHA完全一致。画像ブロック0は画像内文字や輪郭文字の不存在を意味しない。OCR、必要項目の独立網羅、印刷適合、受理可否は未検証。板橋区公式サイトはトップページへのリンクを原則自由としているが、深いURLは変更・削除され得ることと出典明示、無断複製・転用の制限を示す。原本・画像・全文・座標・個人情報を保存／配布せず、公式URLは出典識別子のみとし許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T19:19:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1003693.html"
+source_title: 板橋区 介護保険居宅介護（介護予防）住宅改修費支給申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-home-renovation-delegated-payment","板橋区 介護保険居宅介護（介護予防）住宅改修費支給申請書（受領委任払い用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/693/jukaijuryouinin.pdf","2e1fee6b4a9269079f70664d8c13a0934eed7d640da9695c3ce24ddda87fedc0",231099,2,1041,117,659,0,0,1619365,49669,true,"reference-only; measured 2 blank pages; delegated-payment claim, not previously registered reimbursement variant; reverse contact/issuer fields included; no personal values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-care-home-renovation-delegated-payment-consent","板橋区 介護保険住宅改修費・福祉用具購入費 受領委任払いに係る委任状・受任承諾書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/693/attach_24347_5_02.pdf","e0e12903fa940d81ebaaab20d41b111e983cc034e9b087b2d3d4cfe8bdc67d6b",84982,1,580,52,74,0,0,488659,14955,true,"reference-only; measured 1 blank page; mandate and acceptance, common to home renovation and equipment payment; same-byte official equipment attachment not separately registered; no signed values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-care-home-renovation-delegated-payment-completion","板橋区 介護保険住宅改修費 工事完了届（受領委任払い用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/693/attach_24347_6.pdf","0a94f87c896a6978fde3fe723875a0196cde224e2b63fef700e6254661584a35",67528,1,301,60,89,0,0,348047,11702,true,"reference-only; measured 1 blank page; delegated-payment completion notice; listed attachments not acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T19:19:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1028913.html"
+source_title: 板橋区 介護保険 要介護・要支援認定情報 提供申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-certification-information-request","板橋区 介護保険 要介護・要支援認定情報 提供申請書（様式1）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/028/913/r4sinnseisyoyousiki.pdf","0914deb6ca6ca454f49dea2551001bc64298f48794a5e86f09909940dd1a9ac4",177892,1,1241,132,187,0,0,1128071,41193,true,"reference-only; measured 1 blank page; form 1 information request, printed R4.4 onwards marker; no care-certification records acquired; consent not provided; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T19:19:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1066748.html"
+source_title: 板橋区 介護保険 被保険者証等交付（再交付）申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-certificate-issuance-proxy","板橋区 介護保険被保険者証再交付に係る委任状","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/066/748/ininzyou.pdf","6836c4669a5c2840ae0a306fc8d8d25f5ec90ae02dd107719d20190cd370e8e3",82563,1,288,23,5,0,0,208401,7223,true,"reference-only; measured 1 blank page; proxy mandate for insurance card reissue as printed; no delegation signed or identity values acquired; no full text or geometry distributed; original untouched"
 ```
 

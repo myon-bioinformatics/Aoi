@@ -2561,3 +2561,70 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-nhi-qualification-certificate-postal","板橋区 国民健康保険資格確認書等交付（発行）申請書（郵送申請用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/029/081/031.pdf","82f975db9363404f8626a9f872c55ec9d727da25fffde918d72131c0d8909fe3",302732,1,777,150,126,0,0,685996,28647,true,"reference-only; measured 1 blank page; postal issuance/reissuance application as printed; no identity or insurance documents acquired; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 22:15 JST 巡回 — 板橋区 国民健康保険の資格確認書交付・利用登録解除・委任・出産／葬祭給付
+
+板橋区公式ホームページの現行添付から、国民健康保険資格確認書等交付（発行）申請書窓口用（案内2024年12月3日更新）、マイナンバーカードの健康保険証利用登録解除申請書（同2025年10月1日更新）、委任状（同2025年3月25日更新）、出産育児一時金支給申請書（同2026年4月1日更新）、75歳未満の方の葬祭費支給申請書（同2025年10月8日更新）の5原本を確認した。案内更新日と様式施行日は同一視せず、利用登録解除は現行案内の添付0001.pdfを採用し旧添付や記入例は取得しない。窓口交付は要配慮者用の公式案内（2025年6月27日更新）にも別URLで同じ原本が添付されている。原本SHA256 823fbaaf5f418a7301584899707e4c28cc757328096a795348b1f09696ee25fa と全バイトが一致したため別原本として加算しない。別出典識別子 https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/058/543/21.pdf 。全5頁を計測した同一原PDFからメモリ内で表示し、氏名・住所・資格番号・個人番号・口座・出産／葬祭情報や委任署名等の個別記入欄は未記入であることを目視した。固定印字の保険者番号・制度額・選択肢・区処理欄は本人値ではない。既登録の郵送資格確認書等交付申請とは別原本である。本人確認・資格・母子健康手帳・死亡や葬祭の証明・領収書等は取得しない。制度利用解除、委任・給付申請や提出は代行せず、個別の適格性・額の現行有効性は独自推定しない。
+
+既登録433原本のID・公式URL・原本SHA256と新規相互を照合し、同一SHAの別添付を除いた新規5原本は重複なし。原本1,005,747 B、未記入5頁、文字3,541・スパン474・描画714、画像ブロック0・置換文字0。固定Ironmate TOONとCCCC Deflate9で型付き抽出構造2,956,948 B → 117,858 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列とSHA完全一致。画像ブロック0は画像内文字や輪郭文字の不存在を意味しない。OCR、必要項目の独立網羅、印刷適合、受理可否は未検証。板橋区公式サイトの無断複製・転用制限と出典明示を尊重し、原本・画像・全文・座標・個人情報を保存／配布せず、公式URLは出典識別子として保持する。許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T22:15:04+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1003159.html"
+source_title: 板橋区 国民健康保険資格確認書等交付（発行）申請書（窓口申請用）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-qualification-certificate-window","板橋区 国民健康保険資格確認書等交付（発行）申請書（窓口申請用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/159/21.pdf","823fbaaf5f418a7301584899707e4c28cc757328096a795348b1f09696ee25fa",301850,1,777,163,129,0,0,704853,29106,true,"reference-only; measured 1 blank page; window issuance form, exact same original bytes as official accessibility-assistance guide attachment; alias not counted separately; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T22:15:04+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1054890.html"
+source_title: 板橋区 マイナンバーカードの健康保険証利用登録の解除申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-my-number-insurance-registration-cancellation","板橋区 マイナンバーカードの健康保険証利用登録の解除申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/054/890/0001.pdf","af1e3ba0504bb19ead4b3dd7f485d482e4c1ecebd4485e8a247c4fe38191787e",211145,1,1128,127,116,0,0,811446,34837,true,"reference-only; measured 1 blank page; current 2025-10-01 guide attachment, not the older attachment; no cancellation requested or identifiers acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T22:15:04+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1003161.html"
+source_title: 板橋区 委任状（国民健康保険）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-proxy-mandate","板橋区 委任状（国民健康保険）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/161/202503.pdf","97525714542375f1c2bea4ba5d38a7e2f6cd2872e78c0e70172eeae8a4f78cbe",62855,1,279,49,6,0,0,192435,6445,true,"reference-only; measured 1 blank page; national-health-insurance proxy mandate; no signed authority or identity values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T22:15:04+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/kyufu/1003149.html"
+source_title: 板橋区 出産したとき（出産育児一時金）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-childbirth-lump-sum","板橋区 国民健康保険 出産育児一時金支給申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/149/shutuikushinnseisho.pdf","b5b4a5767756a867ee011e56e8755e62c117d6d79e559a87725d99c774bd125e",357019,1,863,81,304,0,0,793212,28913,true,"reference-only; measured 1 blank page; childbirth benefit application, no pregnancy/birth/financial records acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T22:15:04+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/kyufu/1003148.html"
+source_title: 板橋区 亡くなられたとき（葬祭費）（75歳未満の方）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-funeral-benefit","板橋区 国民健康保険 葬祭費支給申請書（75歳未満の方の案内）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/148/sousai.pdf","bc7817aac14a5284719efc76b412d6253a0aa2ced6c50869dcee615e497a3baa",72878,1,494,54,159,0,0,455002,18557,true,"reference-only; measured 1 blank page; national-health-insurance funeral benefit, printed fixed amount is not a personal value or independent eligibility determination; no death or financial records acquired; no full text or geometry distributed; original untouched"
+```
+

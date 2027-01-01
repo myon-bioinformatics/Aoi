@@ -1885,6 +1885,11 @@ def _python_call_context(tree):
     """Annotate existing AST call sites; no binding, execution or purity inference."""
     nodes = list(ast.walk(tree))
     parents = {child: parent for parent in nodes for child in ast.iter_child_nodes(parent)}
+    # Parsed statement nodes have one parent; index body edges once instead
+    # of scanning the same statement lists for each selected call.
+    body_children = {child for parent in nodes
+                     if isinstance(body := getattr(parent, "body", None), list)
+                     for child in body}
     definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
     comprehensions = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
@@ -1895,14 +1900,15 @@ def _python_call_context(tree):
         loops, guarded, scope = [], False, None
         child, previous = node, None
         while (parent := parents.get(child)) is not None:
-            if ((isinstance(parent, definitions) and child in parent.body)
+            if ((isinstance(parent, definitions) and child in body_children)
                     or (isinstance(parent, ast.Lambda) and child is parent.body)):
                 scope = parent
                 break
-            if ((isinstance(parent, (ast.For, ast.AsyncFor)) and child in parent.body)
-                    or (isinstance(parent, ast.While) and (child in parent.body or child is parent.test))):
+            if ((isinstance(parent, (ast.For, ast.AsyncFor))
+                    and (child in body_children or child is parent.target))
+                    or (isinstance(parent, ast.While) and (child in body_children or child is parent.test))):
                 loops.append({"kind": type(parent).__name__, **location(parent)})
-            if isinstance(parent, (ast.Try, ast.TryStar)) and child in parent.body and parent.handlers:
+            if isinstance(parent, (ast.Try, ast.TryStar)) and child in body_children and parent.handlers:
                 guarded = True
             if isinstance(parent, comprehensions):
                 # The first iterable is evaluated once. The result, filters and
@@ -1931,21 +1937,30 @@ def _python_call_context(tree):
             candidate = {"call": _python_dotted_name(node.func), **location(node), "loops": loops}
             argument_sites.setdefault((scope, name), []).append(candidate)
 
+    # Multiple selected calls in the same nested function share this observation.
+    ordered_argument_sites = {}
+
     def observe(node):
         scope, loops, guarded = calls[node]
         # Only a directly nested function definition in its enclosing function
         # can be considered here. Same-spelling argument use is reported
         # explicitly as lexical, never as a resolved callback call.
         outer = parents.get(scope)
-        sites = ()
+        sites, site_count = [], 0
         if (isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef))
                 and isinstance(outer, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and scope in outer.body):
-            sites = argument_sites.get((outer, scope.name), ())
+                and scope in body_children):
+            key = (outer, scope.name)
+            if key not in ordered_argument_sites:
+                raw = argument_sites.get(key, ())
+                ordered_argument_sites[key] = (
+                    sorted(raw, key=lambda row: (row["line"], row["column"], row["call"]))[:site_limit],
+                    len(raw),
+                )
+            sites, site_count = ordered_argument_sites[key]
         parent = parents.get(node)
         if isinstance(parent, ast.Await):
             parent = parents.get(parent)
-        ordered_sites = sorted(sites, key=lambda row: (row["line"], row["column"], row["call"]))
         return {
             "discarded_result": isinstance(parent, ast.Expr),
             "try_body_with_handler": guarded,
@@ -1954,8 +1969,8 @@ def _python_call_context(tree):
                 **location(scope),
             },
             "lexical_loops": loops,
-            "lexical_function_argument_sites": ordered_sites[:site_limit],
-            "lexical_function_argument_site_count": len(ordered_sites),
+            "lexical_function_argument_sites": sites.copy(),
+            "lexical_function_argument_site_count": site_count,
         }
 
     return observe

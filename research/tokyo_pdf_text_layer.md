@@ -2449,3 +2449,59 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-care-certificate-issuance-proxy","板橋区 介護保険被保険者証再交付に係る委任状","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/066/748/ininzyou.pdf","6836c4669a5c2840ae0a306fc8d8d25f5ec90ae02dd107719d20190cd370e8e3",82563,1,288,23,5,0,0,208401,7223,true,"reference-only; measured 1 blank page; proxy mandate for insurance card reissue as printed; no delegation signed or identity values acquired; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 20:15 JST 巡回 — 板橋区 国民健康保険の軽減・介護保険適用除外・証明申請
+
+板橋区公式ホームページの現行添付から、非自発的離職等に係る国民健康保険特例対象被保険者等該当届（案内2023年4月1日更新）、産前産後期間に係る保険料減額届出書（同2025年10月1日更新）、介護保険適用除外（該当・非該当）届（同2025年4月1日更新）、国民健康保険に係る証明申請書の窓口用・郵送用（同2024年12月12日更新）の5原本を確認した。公式案内更新日は様式施行日ではない。介護保険適用除外の現行添付はHTTP Last-Modified 2020年12月22日、他の添付も案内更新日と異なるため、原本SHAを別途保持する。記入例・雇用保険受給資格・母子健康手帳・施設入退所証明・本人確認書類・実際の証明書は対象外とした。計測した同一原PDFを5頁すべてメモリ内で表示し、住所・氏名・個人番号・保険資格番号・出産／離職／施設情報・証明請求の個別記入欄が未記入であることを目視した。固定印字の保険者番号・事由コード・選択肢・区処理欄は個人値ではない。個別の制度該当性・保険料額・手数料の現行有効性は推定せず、届出や証明請求を代行しない。
+
+既登録423原本のID・公式URL・原本SHA256と相互照合し、新規5原本に重複なし。原本518,246 B、未記入5頁、文字4,142・スパン639・描画1,400、画像ブロック0・置換文字0。固定Ironmate TOONとCCCC Deflate9で型付き抽出構造4,014,382 B → 148,051 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列とSHA完全一致。画像ブロック0は画像内文字や輪郭文字の不存在を意味しない。OCR、必要項目の独立網羅、印刷適合、受理可否は未検証。板橋区公式サイトの無断複製・転用制限と出典明示を尊重し、原本・画像・全文・座標・個人情報を保存／配布せず、公式URLは出典識別子として保持する。許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T20:21:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1003160.html"
+source_title: 板橋区 国民健康保険特例対象被保険者等該当届
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-involuntary-unemployment-reduction","板橋区 国民健康保険特例対象被保険者等該当届（様式第18号の2）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/160/2023032301.pdf","81a0350817ab645e1f846ef0d06bd8f7de46f099e8daf162d2ea11d3302c8115",109659,1,965,240,628,0,0,1291978,43608,true,"reference-only; measured 1 blank page; involuntary employment-loss premium reduction notice, printed form 18-2; no employment record or consent acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T20:21:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1049855.html"
+source_title: 板橋区 産前産後期間に係る保険料減額届出書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-maternity-premium-reduction","板橋区 産前産後期間に係る保険料減額届出書（様式第18号の4）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/049/855/003.pdf","920b4f0689e28b43025eef191404a865de939c13560d8de46583337dced34463",169607,1,1167,147,488,0,0,1173833,42502,true,"reference-only; measured 1 blank page; childbirth-related insurance premium reduction notice, printed form 18-4; no pregnancy or identity documentation acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T20:21:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1003162.html"
+source_title: 板橋区 介護保険適用除外（該当・非該当）届（国民健康保険）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-care-insurance-exclusion","板橋区 介護保険適用除外（該当・非該当）届（国民健康保険）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/162/502122201.pdf","4aae2794c63ab58e8d7b0a7589a22425763f04b5c425eba66ad235e4b78a2913",94261,1,529,58,70,0,0,392961,17211,true,"reference-only; measured 1 blank page; care-insurance applicability notice for national health insurance, official guide links older attachment bytes; no facility or identity records acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T20:21:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1003158.html"
+source_title: 板橋区 国民健康保険に係る証明申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-certificate-window","板橋区 国民健康保険に係る証明申請書（第1号様式・窓口用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/158/madoguchi20241202.pdf","0474c7b8263fd4c98a2ebb2dfc5091257dca4626904747787516de165782e2ca",69546,1,684,99,102,0,0,548690,20941,true,"reference-only; measured 1 blank page; counter certificate request, distinct official form 1; no certificate or personal values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-certificate-postal","板橋区 国民健康保険に係る証明申請書（第1号様式の2・郵送用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/158/yuusou20241202.pdf","f1d74d38ce8506acaba91b51db3c2a7d9636cd9ac17335d261f725caee665af1",75173,1,797,95,112,0,0,606920,23789,true,"reference-only; measured 1 blank page; postal certificate request, distinct official form 1-2; no certificate or personal values acquired; no full text or geometry distributed; original untouched"
+```
+

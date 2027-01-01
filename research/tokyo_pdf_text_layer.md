@@ -2155,3 +2155,25 @@ forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "nerima-hatsuratsu-center-group-use","練馬区立はつらつセンター 団体利用申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/a100FG00033573.pdf","e14fee4e0b0525dc13b4006886a207bf0be410c3fe2aed3db1f9601f877a0d3a",4286,1,353,94,273,0,0,621618,18513,true,"reference-only; measured 1 blank page; group use; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 14:15 JST 巡回 — 練馬区 はつらつセンター豊玉の目的外利用・使用料申請
+
+練馬区公式「はつらつセンター」の現行案内（ページ更新日2026年1月26日）の目的外利用添付欄から、豊玉センターの団体登録申請・団体登録変更届・利用申請・使用料減額／免除申請・使用料還付申請の5原本を確認した。更新日は案内ページの更新日であり、様式の施行日と同一視しない。全5頁を計測と同じ原PDFバイトからメモリ内で表示し、申請者・団体・利用日時・理由等の記入欄は未記入であることを目視した。印刷済み自治体名・選択肢・使用料の表は申請者の記入値ではない。料金表の現行適用、減額・免除・還付の条件・受理可否は独自推定しない。承認欄、還付額・根拠などの記入不要欄は申請者入力対象外。構成員名簿・規約・本人情報は取得しない。利用変更・承認取消の2様式は今回範囲外。
+
+既登録394件のID・公式URL・原本SHA256と新規相互を照合し重複なし。原本47,185 B、未記入5頁、文字1,830・スパン406・描画826、画像552ブロック除外、置換文字0。固定Ironmate TOONとCCCC Deflate9で型付き抽出構造2,502,382 B → 77,656 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列/SHA完全一致。画像・輪郭等の文字情報、OCR、必要項目の独立網羅・印刷適合は未検証。原本・画像・全文・座標・個人情報は保存／配布しない。練馬区公式サイトはリンク元URL連絡を求め、無断転載・複製を制限するため、公式URLは参照識別子だけとし、許諾・連絡済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T14:19:06+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.html"
+source_title: 練馬区 はつらつセンター
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "nerima-toyotama-hatsuratsu-purpose-external-group-registration","練馬区立はつらつセンター豊玉 団体登録申請書（目的外利用団体）","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/danntaitourokumokutekigai.pdf","e4cabca5b81ab0f079a7126dc63e2c0bc176ce24c7075e8fac7e7f40b14c90e5",13724,1,265,70,100,279,0,356688,11643,true,"reference-only; measured 1 blank page; group registration; attachment roster/rules not acquired; embedded image blocks excluded; OCR and visual review required; no full text or geometry distributed; original untouched"
+  "nerima-toyotama-hatsuratsu-purpose-external-group-registration-change","練馬区立はつらつセンター豊玉 団体登録変更届（目的外利用団体）","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/danntaitourokuhenkoumokutekigai.pdf","3e9c4d1f7fbf31bcf3b8feb5e32e882b13179a9e08d9246e769387db49e282fd",13948,1,339,69,101,273,0,399824,12756,true,"reference-only; measured 1 blank page; group registration change; choices unmarked; embedded image blocks excluded; OCR and visual review required; no full text or geometry distributed; original untouched"
+  "nerima-toyotama-hatsuratsu-purpose-external-use","練馬区立はつらつセンター豊玉 目的外利用申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigairiyousinnsei.pdf","388013f38ea58e988d7fb10d0b514fab992815f78aa975770d8683ee6132d72a",9272,1,562,143,469,0,0,1025246,29622,true,"reference-only; measured 1 blank page; separate purpose-external use request; printed fees not applicant values and not verified as current tariff; no full text or geometry distributed; original untouched"
+  "nerima-toyotama-hatsuratsu-purpose-external-fee-reduction-exemption","練馬区立はつらつセンター豊玉 目的外利用 使用料減額・免除申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigaigengakumenjyo.pdf","b619724f164b7705c9c32c5c092cbce35225f5c07e0c2412e1aa3ffdf6c74498",4600,1,316,60,74,0,0,345146,11423,true,"reference-only; measured 1 blank page; fee reduction or exemption; approval/grounds issuer-only; no eligibility inferred; no full text or geometry distributed; original untouched"
+  "nerima-toyotama-hatsuratsu-purpose-external-fee-refund","練馬区立はつらつセンター豊玉 目的外利用 使用料還付申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigaikannpu.pdf","9b184b028383406115198f815d666c1655de054d0951d4e984f143e4f2011d8a",5641,1,348,64,82,0,0,375478,12212,true,"reference-only; measured 1 blank page; fee refund; refund amount and grounds issuer-only; no eligibility inferred; no full text or geometry distributed; original untouched"
+```

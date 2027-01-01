@@ -116,8 +116,12 @@ def linear_ode_solution(
         forced = 2.0 * ((d * half_scale) * half_scale)
         return start * cosine(phase) + slope * slope_scale + forced
 
-    forced = (d / abs(c)) * (2.0 * sine(half) ** 2)
-    return start * cosine(phase) + (slope / omega) * sine(phase) + forced
+    # Scale by omega before applying forcing/slope: d/abs(c) and
+    # slope/omega overflow for tiny c even when the small trigonometric
+    # factor keeps the true result finite.
+    half_scale = sine(half) / omega
+    forced = 2.0 * ((d * half_scale) * half_scale)
+    return start * cosine(phase) + slope * (sine(phase) / omega) + forced
 
 
 def power_law_potential(radius: float, *, coupling: float, exponent: float) -> float:

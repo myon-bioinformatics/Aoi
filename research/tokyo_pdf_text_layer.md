@@ -2292,3 +2292,70 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-care-insurance-card-reissue","板橋区 介護保険 被保険者証等交付（再交付）申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/066/748/sinseisyo.pdf.pdf","fad0865092f6a613cc6bd674d6d2b304acb938f730247f0d6c11badd593d9bc9",113777,1,544,99,738,0,0,1295969,34254,true,"reference-only; measured 1 blank page; issue/reissue selection and applicant fields unfilled; no individual identifiers acquired; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 17:15 JST 巡回 — 板橋区 介護関係書類の送付先・控除対象の認定
+
+板橋区公式ホームページの現行添付から介護保険関係書類の送付先変更依頼書（生存・死亡分）と成年後見人・保佐人・補助人向けの関係通知送付先変更届（各案内2026年4月1日更新）、障がい者控除対象者認定申請書とおむつ代の医療費控除に関する認定申請書（各案内2026年12月1日更新）の5原本を確認した。後者2原本は第1号様式の裏面に令和8年4月改正の印字を確認した。案内更新日は様式施行日と区別する。記入例・判定基準・証明資料・介護保険負担割合証等の再交付申請書は今回対象外。全8頁を計測と同じ原本バイトからメモリ内で表示し、住所・送付先・本人や代理人氏名・保険番号・健康状態・控除対象年などの本人記入欄は未記入と目視した。選択肢、印刷済み保険の記号、案内・区処理欄は固定印字又は発行者欄。本人確認資料・後見等を示す資料・課税資料・診断情報や個人値は取得しない。複数の保険制度に関する通知は同じ申請様式でも制度の判定を統合しない。控除の適用・対象可否・税額を独自推定しない。
+
+今回の5原本は既登録408件のID・公式URL・原本SHA256と新規相互で照合し重複なし。原本1,052,686 B、未記入8頁、文字3,854・スパン350・描画508、画像ブロック0、置換文字0。固定Ironmate TOONとCCCC Deflate9で型付き抽出構造3,339,340 B → 122,355 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列とSHA完全一致。画像ブロック0は画像内文字や輪郭文字の不存在を意味しない。OCR、必要項目の独立網羅、印刷適合、受理可否は未検証。板橋区公式サイトはトップページへのリンクを原則自由としているが、深いURLは変更・削除され得ることと出典明示、無断複製・転用の制限を示す。原本・画像・全文・座標・個人情報は保存／配布せず、公式URLは出典識別子のみとし、許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T17:16:40+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1060810.html"
+source_title: 板橋区 介護保険関係書類の送付先変更依頼書（生存）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-mailing-address-change-living","板橋区 介護保険関係書類の送付先変更依頼書（生存）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/060/810/souhusaki01.pdf","56157a541282b106a2f27f454455f3b223964b9a6ba710e4f4c300be2c7b9fbd",70843,1,346,35,79,0,0,341671,11234,true,"reference-only; measured 1 blank page; living recipient mailing change/cancellation; no individual addresses or values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T17:16:40+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1060811.html"
+source_title: 板橋区 介護保険関係書類の送付先変更依頼書（死亡分）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-mailing-address-change-deceased","板橋区 介護保険関係書類の送付先変更依頼書（死亡分）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/060/811/souhusaki03.pdf","2edd7faa40524efa1e2d8627393411a0271aaed0e9dbf84b8d91bdb655b89e40",50345,1,168,20,48,0,0,182893,7144,true,"reference-only; measured 1 blank page; deceased insured recipient mailing change; no personal details acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T17:16:40+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1062153.html"
+source_title: 板橋区 介護保険・国民健康保険・後期高齢者医療制度関係通知 送付先変更届（法定代理人等）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-insurance-mailing-address-change-guardian","板橋区 介護保険・国民健康保険・後期高齢者医療制度関係通知 送付先変更届（法定代理人等）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/062/153/saisyu.pdf","12d062f20c7234bed40486b4f2ac0fc2da7697a258e97d5e268ddc29bb500d2e",369197,2,1465,96,207,0,0,1236890,44000,true,"reference-only; measured 2 blank pages; guardian/caretaker mailing change across distinct insurance notices; printed insurer prefix fixed; reverse instructions and issuer fields included; no identity/appointment documents acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T17:16:40+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1041611.html"
+source_title: 板橋区 障がい者控除対象者認定申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-disabled-deduction-certification","板橋区 障がい者控除対象者認定申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/041/611/shogai.pdf","c8527fa8cf860b61eddc06e99c2fd901cf49c702fcfcbd6e8746fd8e050d0bba",290187,2,993,105,81,0,0,821908,31171,true,"reference-only; measured 2 blank pages; first form with printed revision Reiwa 8.4; front and reverse issuer review; no personal/health values or eligibility inferred; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T17:16:40+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1041617.html"
+source_title: 板橋区 おむつ代の医療費控除に関する認定申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-diaper-medical-deduction-certification","板橋区 おむつ代の医療費控除に関する認定申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/041/617/omutsu2.pdf","b8764159c7c34f0fb4e00bf28c3d95cb73af95f198b142a2fbabdf24af7cb600",272114,2,882,94,93,0,0,755978,28806,true,"reference-only; measured 2 blank pages; first form with printed revision Reiwa 8.4; front and reverse issuer review; no personal/health values or tax eligibility inferred; no full text or geometry distributed; original untouched"
+```
+

@@ -130,6 +130,14 @@ class TestPrecisionComparison(unittest.TestCase):
         for r in rows:
             if r["nCtx"] is None and r["source"]=="community" and r["dtype"] in ("fp32","q8"):
                 r.update(status="measured",rows=[{"id":"case","scores":{"a":.9 if r["dtype"]=="fp32" else .4,"b":.1}}])
+        from scripts.workshop_benchmark import evidence_conditions
+        evidence=evidence_conditions({"lite":"lite.gguf"})
+        self.assertEqual([(c["evidenceOnly"],c["nli"]) for c in evidence],[(True,True),(True,False)])
+        self.assertRaises(ValueError,evidence_conditions,None)
+        # Evidence rows must not collide with or pair into precision rows.
+        mixed=rows+[dict(c,rep=0,status="not_measured",rows=[]) for c in evidence]
+        self.assertTrue(any(k.endswith("/nli=False/evidence=True")
+                            for k in precision_summary(mixed,cases,metrics)))
         comparison=precision_summary(rows,cases,metrics)["None/community:fp32/community:q8"]
         self.assertEqual(comparison["paired_scores"],2)
         self.assertAlmostEqual(comparison["max_absolute_score_delta"],.5)
@@ -158,9 +166,10 @@ const mock={
  }},
  makeLocal(runtime,{nCtx,judge}){events.push(["context",nCtx]);
   const gen=async()=>{if(failGenerate)throw Error("first token OOM");return {output:"ok"}};
-  gen.plan=()=>({level,n_ctx:nCtx});
-  gen.warm=async(_messages,show)=>{events.push("llm warm");show("initializing");if(failWarm)throw Error("WASM compile failed");await judge.warm()};
-  gen.unload=async(target="all")=>{events.push(target);if(target!=="llm")judge.close()};
+  gen.plan=()=>({level,n_ctx:nCtx,
+   model:level==="full"?(runtime.model??"full.gguf"):(runtime.lite??null)});
+  gen.warm=async(_messages,show)=>{events.push("llm warm");show("initializing");if(failWarm)throw Error("WASM compile failed");await judge?.warm()};
+  gen.unload=async(target="all")=>{events.push(target);if(target!=="llm")judge?.close()};
   return gen;
  }
 };
@@ -221,6 +230,39 @@ assert.deepEqual(inferenceFailure.runtime_evidence.stages.map(s=>[s.stage,s.stat
  ["first_inference","failed"]]);
 assert.match(inferenceFailure.runtime_evidence.stages.at(-1).error,/first token OOM/);
 assert.equal(inferenceFailure.first_inference_output_chars,null);
+// Evidence runs follow guard admission: hint-missing explicit lite (level
+// "none") and lean proceed; no admitted model stays blocked before download.
+level="none";failGenerate=false;events.length=0;
+const liteEvidence=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{lite:"lite.gguf"},nCtx:1024,evidenceOnly:true},cases,mock);
+assert.equal(liteEvidence.status,"measured");
+assert.equal(liteEvidence.runtime_evidence.evidence_only,true);
+assert.equal(liteEvidence.runtime_evidence.admitted_model,"lite.gguf");
+assert.equal(liteEvidence.runtime_evidence.nli_combined,true);
+level="lean";
+const leanEvidence=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{lite:"lite.gguf"},nCtx:1024,evidenceOnly:true},cases,mock);
+assert.equal(leanEvidence.status,"measured");
+level="none";events.length=0;
+const refused=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{},nCtx:1024,evidenceOnly:true},cases,mock);
+assert.equal(refused.status,"blocked");
+assert.equal(refused.runtime_evidence.admitted_model,null);
+assert.deepEqual(refused.runtime_evidence.stages,
+ [{stage:"memory_guard",status:"blocked",error:"actual browser guard admitted no model"}]);
+assert.deepEqual(events,[["q8","community"],["context",1024]]);
+// NLI-free evidence: no judge is created and its stages record as skipped.
+level="none";events.length=0;
+const llmOnly=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{lite:"lite.gguf"},nCtx:1024,evidenceOnly:true,nli:false},cases,mock);
+assert.equal(llmOnly.status,"measured");
+assert.equal(llmOnly.runtime_evidence.nli_combined,false);
+assert.deepEqual(llmOnly.rows,[]);
+assert.equal(llmOnly.first_inference_output_chars,2);
+assert.deepEqual(llmOnly.runtime_evidence.stages.map(s=>[s.stage,s.status]),[
+ ["memory_guard","ok"],["llm_warm","ok"],["judge_warm","skipped"],["judge_score","skipped"],
+ ["first_inference","ok"],["selective_release","skipped"]]);
+assert.deepEqual(events,[["context",1024],"llm warm","all"]);
 """)
             subprocess.run(['node',str(root/'test.mjs')],check=True)
 

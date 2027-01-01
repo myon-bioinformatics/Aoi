@@ -269,12 +269,26 @@ def precision_conditions(runtime=None, all_precisions=False):
     return conditions
 
 
+def evidence_conditions(runtime, n_ctx=1024):
+    """Opt-in runtime-evidence matrix for #740: NLI combined vs LLM alone.
+
+    Unlike precision_conditions these follow the PSWB guard's own admission
+    (explicit lite with no memory hint included); they are evidence runs,
+    never precision comparisons. Whether lite is specified lives in runtime.
+    """
+    if not runtime:
+        raise ValueError("evidence conditions require a runtime")
+    return [dict(dtype="q8", source="community", runtime=runtime, nCtx=n_ctx,
+                 evidenceOnly=True, nli=nli) for nli in (True, False)]
+
+
 def precision_summary(rows, cases, metrics):
     """Pair identical case/hypothesis IDs; never convert absent scores to zero."""
     expected = {c["id"]: c["gold"] for c in cases}
     indexed = {}
     for row in rows:
-        key = (row["rep"], row["dtype"], row["source"], row["nCtx"])
+        key = (row["rep"], row["dtype"], row["source"], row["nCtx"],
+               row.get("nli", True), row.get("evidenceOnly", False))
         if key in indexed:
             raise ValueError("duplicate precision condition")
         scores = {}
@@ -290,8 +304,11 @@ def precision_summary(rows, cases, metrics):
                 raise ValueError("missing precision case")
         indexed[key] = scores
     result = {}
-    for ctx in dict.fromkeys(r["nCtx"] for r in rows):
-        for dtype, source in dict.fromkeys((r["dtype"], r["source"]) for r in rows if r["nCtx"] == ctx):
+    groups = dict.fromkeys((r["nCtx"], r.get("nli", True), r.get("evidenceOnly", False)) for r in rows)
+    for ctx, nli, evidence_only in groups:
+        for dtype, source in dict.fromkeys((r["dtype"], r["source"]) for r in rows
+                                           if (r["nCtx"], r.get("nli", True),
+                                               r.get("evidenceOnly", False)) == (ctx, nli, evidence_only)):
             if (dtype, source) == ("fp32", "original"):
                 continue
             for ref_source in ("original", "community"):
@@ -299,8 +316,8 @@ def precision_summary(rows, cases, metrics):
                     continue
                 paired, deltas = [], []
                 for rep in sorted({r["rep"] for r in rows}):
-                    a = indexed.get((rep, "fp32", ref_source, ctx), {})
-                    b = indexed.get((rep, dtype, source, ctx), {})
+                    a = indexed.get((rep, "fp32", ref_source, ctx, nli, evidence_only), {})
+                    b = indexed.get((rep, dtype, source, ctx, nli, evidence_only), {})
                     for cid, gold in expected.items():
                         for h, label in gold.items():
                             x, y = a.get(cid, {}).get(h), b.get(cid, {}).get(h)
@@ -308,7 +325,8 @@ def precision_summary(rows, cases, metrics):
                                            None if y is None else int((y >= .5) == bool(label))))
                             if x is not None and y is not None:
                                 deltas.append(abs(x-y))
-                result[f"{ctx}/{ref_source}:fp32/{source}:{dtype}"] = {
+                suffix = "" if (nli, evidence_only) == (True, False) else f"/nli={nli}/evidence={evidence_only}"
+                result[f"{ctx}/{ref_source}:fp32/{source}:{dtype}{suffix}"] = {
                     "paired_accuracy": metrics.paired_sample_summary(paired),
                     "paired_scores": len(deltas), "max_absolute_score_delta": max(deltas, default=None)}
     return result

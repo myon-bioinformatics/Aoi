@@ -2051,3 +2051,26 @@ forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-care-certification-application-withdrawal-new,練馬区 介護保険 要介護認定・要支援認定申請取り下げ届（新規用）,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.files/torisage-sin010501.pdf",9322e1ac8c076d2e24c4aff5ba0dace0ea997c4c975f3aa5d9a9211416627ffd,144499,1,869,53,44,0,0,633316,23708,true,reference-only; measured 1 blank page(s); new application withdrawal and unfilled confirmation checklist; no full text or geometry distributed; original untouched
   nerima-care-certification-cancellation-notice,練馬区 介護保険 要介護認定・要支援認定取消届,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.files/torikesi010501.pdf",9134f35046366c45dfe3e7e2e0e30cdbd528a99d314152001e60183c4f172708,50921,1,201,30,30,0,0,197806,7221,true,reference-only; measured 1 blank page(s); certification cancellation form distinct from application withdrawal; no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 12:15 JST 巡回 — 練馬区立敬老館の個人・団体・夜間利用
+
+練馬区公式「敬老館の利用に係る申請書ダウンロード」（2025年4月1日更新）の現行添付PDFから、個人利用申請書、団体登録申請書、団体利用申請書、夜間団体登録申請書、夜間団体利用申請書の5原本を確認した。公式案内の更新日は様式の施行日とは扱わない。個人の利用登録、団体の登録、登録後の利用申請、夜間用の登録・利用は別原本として扱う。全5頁を計測と同じ原PDFバイトからメモリ内で日本語表示して目視し、氏名・住所・関係者情報・利用日等の個人・団体記入欄は未記入と確認した。個人用の自治体名・選択肢は様式固定の印字で選択済みではない。団体構成員名簿そのものや健康情報、本人の書類は取得しない。三原台敬老館の日曜日専用2様式は今回の範囲外、見守り配食の事業者向け募集は利用者本人用と区別し、旧食事サービスの現行制度との対応も未確認のため採録しない。
+
+原PDF 204,858 B（5頁）、抽出文字1,793（空白を含む）、スパン302、get_drawings辞書429、rawdict画像ブロック0、置換文字0。団体登録・夜間団体登録・夜間団体利用のWeb表示で日本語が欠落したため、PyMuPDFの実レンダリングで日本語表示と空欄を追加確認した。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書をメモリ内の型付きJSON互換構造へ正規化（浮動小数点を厳密なhex値と型で保持し、tupleとPyMuPDF型を区別）し、Aoi固定Ironmate TOON 1,914,124 B → CCCCの正規DEFLATE level 9 64,230 B（CaChereCyCle commit `c390b44a2bd54b01730cafef90fa11426742d22d`、`cccc.py` blob `b51f71630b195efa58d300a6e0650c7c4150d277` の `DeflateWriter`・`inflate_verified` を入出力BytesIOで使用）。5/5で正規化構造のJSONバイト・TOON再生成バイト・独立した元TOON SHA256と復元バイトが完全一致した。原PDFそのものの圧縮やOCR・画像再現、原字形・印刷再現、必須項目・選択肢及び提出適否の完全性は未検証。描画辞書数は意味上の図形・枠線数ではない。既登録384原本のID・URL・SHA256と新規5件相互に重複なし、累計389原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）の転載・複製制限及びリンク元URL連絡の記載を直接確認し、連絡未実施の参照登録に限る。原PDF・抽出全文・座標・画像・フォント・個人情報は保存・再配布せず、公式参照識別子・照合ハッシュ・集計値だけ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T12:15:15+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.html"
+source_title: 練馬区 敬老館の利用に係る申請書ダウンロード
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-hall-individual-use-application,練馬区立敬老館 個人利用申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/keiroukan-kojinnriyour7.pdf",da3595369f60e1fc780e3e551abdac693795a0f52941d3df0b1c2f8557120d1a,141217,1,647,110,124,0,0,639609,21603,true,"reference-only; measured 1 blank page(s); blank personal use registration; preprinted municipality label and choices, no selected or personal values; no full text or geometry distributed; original untouched"
+  nerima-elderly-hall-group-registration-application,練馬区立敬老館 団体登録申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/danntaitourokusinnseisyo.pdf",216d9783f492f77185a82ce518bf49e1e8001c287d8a40d0e79af9924e70a91a,3002,1,258,44,73,0,0,294316,9588,true,reference-only; measured 1 blank page(s); blank group registration; Japanese glyphs visually checked using local rendering; no full text or geometry distributed; original untouched
+  nerima-elderly-hall-group-use-application,練馬区立敬老館 団体利用申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/danntairiyousinnseir7.pdf",18fa8ca7af870a0b93b27443b7241c9ae6b13f3c6f4484726eb966d90515dd8b,54021,1,299,62,102,0,0,370822,12774,true,reference-only; measured 1 blank page(s); blank daytime group use application; distinct from registration; no full text or geometry distributed; original untouched
+  nerima-elderly-hall-evening-group-registration-application,練馬区立敬老館 夜間団体登録申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/yakanndanntaitourokusinnsei.pdf",a540f285617a9926145d0fc041e3c996da225f372f7d0b46aba58aa025680f94,3170,1,229,40,57,0,0,254700,8801,true,reference-only; measured 1 blank page(s); blank evening group registration; Japanese glyphs visually checked using local rendering; no full text or geometry distributed; original untouched
+  nerima-elderly-hall-evening-group-use-application,練馬区立敬老館 夜間団体利用申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/yakanndanntairiyousinnsei.pdf",64bbf138db036c32f00da1a1bdf7dd962f94484b4659b0f7f06d4ca8d40c5044,3448,1,360,46,73,0,0,354677,11464,true,reference-only; measured 1 blank page(s); blank evening group use application; Japanese glyphs visually checked using local rendering; no full text or geometry distributed; original untouched
+```

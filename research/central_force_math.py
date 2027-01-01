@@ -99,23 +99,25 @@ def linear_ode_solution(
     d = _finite(forcing, "forcing")
     start = _finite(u0, "u0")
     slope = _finite(du0, "du0")
-    if c > 0.0:
-        omega = math.sqrt(c)
-        particular = d / c
-        return (
-            particular
-            + (start - particular) * math.cos(omega * angle)
-            + (slope / omega) * math.sin(omega * angle)
-        )
-    if c < 0.0:
-        omega = math.sqrt(-c)
-        particular = d / c
-        return (
-            particular
-            + (start - particular) * math.cosh(omega * angle)
-            + (slope / omega) * math.sinh(omega * angle)
-        )
-    return start + slope * angle + 0.5 * d * angle * angle
+    if c == 0.0:
+        return start + slope * angle + 0.5 * d * angle * angle
+
+    omega = math.sqrt(abs(c))
+    phase = omega * angle
+    sine, cosine = (math.sin, math.cos) if c > 0.0 else (math.sinh, math.cosh)
+    half = 0.5 * phase
+    # The forced term is 2*d*(sin(phase/2)/omega)^2 (sinh for c<0).
+    # Unlike d/c + (u0-d/c)*cos(phase), it has no cancellation as c tends to zero.
+    if abs(phase) <= 1.0:
+        # Factor angle out of the ratios near their removable singularity;
+        # retain the limit even if the scaled phase underflows to zero.
+        slope_scale = angle * (sine(phase) / phase if phase else 1.0)
+        half_scale = (0.5 * angle) * (sine(half) / half if half else 1.0)
+        forced = 2.0 * ((d * half_scale) * half_scale)
+        return start * cosine(phase) + slope * slope_scale + forced
+
+    forced = (d / abs(c)) * (2.0 * sine(half) ** 2)
+    return start * cosine(phase) + (slope / omega) * sine(phase) + forced
 
 
 def power_law_potential(radius: float, *, coupling: float, exponent: float) -> float:

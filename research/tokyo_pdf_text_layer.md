@@ -2794,3 +2794,26 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-childcare-household-status-r9","板橋区 令和9年度 家庭状況届出書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/3katei.pdf","8bb18882193edc6611fd3af951145f8122e7fac6fce5e57f8eb8630730ddac46",307650,1,4379,157,2,2,0,2253640,89812,true,"reference-only; measured 1 blank household status form with text layer; 2 image blocks excluded; no household values acquired; no full text or geometry distributed; original untouched"
   "itabashi-childcare-employment-certificate-r9","板橋区 令和9年度 就労証明書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/syuurousyou.pdf","700b86cff9d3b11cf98ee1747f9120fef3c213f9483e791a9d9f5c9a0928582b",894152,1,0,0,1332,0,0,16612979,704583,true,"reference-only; original 2 pages; measured blank submission p1 only, p2 explicit non-submission instructions excluded; no extractable text layer, vector structure only, not OCR or employment data; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 08:15 JST 巡回 — 板橋区 令和9年度 保育施設申込み（求職・介護・転入関係）
+
+既登録463原本の ID・公式URL・SHA-256 と照合し、板橋区の公式「申込み手続きに必要な書類一覧 (令和9年度)」（案内ページの更新表示2026-10-07）から、新規の求職活動申告書・求職活動記録表、介護・看護に関する申立書、タイムスケジュール表、転入に関する誓約書、同居予定申立書の5原本・6頁を目視確認した。求職活動記録表は裏面も提出用であり、原本の印刷済み記載例1行（仮名の会社・活動時刻）は個人の記入値ではない。別掲のタイムスケジュール表記載例は取得・測定対象外。公式添付の HTTP Last-Modified は前3原本2026-09-09、後2原本2026-09-10。案内更新日・ファイル配信日を制度施行日とは解釈しない。
+
+公式著作権案内に従い参照メタデータと集計値のみ登録する。4原本4頁には抽出文字1,481（170 span）、描画3,785項目、画像ブロック19件（抽出構造から除外）があり、TOON 2,463,704B→112,436B。求職活動申告書は1頁目に印刷マーク1文字・1 span のみ、2頁目には抽出可能文字層がなく、原本の全ラベル・文字復元は未検証である。同原本2頁のベクトル描画89項目と微少な文字層の抽出構造だけを TOON 7,235,281B→1,039,457B で往復した。表の pages は測定した提出用頁数、pdf_bytes とSHA-256は添付原本全体の値。既存の固定版Ironmate TOON・CaChereCyCle CCZ経路により、全5原本の抽出構造、TOON復元バイト列とSHA-256は完全一致した。OCR、文字・記入欄の網羅性、原本画像の復元、提出適否、個人の記入値は未検証。原本PDF、全文、座標、画像、フォント、実際の児童・世帯・就労・介護に関する個人情報は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T08:19:22+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1064903/1065165.html"
+source_title: 板橋区 申込み手続きに必要な書類一覧 (令和9年度)
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-childcare-job-search-r9,板橋区 令和9年度 求職活動申告書・求職活動記録表,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/kyuusyoku.pdf",18f8d1d691f7b84079af90787751c2b013ee99444c75263f755a8eeceb2f99bb,636403,2,1,1,89,0,0,7235281,1039457,true,"reference-only; original 2 pages, measured blank submission p1 and job-search activity log p2; p1 one extractable printed mark, p2 no extractable text; printed illustrative first log row is not an applicant record; vector structure only for remaining glyphs, no OCR, label completeness or original reconstruction; no full text or geometry distributed; original untouched"
+  itabashi-childcare-care-statement-r9,板橋区 令和9年度 介護・看護に関する申立書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/kanngo.pdf",99e616a54cab74fab72750ce76641d0b612fd7027d47c13ce945aed1edf176cf,162310,1,494,60,75,16,0,197461,14014,true,"reference-only; measured 1 blank care statement; 16 image blocks excluded; no actual caregiver, child or medical values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-care-schedule-r9,板橋区 令和9年度 タイムスケジュール表,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/timeschedule.pdf",3dc4264c9eb4d8b98f96ef7a668229144074ea0307574ab9c2c6181deaa3d444,147935,1,292,47,3661,0,0,2034387,81258,true,"reference-only; measured 1 blank weekly time schedule; separate filled example excluded; no applicant, child or care schedule values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-move-in-pledge-r9,板橋区 令和9年度 転入に関する誓約書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/tennyuu.pdf",ae0d3bb94c50836a5346fe9676197976fa4f860a77de6cd3e1d0798dd95a649c,158624,1,449,36,23,0,0,143344,10318,true,reference-only; measured 1 blank move-in pledge; no address or household values acquired; no full text or geometry distributed; original untouched
+  itabashi-childcare-cohabitation-statement-r9,板橋区 令和9年度 同居予定申立書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/doukyo.pdf",30b36d6b4a7aac679628899f4a6c5d07a38bf61d8eedf8e0364f3c0d7aa75370,123669,1,246,27,26,3,0,88512,6846,true,"reference-only; measured 1 blank cohabitation statement; 3 image blocks excluded; no applicant, child, relative or address values acquired; no full text or geometry distributed; original untouched"
+```

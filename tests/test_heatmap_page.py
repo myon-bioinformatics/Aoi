@@ -72,7 +72,8 @@ def test_page_uses_pswb_parts(page_html):
     assert html.index('id="table-details"') < html.index('aria-labelledby="preview-heading"') < html.index('aria-labelledby="input-heading"') < html.index("data-heatmap-result")
     assert "data-ui-theme-switch" in html and 'data-ui-scroll="table"' in html
     assert '<div id="stats" hidden><div class="ui-grid ui-stats">' in html          # 📊 stat_tiles()
-    assert html.count('<script type="module">') == 7                              # plus shared pythonRoom
+    assert html.count('<script type="module">') == 9                              # plus shared pager and artifact-tabs
+    assert html.count("function bindArtifactTabs(") == 1 and "ui.bindArtifactTabs(" in html
     assert "<script>" not in html                                                    # no classic copy of PySaiyanWeBoo
     assert "ui.pngPayload(bytes)" not in html and "webUiImageStudio" not in html
     assert html.count("function heatmapColor(") == 1
@@ -164,8 +165,10 @@ def test_tables_to_try_are_the_pull_down_at_the_top(page_html):
 def test_every_draft_field_has_a_records_key(page_html):
     html = page_html
     keys = re.findall(r'data-ui-draft="([^"]+)"', html[:html.index('<script type="module">')])   # the markup, not the modules
-    assert sorted(keys) == sorted({"source", "format", "colours", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
-                                   "flip-y", "export-axes", "table-appearance", "cell-paint"})
+    assert keys == ["tables"]  # one stored collection; a selected table is not saved twice
+    fields = re.findall(r'data-table-field="([^"]+)"', html[:html.index('<script type="module">')])
+    assert sorted(fields) == sorted({"source", "format", "colours", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
+                                     "flip-y", "export-axes", "table-appearance", "cell-paint", "trace-index", "page-view"})
 
 
 def test_pswb_is_pinned_by_commit_and_not_vendored():
@@ -428,7 +431,7 @@ MATRIX_VIEWS = r"""
 const [script, matrix, answer] = [process.argv[1], JSON.parse(process.argv[2]), JSON.parse(process.argv[3])];
 const cells = script.slice(script.indexOf("  const colName"), script.indexOf("  let sheet = null;"));
 const transform = script.slice(script.indexOf("  function transformData("), script.indexOf("  function applyPalette("));
-const csv = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
+const csv = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function toCSV("), script.indexOf("  // One shared records draft owns all table sources"));
 const api = new Function("clone", cells + transform + csv + "; return {valued, transformData, toCSV};")(x => JSON.parse(JSON.stringify(x)));
 const data = {z:api.valued(matrix.z, answer), xlabels:matrix.x, ylabels:matrix.y};
 console.log(JSON.stringify([false,true].flatMap(f => [false,true].map(t => api.toCSV(api.transformData(data,t,f))))));
@@ -518,7 +521,7 @@ def test_cell_paint_is_ironmates_colors_kept_apart_from_values(page_html):
     # the workbook gets the paint as `colors`, CSV and Markdown stay values only.
     assert 'rect.setAttribute("data-paint", painted);' in editor and '"data-paint-cell"' in editor
     assert 'python("matrix_to_base64", JSON.stringify(snapshot.workbook))' in editor
-    assert "function toCSV(data, name" in editor and "paint" not in editor[editor.index("function toCSV(data, name"):editor.index("// 📝 PySaiyanWeBoo")]
+    assert "function toCSV(data, name" in editor and "paint" not in editor[editor.index("function toCSV(data, name"):editor.index("// One shared records draft owns all table sources")]
     assert all(f'id="{name}"' in page_html for name in ("paint-color", "paint-cell", "unpaint-cell", "unpaint-all", "paint-target"))
 
 

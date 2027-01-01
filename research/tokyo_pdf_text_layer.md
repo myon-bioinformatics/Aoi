@@ -2116,3 +2116,42 @@ geometry[3]{id,dpi,iou,reference_pixels,candidate_pixels,intersection_pixels,uni
   privacy-attorney,144,0.9997654234107436,4262,4263,4262,4263
   privacy-attorney,288,1.0,18989,18989,18989,18989
 ```
+
+
+## 2027-01-01 13:15 JST 巡回 — 練馬区 三原台敬老館の日曜日利用
+
+練馬区公式「敬老館の利用に係る申請書ダウンロード」（2025年4月1日更新）の添付欄から、先行の通常・夜間5原本に含めなかった三原台敬老館の日曜日専用の団体登録申請書と団体利用申請書を確認した。日曜利用の登録条件は原案内に詳細確認を求める注記があるため、対象資格の独自推定はしない。全2頁の利用者記入欄は未記入、使用料欄は申請者の入力対象外と目視した。団体規約・名簿・個人情報等は取得しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T13:13:15+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.html"
+source_title: 練馬区 敬老館の利用に係る申請書ダウンロード
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "nerima-miharadai-elderly-hall-sunday-group-registration","練馬区立三原台敬老館 日曜日利用団体登録申請書","https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/miharadainichiyoudanntaitourokusinnsei.pdf","86f91fa8ce955872864c7d69bf72f6ba82aaa5606cad7adb0de9c3cb2f522c04",4155,1,257,50,57,0,0,280758,9270,true,"reference-only; measured 1 blank page; Sunday-specific group registration; separate group rules not acquired; no full text or geometry distributed; original untouched"
+  "nerima-miharadai-elderly-hall-sunday-group-use","練馬区立三原台敬老館 日曜日利用団体利用申請書","https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/miharadainichiyoudanntairiyousinnsei.pdf","48f516edea7a276491f196740e0d049c8980ecba127a66b1c55d6a6cf895acb8",4502,1,391,70,65,0,0,394073,12815,true,"reference-only; measured 1 blank page; Sunday-specific group use; fee field not applicant input; no full text or geometry distributed; original untouched"
+```
+
+## 2027-01-01 13:15 JST 巡回 — 練馬区 はつらつセンター個人・団体利用
+
+区の申請書ダウンロード案内からリンクされた公式「はつらつセンター」（直接取得した現行ページの更新日2026年1月26日）で、個人利用、団体登録、団体利用の3原本を確認した。全3頁を同じ原PDFバイトからメモリ内で表示し、氏名、住所、連絡先、健康状態等の本人記入欄と団体情報が未記入であることを目視した。自治体名・選択肢は様式固定の印字。豊玉センター目的外利用の別様式7件は次回候補として今回範囲外。更新日は案内ページの更新日であり、様式の施行日と同一視しない。
+
+今回の計5原本について既登録389件のID・公式URL・原本SHA256と新規相互を照合し、重複なし。原本29,946 B、未記入5頁、文字1,898・スパン379・描画639、置換文字0。実際の固定Ironmate TOONとCCCC Deflate9を使い、型付き抽出構造2,287,697 B → 74,281 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列/SHAの完全一致。団体登録申請書の画像145ブロックは圧縮対象外、画像内文字・OCR・必要項目の独立網羅・印刷適合・受理可否は未検証。原本・画像・全文・座標・個人情報は保存/配布しない。練馬区公式サイトはリンク元URL連絡を求め、無断転載・複製を制限するため、公式URLは参照識別子だけとする。許諾・連絡を代行した扱いにはしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T13:13:15+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.html"
+source_title: 練馬区 はつらつセンター
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "nerima-hatsuratsu-center-individual-use","練馬区立はつらつセンター 個人利用申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/050401kojinnriyousinnsei.pdf","c765e0fd28029cd0a8edb0cccbd1c0f8680cba154ac6da02ad7fd84a618ce629",7204,1,648,96,124,0,0,622890,21744,true,"reference-only; measured 1 blank page; personal and health fields unfilled; no full text or geometry distributed; original untouched"
+  "nerima-hatsuratsu-center-group-registration","練馬区立はつらつセンター 団体登録申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/a100FG00033452.pdf","7944cbf1303b78d22a23aa073abc54a9c881d7dc25f7532b26dda8d92d65a237",9799,1,249,69,120,145,0,368358,11939,true,"reference-only; measured 1 blank page; embedded image blocks excluded; OCR and visual review required; no full text or geometry distributed; original untouched"
+  "nerima-hatsuratsu-center-group-use","練馬区立はつらつセンター 団体利用申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/a100FG00033573.pdf","e14fee4e0b0525dc13b4006886a207bf0be410c3fe2aed3db1f9601f877a0d3a",4286,1,353,94,273,0,0,621618,18513,true,"reference-only; measured 1 blank page; group use; no full text or geometry distributed; original untouched"
+```
+

@@ -1229,6 +1229,13 @@
           "files": 3,
           "import_sites": 14
         },
+        "scripts": {
+          "attribute_uses": 0,
+          "attributes": {},
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        },
         "tests": {
           "attribute_uses": 0,
           "attributes": {},
@@ -1240,8 +1247,8 @@
       "declared": [],
       "distinct_attributes": 4,
       "dynamic_import_sites": 0,
-      "files": 4,
-      "import_sites": 16
+      "files": 5,
+      "import_sites": 17
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -4096,6 +4103,14 @@
       "file": "scripts/warp_jetspace_trial.py",
       "import_sites": 1,
       "package": "warp",
+      "tree": "scripts"
+    },
+    {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "scripts/workshop_benchmark.py",
+      "import_sites": 1,
+      "package": "pswlib",
       "tree": "scripts"
     },
     {

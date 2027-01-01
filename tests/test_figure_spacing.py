@@ -176,6 +176,19 @@ class FigureSpacingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
                 spatial_figure(**args, width=320, height=420, font_size=14,
                                margin=invalid_margin, spacing="narrow")
+        for top in (0, 8, 16):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**args, width=320, height=420, font_size=14,
+                               margin=dict(l=70, r=40, t=top, b=80), spacing="narrow")
+        # HTML title markup is decoded to text by the existing native renderer.
+        # Explicit margins must fit every title line, including fallback glyphs.
+        multiline = deepcopy(explicit)
+        multiline["layout"]["title"]["text"] = "舞台の位置<br><b>模式図</b>"
+        from dragolib.static_svg import apply_spacing
+        self.assertEqual(multiline, apply_spacing(multiline, "narrow", require_plot_area=True))
+        multiline["layout"]["margin"]["t"] = 24
+        with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+            apply_spacing(multiline, "narrow", require_plot_area=True)
         anchor_args = dict(anchors={"左上":[0,3], "右下":[4,0]}, elements=[
             dict(type="line", name="比較", points=[[0,3],[4,0]])])
         visible = spatial_figure(**anchor_args, width=480, height=460, font_size=14, spacing="narrow")

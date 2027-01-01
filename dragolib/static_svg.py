@@ -579,6 +579,15 @@ def _reserve_plot_space(fig: Figure, theme: dict, w: int, m: dict, font_size: fl
     return pies, parts, legend, show_legend, size
 
 
+def _figure_title(svg, layout, width, top):
+    title = layout.get('title', {}) if isinstance(layout.get('title'), dict) else {'text': layout.get('title', '')}
+    if title.get('text'):
+        x = width * title.get('x', 0.05)
+        anchor = {'center': 'middle', 'right': 'end'}.get(title.get('xanchor'), 'start')
+        svg.text(max(x, 8) if anchor == 'start' else x, top / 2, title['text'], anchor=anchor,
+                 size=title.get('font', {}).get('size', 17))
+
+
 def _svg(fig: Figure, width=None, height=None, *, id_prefix='') -> str:
     lay = fig.layout
     theme = _theme(lay)
@@ -587,12 +596,7 @@ def _svg(fig: Figure, width=None, height=None, *, id_prefix='') -> str:
     m = {**spacing_margin('normal'), **lay.get('margin', {})}
     pies, parts, legend, show_legend, size = _reserve_plot_space(fig, theme, w, m, svg.size)
     box = (m['l'], m['t'], w - m['l'] - m['r'], h - m['t'] - m['b'])
-    title = lay.get('title', {}) if isinstance(lay.get('title'), dict) else {'text': lay.get('title', '')}
-    if title.get('text'):
-        x = w * title.get('x', 0.05)
-        anchor = {'center': 'middle', 'right': 'end'}.get(title.get('xanchor'), 'start')
-        svg.text(max(x, 8) if anchor == 'start' else x, m['t'] / 2, title['text'], anchor=anchor,
-                 size=title.get('font', {}).get('size', 17))
+    _figure_title(svg, lay, w, m['t'])
     if pies:
         _pie(svg, pies[0], box, parts)
         for note in lay.get('annotations', []):
@@ -963,15 +967,8 @@ def _require_native_room(fig, w, h, side, legend, show_legend, legend_size, *, c
     if w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:
         raise ValueError('figure dimensions leave insufficient room for data and labels')
     layout = fig.layout
-    title = layout.get('title', {})
-    title = title if isinstance(title, dict) else {'text': title}
-    if title.get('text'):
-        x = w * title.get('x', 0.05)
-        anchor = title.get('xanchor')
-        width = _text_width(title['text'], title.get('font', {}).get('size', 17))
-        left = x-width if anchor == 'right' else x-width/2 if anchor == 'center' else max(x, 8)
-        if left < 0 or left+width > w:
-            raise ValueError('figure dimensions leave insufficient room for data and labels')
+    _figure_title(_NativeTextBounds(w, h, layout.get('font', {}).get('size', 12)),
+                  layout, w, side['t'])
     box = (side['l'], side['t'], w-side['l']-side['r'], h-side['t']-side['b'])
     if show_legend:
         placed = _legend_placements(layout.get('legend', {}), legend, box, h, legend_size)
@@ -1111,7 +1108,11 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
     title = title if isinstance(title, dict) else {'text': title}
     if title.get('text'):
         title_size = title.get('font', {}).get('size', 17)
-        chosen['t'] = max(chosen['t'], math.ceil(title_size * (1 + 1.3 * (len(_lines(title['text'])) - 1)) + 16))
+        lines = len(_lines(title['text'])) - 1
+        title_height = title_size * (1 + 1.3 * lines) + 16
+        if require_plot_area:
+            title_height = max(title_height, title_size * (1.5 + 1.3 * lines) + 8)
+        chosen['t'] = max(chosen['t'], math.ceil(title_height))
     # The renderer adds these actual legend/colorbar reserves, so do not
     # bake them into Plotly's margin twice. Account for a colorbar title
     # that extends to the right of its scale.

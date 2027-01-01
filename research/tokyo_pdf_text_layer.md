@@ -1961,3 +1961,26 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-care-renovation-reimbursement-completion-report,練馬区 介護保険住宅改修工事完了報告書（償還払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/202204kannryouhoukokusyo.pdf",23295dbb36dd410bcf9a51bc20fa4c87322773203f37169cac1d483cf47b377d,78952,1,293,55,5,0,0,105393,6662,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
   nerima-care-renovation-reimbursement-claim,練馬区 介護保険住宅改修費請求書（償還払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhi.files/202301seikyuusyo.pdf",b149fc92fc284dc948b69b5808941a2376db2f9172b8d59e8e767a7989fe016d,61082,1,497,49,35,0,0,171810,15979,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 09:15 JST 巡回 — 練馬区 介護保険住宅改修費（受領委任払い）
+
+練馬区公式「介護保険住宅改修費支給（受領委任払い）」（2027年1月1日更新）の現行PDFリンクから、事前承認申請書、住宅改修承諾書、支給申請書、工事完了報告書、請求書の5原本を再取得した。2027年1月の受領委任払い用の現行様式として確認し、前回の償還払いとは区別する。08:15巡回で5原本の全頁を日本語表示付きで目視し、いずれも未記入用と確認した。09:15巡回の原本SHA256はその5件と完全一致し、申請書2件の保険者番号は様式固定の印字であり個人欄は空白、請求書の口座欄等も未記入。承諾書は償還払い案内の既登録原本と同題だが、現行公式案内の別URL・別SHAである（同一制度の別原本）。案内文・記入例・理由書は今回の対象から除いた。
+
+原PDF 57,552 B（5頁）、抽出文字3,421、スパン383、get_drawings辞書742、rawdict画像ブロック925、置換文字0。ページ寸法・回転、文字ブロックおよびネイティブ描画辞書をメモリ内で型付きJSON互換構造に正規化（浮動小数点は厳密なhex文字列、tupleとPyMuPDF型を区別）し、Aoi固定Ironmate TOON 2,859,518 B → zlib9 98,823 B、5/5で正規化構造のJSONバイト・TOON再生成バイト・圧縮復元が完全一致。今回の型付き正規化による測定であり、原PDFの圧縮率や画像・OCR再現を示さない。画像ブロックと描画辞書の数は意味上の図形や枠線数ではない。全必須項目・選択肢の完全性、原字形・印刷再現、提出適否は未検証。既登録370原本のID・URL・SHA256との重複なし、累計375原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）の転載・複製制限とリンク元URL連絡の記載を再確認した。連絡未実施につき参照登録に限り、原PDF、全文、座標、画像、フォント、個人情報は保存・再配布せず、出典識別子・ハッシュ・集計値だけ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T09:19:12+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.html"
+source_title: 練馬区 介護保険住宅改修費支給（受領委任払い）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-renovation-delegated-preapproval,練馬区 介護保険 居宅介護（介護予防）住宅改修費事前承認申請書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701jyuryouininjizenpdf.pdf",8f4f6dc6e58d602c3c7c904ff7cae2d589d396095f0b5d83bc2e060affe323a8,18924,1,977,97,278,292,0,866839,29516,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-delegated-owner-consent,練馬区 住宅改修承諾書（受領委任払い案内の現行版）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701syoudakusyoPDF.pdf",e28405256848c7ba8413476fb1adc1dc8991b8e3d1e3ddc70d1afb29d841a50e,4657,1,504,31,10,0,0,301426,10234,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-delegated-application,練馬区 介護保険 居宅介護（介護予防）住宅改修費支給申請書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701jyuryouininjigopdf.pdf",1232b9c944ff9c38617fce3604edf3718620c0bbf4f0e3e6776723b2d5fc2339,17577,1,1055,111,316,283,0,956763,32479,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-delegated-completion-report,練馬区 住宅改修工事完了報告書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701koujikannryouhoukokusyopdf.pdf",f23f1988adc9d481e763fac17497d4c9e24ef0d6757f0f1426de3ea6d5cc59a4,4671,1,362,68,8,0,0,257561,9548,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+  nerima-care-renovation-delegated-claim,練馬区 介護保険住宅改修費請求書（受領委任払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701seikyuusyopdf.pdf",1a67600a80ff2fe3727671801f407fbdbffbd916ea56245e2881d1ae93100b43,11723,1,523,76,130,350,0,476929,17046,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
+```

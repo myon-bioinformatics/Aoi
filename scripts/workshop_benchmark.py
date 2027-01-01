@@ -269,12 +269,37 @@ def precision_conditions(runtime=None, all_precisions=False):
     return conditions
 
 
+def evidence_conditions(runtime, n_ctx=1024):
+    """Opt-in runtime-evidence matrix for #740: NLI combined vs LLM alone.
+
+    Unlike precision_conditions these follow the PSWB guard's own admission
+    (explicit lite with no memory hint included); they are evidence runs,
+    never precision comparisons. Whether lite is specified lives in runtime.
+    """
+    if not runtime:
+        raise ValueError("evidence conditions require a runtime")
+    return [dict(dtype="q8", source="community", runtime=runtime, nCtx=n_ctx,
+                 evidenceOnly=True, nli=nli) for nli in (True, False)]
+
+
+def select_conditions(runtime=None, all_precisions=False, evidence_only=False):
+    """CLI condition selection: evidence matrix only on explicit opt-in."""
+    if evidence_only:
+        if all_precisions:
+            raise ValueError("--evidence-only cannot combine with --all-precisions")
+        return evidence_conditions(runtime)
+    return precision_conditions(runtime, all_precisions)
+
+
 def precision_summary(rows, cases, metrics):
     """Pair identical case/hypothesis IDs; never convert absent scores to zero."""
+    # Runtime evidence is not an accuracy comparison, including NLI-free rows.
+    rows = [r for r in rows if not r.get("evidenceOnly", False)]
     expected = {c["id"]: c["gold"] for c in cases}
     indexed = {}
     for row in rows:
-        key = (row["rep"], row["dtype"], row["source"], row["nCtx"])
+        key = (row["rep"], row["dtype"], row["source"], row["nCtx"],
+               row.get("nli", True), row.get("evidenceOnly", False))
         if key in indexed:
             raise ValueError("duplicate precision condition")
         scores = {}
@@ -290,8 +315,11 @@ def precision_summary(rows, cases, metrics):
                 raise ValueError("missing precision case")
         indexed[key] = scores
     result = {}
-    for ctx in dict.fromkeys(r["nCtx"] for r in rows):
-        for dtype, source in dict.fromkeys((r["dtype"], r["source"]) for r in rows if r["nCtx"] == ctx):
+    groups = dict.fromkeys((r["nCtx"], r.get("nli", True), r.get("evidenceOnly", False)) for r in rows)
+    for ctx, nli, evidence_only in groups:
+        for dtype, source in dict.fromkeys((r["dtype"], r["source"]) for r in rows
+                                           if (r["nCtx"], r.get("nli", True),
+                                               r.get("evidenceOnly", False)) == (ctx, nli, evidence_only)):
             if (dtype, source) == ("fp32", "original"):
                 continue
             for ref_source in ("original", "community"):
@@ -299,8 +327,8 @@ def precision_summary(rows, cases, metrics):
                     continue
                 paired, deltas = [], []
                 for rep in sorted({r["rep"] for r in rows}):
-                    a = indexed.get((rep, "fp32", ref_source, ctx), {})
-                    b = indexed.get((rep, dtype, source, ctx), {})
+                    a = indexed.get((rep, "fp32", ref_source, ctx, nli, evidence_only), {})
+                    b = indexed.get((rep, dtype, source, ctx, nli, evidence_only), {})
                     for cid, gold in expected.items():
                         for h, label in gold.items():
                             x, y = a.get(cid, {}).get(h), b.get(cid, {}).get(h)
@@ -308,7 +336,8 @@ def precision_summary(rows, cases, metrics):
                                            None if y is None else int((y >= .5) == bool(label))))
                             if x is not None and y is not None:
                                 deltas.append(abs(x-y))
-                result[f"{ctx}/{ref_source}:fp32/{source}:{dtype}"] = {
+                suffix = "" if (nli, evidence_only) == (True, False) else f"/nli={nli}/evidence={evidence_only}"
+                result[f"{ctx}/{ref_source}:fp32/{source}:{dtype}{suffix}"] = {
                     "paired_accuracy": metrics.paired_sample_summary(paired),
                     "paired_scores": len(deltas), "max_absolute_score_delta": max(deltas, default=None)}
     return result
@@ -473,7 +502,10 @@ def compare_precisions(root, btk, cases, conditions, repeat, executable, no_sand
                                                executable=executable, no_sandbox=no_sandbox)["value"],
                         yourself.process_rss_snapshot)
                     value["rss_observation"] = rss
-                    if any(value[k] != condition[k] for k in ("dtype", "source", "nCtx")):
+                    if (any(k not in value or value[k] != condition[k] for k in ("dtype", "source", "nCtx"))
+                            or any(value.get(k, default) is not condition.get(k, default)
+                                   or (condition.get("evidenceOnly", False) and k not in value)
+                                   for k, default in (("nli", True), ("evidenceOnly", False)))):
                         raise ValueError("precision condition mismatch")
                 except Exception as exc:
                     value = {**condition, "status": "failed", "rows": [], "error": str(exc),
@@ -493,6 +525,7 @@ def main():
     p.add_argument('--run-model',action='store_true',help='opt in to real model download and browser inference')
     p.add_argument('--compare-precision',action='store_true',help='compare fp32/q8 on the same existing labeled pairs')
     p.add_argument('--all-precisions',action='store_true',help='also try fixed community fp16/uint8/q4/bnb4/q4f16, NLI only')
+    p.add_argument('--evidence-only',action='store_true',help='opt in to the #740 runtime-evidence matrix (NLI combined and LLM alone) instead of the precision matrix; requires --compare-precision and --runtime-json')
     p.add_argument('--runtime-json',type=Path,help='explicit PSWB runtime JSON (wllama, model, optional lite); joint contexts 1024/2048')
     p.add_argument('--makimono',type=Path,help='existing MAKIMONO checkout (read-only plan)')
     p.add_argument('--makimono-assets',type=Path,help='existing MAKIMONO receipt directory, no fetch')
@@ -502,6 +535,8 @@ def main():
     a=p.parse_args()
     if a.repeat<=0: p.error('--repeat must be positive')
     if (a.runtime_json or a.all_precisions) and not a.compare_precision: p.error('--runtime-json requires --compare-precision')
+    if a.evidence_only and not (a.compare_precision and a.runtime_json): p.error('--evidence-only requires --compare-precision and --runtime-json')
+    if a.evidence_only and a.all_precisions: p.error('--evidence-only cannot combine with --all-precisions')
     if a.compare_precision and (a.verify_instrumentation or a.shared_browser):
         p.error('precision comparison uses original modules and independent browser profiles')
     if a.verify_instrumentation and not a.run_model: p.error('--verify-instrumentation requires --run-model')
@@ -513,21 +548,22 @@ def main():
     from sakalib import metrics
     yourself=load(aoi/'vendor/yourself.py','bench_yourself')
     cases,spell=prepare(buff)
-    pswb=load(roots['pswb']/'pysaiyanweboo.py','bench_pswb')
+    sys.path.insert(0,str(roots['pswb']))
+    from pswlib import sources as pswb_sources
     btk=load(roots['btk']/'btk.py','bench_btk') if a.run_model else None
     result={'schema':'workshop-benchmark/1','sources':{k:git_id(v) for k,v in roots.items()},'environment':yourself.collect(),'spell':spell,'model_status':'not_measured','threshold':.5,'rows':[],'sessions':[]}
     with tempfile.TemporaryDirectory(prefix='buff-bench-') as tmp:
-        root=Path(tmp); pswb.write_js(root)
+        root=Path(tmp); pswb_sources.write_js(root)
         if a.compare_precision:
             runtime = json.loads(a.runtime_json.read_text()) if a.runtime_json else None
             if a.runtime_json and (not isinstance(runtime, dict) or not all(
                 isinstance(runtime.get(k), str) and runtime[k] for k in ('wllama','model'))):
                 p.error('runtime JSON needs wllama and model')
-            conditions = precision_conditions(runtime, a.all_precisions)
-            result.update(schema='workshop-precision/1', source_modules={
+            conditions = select_conditions(runtime, a.all_precisions, a.evidence_only)
+            result.update(schema='workshop-runtime-evidence/1' if a.evidence_only else 'workshop-precision/1', source_modules={
                 name: sha((root/'js'/name).read_bytes()) for name in ('nli-judge.js','local-model.js','async-task.js')},
                 runtime=runtime, runtime_sha256=sha(a.runtime_json.read_bytes()) if a.runtime_json else None,
-                accuracy_scope='existing fictional workshop gold labels; threshold 0.5',
+                accuracy_scope='not compared (runtime evidence only)' if a.evidence_only else 'existing fictional workshop gold labels; threshold 0.5',
                 memory_scope='page JS heap plus sampled sum RSS of isolated benchmark descendants; exact total physical peak not measured',
                 runner_sha256=sha(Path(__file__).with_name('workshop_benchmark_runner.mjs').read_bytes()))
             result['rows'] = compare_precisions(root,btk,cases,conditions,a.repeat,a.chromium,a.no_sandbox,yourself) if a.run_model else [

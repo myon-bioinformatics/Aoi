@@ -130,12 +130,64 @@ class TestPrecisionComparison(unittest.TestCase):
         for r in rows:
             if r["nCtx"] is None and r["source"]=="community" and r["dtype"] in ("fp32","q8"):
                 r.update(status="measured",rows=[{"id":"case","scores":{"a":.9 if r["dtype"]=="fp32" else .4,"b":.1}}])
+        from scripts.workshop_benchmark import evidence_conditions
+        evidence=evidence_conditions({"lite":"lite.gguf"})
+        self.assertEqual([(c["evidenceOnly"],c["nli"]) for c in evidence],[(True,True),(True,False)])
+        self.assertRaises(ValueError,evidence_conditions,None)
+        from scripts.workshop_benchmark import select_conditions
+        self.assertEqual(select_conditions({"lite":"lite.gguf"},evidence_only=True),evidence)
+        self.assertEqual(select_conditions(None),precision_conditions(None))
+        self.assertRaises(ValueError,select_conditions,{"lite":"lite.gguf"},True,True)
+        self.assertRaises(ValueError,select_conditions,None,evidence_only=True)
+        # Evidence rows must not collide with or pair into precision rows.
+        mixed=rows+[dict(c,rep=0,status="not_measured",rows=[]) for c in evidence]
+        self.assertEqual(precision_summary(mixed,cases,metrics), precision_summary(rows,cases,metrics))
         comparison=precision_summary(rows,cases,metrics)["None/community:fp32/community:q8"]
         self.assertEqual(comparison["paired_scores"],2)
         self.assertAlmostEqual(comparison["max_absolute_score_delta"],.5)
         rows[1]["rows"][0]["scores"]["a"]=float("nan")
         with self.assertRaises(ValueError):
             precision_summary(rows,cases,metrics)
+
+    def test_runtime_evidence_cli_validation(self):
+        import sys
+        script=Path(__file__).resolve().parents[1]/"scripts"/"workshop_benchmark.py"
+        base=[sys.executable,str(script),"--aoi","unused","--pswb","unused","--btk","unused","--out","unused"]
+        for options in (["--evidence-only"], ["--compare-precision","--evidence-only"],
+                        ["--compare-precision","--evidence-only","--runtime-json","unused","--all-precisions"]):
+            result=subprocess.run(base+options,capture_output=True,text=True)
+            self.assertEqual(result.returncode,2)
+            self.assertIn("error:",result.stderr)
+
+    def test_runtime_evidence_cli_dry_run(self):
+        import sys
+        from scripts import workshop_buff
+        aoi=Path(workshop_buff.__file__).resolve().parents[1]
+        script=Path(__file__).resolve().parents[1]/"scripts"/"workshop_benchmark.py"
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            subprocess.run(["git","init","-q",str(root)],check=True)
+            subprocess.run(["git","-C",str(root),"-c","user.name=Fixture","-c","user.email=fixture@example.invalid",
+                            "commit","--allow-empty","-qm","fixture"],check=True)
+            (root/"pswlib").mkdir()
+            (root/"pswlib/__init__.py").write_text("")
+            (root/"pswlib/sources.py").write_text(
+                "def write_js(root):\n"
+                "    (root / 'js').mkdir()\n"
+                "    for name in ('nli-judge.js', 'local-model.js', 'async-task.js'):\n"
+                "        (root / 'js' / name).write_text('// fixture')\n")
+            runtime=root/"runtime.json"; out=root/"out.json"
+            runtime.write_text(json.dumps({"wllama":"https://invalid.example/runtime/",
+                                          "model":"https://invalid.example/full.gguf",
+                                          "lite":"https://invalid.example/lite.gguf"}))
+            subprocess.run([sys.executable,str(script),"--aoi",str(aoi),"--pswb",str(root),"--btk",str(root),
+                            "--compare-precision","--evidence-only","--runtime-json",str(runtime),"--repeat","1","--out",str(out)],check=True)
+            result=json.loads(out.read_text())
+            self.assertEqual(result["schema"],"workshop-runtime-evidence/1")
+            self.assertEqual(result["model_status"],"not_measured")
+            self.assertEqual(result["summary"],{})
+            self.assertEqual([(r["status"],r["nli"],r["evidenceOnly"]) for r in result["rows"]],
+                             [("not_measured",True,True),("not_measured",False,True)])
 
     @unittest.skipUnless(shutil.which('node'),'Node not available')
     def test_precision_runner_mock_only(self):
@@ -158,9 +210,10 @@ const mock={
  }},
  makeLocal(runtime,{nCtx,judge}){events.push(["context",nCtx]);
   const gen=async()=>{if(failGenerate)throw Error("first token OOM");return {output:"ok"}};
-  gen.plan=()=>({level,n_ctx:nCtx});
-  gen.warm=async(_messages,show)=>{events.push("llm warm");show("initializing");if(failWarm)throw Error("WASM compile failed");await judge.warm()};
-  gen.unload=async(target="all")=>{events.push(target);if(target!=="llm")judge.close()};
+  gen.plan=()=>({level,n_ctx:nCtx,
+   model:level==="full"?(runtime.model??"full.gguf"):(runtime.lite??null)});
+  gen.warm=async(_messages,show)=>{events.push("llm warm");show("initializing");if(failWarm)throw Error("WASM compile failed");await judge?.warm()};
+  gen.unload=async(target="all")=>{events.push(target);if(target!=="llm")judge?.close()};
   return gen;
  }
 };
@@ -221,8 +274,79 @@ assert.deepEqual(inferenceFailure.runtime_evidence.stages.map(s=>[s.stage,s.stat
  ["first_inference","failed"]]);
 assert.match(inferenceFailure.runtime_evidence.stages.at(-1).error,/first token OOM/);
 assert.equal(inferenceFailure.first_inference_output_chars,null);
+// Evidence runs follow guard admission: hint-missing explicit lite (level
+// "none") and lean proceed; no admitted model stays blocked before download.
+level="none";failGenerate=false;events.length=0;
+const liteEvidence=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{lite:"lite.gguf"},nCtx:1024,evidenceOnly:true},cases,mock);
+assert.equal(liteEvidence.status,"measured");
+assert.equal(liteEvidence.runtime_evidence.evidence_only,true);
+assert.equal(liteEvidence.runtime_evidence.admitted_model,"lite.gguf");
+assert.equal(liteEvidence.evidenceOnly,true);assert.equal(liteEvidence.nli,true);
+assert.equal(liteEvidence.runtime_evidence.nli_combined,true);
+level="lean";
+const leanEvidence=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{lite:"lite.gguf"},nCtx:1024,evidenceOnly:true},cases,mock);
+assert.equal(leanEvidence.status,"measured");
+level="none";events.length=0;
+const refused=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{},nCtx:1024,evidenceOnly:true},cases,mock);
+assert.equal(refused.status,"blocked");
+assert.equal(refused.runtime_evidence.admitted_model,null);
+assert.deepEqual(refused.runtime_evidence.stages,
+ [{stage:"memory_guard",status:"blocked",error:"actual browser guard admitted no model"}]);
+assert.deepEqual(events,[["q8","community"],["context",1024]]);
+// NLI-free evidence: no judge is created and its stages record as skipped.
+level="none";events.length=0;
+const llmOnly=await comparePrecision(
+ {dtype:"q8",source:"community",runtime:{lite:"lite.gguf"},nCtx:1024,evidenceOnly:true,nli:false},cases,mock);
+assert.equal(llmOnly.status,"measured");
+assert.equal(llmOnly.runtime_evidence.nli_combined,false);
+assert.equal(llmOnly.evidenceOnly,true);assert.equal(llmOnly.nli,false);
+assert.deepEqual(llmOnly.rows,[]);
+assert.equal(llmOnly.first_inference_output_chars,2);
+assert.deepEqual(llmOnly.runtime_evidence.stages.map(s=>[s.stage,s.status]),[
+ ["memory_guard","ok"],["llm_warm","ok"],["judge_warm","skipped"],["judge_score","skipped"],
+ ["first_inference","ok"],["selective_release","skipped"]]);
+assert.deepEqual(events,[["context",1024],"llm warm","all"]);
+assert.equal(Object.hasOwn(row,"evidenceOnly"),false); // legacy shape
+assert.equal(Object.hasOwn(row,"nli"),false);
+console.log(JSON.stringify([liteEvidence,llmOnly]));
 """)
-            subprocess.run(['node',str(root/'test.mjs')],check=True)
+            # Run the actual JS and then the existing Python driver with its actual
+            # responses (offline CDP boundary, no browser/model/network startup).
+            from contextlib import nullcontext
+            from types import SimpleNamespace
+            from scripts.workshop_benchmark import compare_precisions, evidence_conditions, precision_summary
+            from sakalib import metrics
+            proc=subprocess.run(['node',str(root/'test.mjs')],check=True,capture_output=True,text=True)
+            evidence=json.loads(proc.stdout)
+            conditions=evidence_conditions({"lite":"lite.gguf"})
+            self.assertEqual([(r["nli"],r["evidenceOnly"]) for r in evidence],[(True,True),(False,True)])
+            cases=[{"id":"one","premise":"q","gold":{"a":1},"plans":{"100":{"hypotheses":{"a":"h"}}}}]
+            host=SimpleNamespace(process_rss_snapshot=lambda:{"complete":False})
+            def chrome_eval(_url,code,**_kwargs):
+                return {"value":dict(evidence[1 if '"nli": false' in code else 0])}
+            btk=SimpleNamespace(serve_static=lambda _root:nullcontext("http://unused.invalid"),chrome_eval=chrome_eval)
+            received=compare_precisions(root,btk,cases,conditions,1,None,False,host)
+            self.assertEqual({(r["nli"],r["evidenceOnly"],r["status"]) for r in received},
+                             {(True,True,"measured"),(False,True,"measured")})
+            self.assertEqual(precision_summary(received,cases,metrics),{})
+            # A mislabeled response is a failed observation, not a mislabeled measurement.
+            btk.chrome_eval=lambda *args,**kwargs:{"value":dict(evidence[0],nli=False)}
+            invalid=compare_precisions(root,btk,cases,conditions[:1],1,None,False,host)
+            self.assertEqual([(r["status"],r["nli"],r["evidenceOnly"]) for r in invalid],[("failed",True,True)])
+            self.assertIn("condition mismatch",invalid[0]["error"])
+            for field in ("dtype", "source", "nCtx", "evidenceOnly", "nli"):
+                def incomplete(*args, **kwargs):
+                    value=dict(evidence[0]); value.pop(field)
+                    return {"value":value}
+                btk.chrome_eval=incomplete
+                invalid=compare_precisions(root,btk,cases,conditions[:1],1,None,False,host)
+                self.assertEqual(invalid[0]["status"],"failed",field)
+            btk.chrome_eval=lambda *args,**kwargs:{"value":dict(evidence[0],nli=1)}
+            self.assertEqual(compare_precisions(root,btk,cases,conditions[:1],1,None,False,host)[0]["status"],"failed")
+
 
 
 

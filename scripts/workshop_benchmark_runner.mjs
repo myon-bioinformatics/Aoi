@@ -71,19 +71,24 @@ export async function runGroups() {
 // Opt-in precision comparison uses the unmodified generated PSWB modules.
 // The browser observes its own guard; never simulate extra memory for real weights.
 export async function comparePrecision(condition, cases, {makeJudge=createNliJudge, makeLocal=null}={}) {
-    const {dtype, source=dtype==="fp32"?"original":"community", runtime, nCtx}=condition;
+    const {dtype, source=dtype==="fp32"?"original":"community", runtime, nCtx,
+        evidenceOnly=false, nli=true}=condition;
     if(runtime && !makeLocal) makeLocal=(await import('./js/local-model.js')).createLocalModel;
-    const judge=makeJudge({dtype,source});
+    // Evidence runs may isolate the LLM (nli:false): no judge is created at all,
+    // so its stages record as skipped instead of silently combined.
+    const judge=nli?makeJudge({dtype,source}):null;
     let waking, judgeStartupMs=null, llmWarmMs=null;
-    const coordinated={
+    const coordinated=judge?{
         warm(){return waking??=(async()=>{
             const begin=performance.now();await judge.warm();judgeStartupMs=performance.now()-begin;
         })()},
         close(){judge.close();waking=null}
-    };
+    }:null;
     const generate=runtime?makeLocal(runtime,{nCtx,judge:coordinated}):null;
     const plan=generate?.plan()??null;
-    const out={dtype,source,nCtx:nCtx??null,plan,status:'not_measured',rows:[],judge_startup_ms:null,
+    const out={dtype,source,nCtx:nCtx??null,plan,
+        ...(evidenceOnly||!nli?{evidenceOnly:!!evidenceOnly,nli:!!nli}:{}),
+        status:'not_measured',rows:[],judge_startup_ms:null,
         llm_warm_ms:null,combined_warm_ms:null,first_inference_output_chars:null,selective_release:null,cache_files:null,
         // JS heap does not include all native/WASM/worker allocations.
         page_js_heap_bytes:{before:null,resident:null,after_llm:null,after_all:null},
@@ -108,7 +113,10 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
             hardware_concurrency:Number.isFinite(nav.hardwareConcurrency)?nav.hardwareConcurrency:null
         },
         lite_specified:typeof runtime?.lite==="string"&&runtime.lite.length>0,
-        nli_combined:true,
+        nli_combined:!!judge,
+        evidence_only:!!evidenceOnly,
+        // The model the PSWB guard actually admitted (null = refused before download).
+        admitted_model:plan?.model??null,
         phase:"memory_guard",last_warm_status:null,stages:[],page_wasm_resources:[],
         page_resource_is_execution_evidence:false
     }:null;
@@ -121,9 +129,16 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         try{const value=await fn();evidence?.stages.push({stage,status:"ok",error:null});return value}
         catch(e){evidence?.stages.push({stage,status:"failed",error:String(e)});throw e}
     };
+    const skipStage=stage=>{evidence?.stages.push({stage,status:"skipped",error:null})};
     const heap=()=>{const n=globalThis.performance?.memory?.usedJSHeapSize;return Number.isFinite(n)&&n>0?n:null};
-    if(generate && plan.level!=='full'){
-        out.status='blocked';out.error='actual browser guard did not admit full model';
+    // Benchmark semantics stay full-only. Evidence runs follow the guard itself:
+    // plan.model is non-null exactly when PSWB admits a model, which includes
+    // explicit lite with no memory hint (level "none") and lean plans. Refusing
+    // those here would make the hint-missing x lite evidence unrecordable.
+    if(generate && (evidenceOnly?!plan.model:plan.level!=='full')){
+        out.status='blocked';
+        out.error=evidenceOnly?'actual browser guard admitted no model'
+            :'actual browser guard did not admit full model';
         evidence.stages.push({stage:"memory_guard",status:"blocked",error:out.error});
         return out;
     }
@@ -149,20 +164,20 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
             // llm_warm covers WASM/Worker/CDN init and GGUF load inside PSWB warm;
             // last_warm_status keeps PSWB's own label for splitting those further.
             await runStage("llm_warm",async()=>{await generate.warm(messages,warmShow);llmWarmMs=performance.now()-begin});
-            await runStage("judge_warm",async()=>{
+            if(judge)await runStage("judge_warm",async()=>{
                 if(!waking)throw Error('coordinated judge did not start');
                 await waking;
-            });
+            });else skipStage("judge_warm");
             out.combined_warm_ms=performance.now()-begin;
-        } else await coordinated.warm();
+        } else if(coordinated)await coordinated.warm();
         out.judge_startup_ms=judgeStartupMs;out.llm_warm_ms=llmWarmMs;
         out.page_js_heap_bytes.resident=heap();
-        await runStage("judge_score",async()=>{
+        if(judge)await runStage("judge_score",async()=>{
             for(const c of cases){
                 const start=performance.now(), scores=await judge.score(c.premise,c.hypotheses);
                 out.rows.push({id:c.id,scores,score_ms:performance.now()-start});
             }
-        });
+        });else skipStage("judge_score");
         if(generate){
             // First LLM inference as its own stage (output length only, not content),
             // before the selective-release dance generates again.
@@ -173,7 +188,8 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
             });
             // Release NLI only first; LLM can still answer. Explicitly warm NLI again,
             // then release only the LLM and check the same judge still answers.
-            await runStage("selective_release",async()=>{
+            if(!judge)skipStage("selective_release");
+            else await runStage("selective_release",async()=>{
                 const startCount=nliStarts, stopCount=nliStops;
                 await generate.unload('nli');
                 const {output}=await generate(messages,show,8);
@@ -193,7 +209,7 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         out.status='measured';
     } catch(e){out.error=String(e);out.status='failed'}
     finally{
-        try {if(generate)await generate.unload();else coordinated.close()}
+        try {if(generate)await generate.unload();else coordinated?.close()}
         catch(e){out.cleanup_error=String(e);out.status='failed'}
         out.page_js_heap_bytes.after_all=heap();
         out.nli_worker_starts=typeof originalWorker==="function"?nliStarts:null;

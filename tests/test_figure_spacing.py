@@ -126,6 +126,9 @@ class FigureSpacingTests(unittest.TestCase):
                 self.assertEqual(spec["data"], ordinary["data"])
                 self.assertEqual(spec["layout"]["yaxis"]["scaleanchor"], "x")
                 self.assertEqual(spec["layout"]["yaxis"]["scaleratio"], 1)
+                self.assertEqual(spec["layout"]["legend"]["yref"], "container")
+                self.assertEqual(spec["layout"]["legend"]["y"], 0)
+                self.assertEqual(spec["layout"]["legend"]["yanchor"], "bottom")
                 root = ET.fromstring(figure_svg(spec))
                 self.assertEqual(root.get("viewBox"), f"0 0 {width} {height}")
                 self.assertTrue(all(float(n.get("font-size")) == size for n in root.iter()
@@ -138,6 +141,7 @@ class FigureSpacingTests(unittest.TestCase):
         explicit = spatial_figure(**args, width=320, height=420, font_size=14,
                                   margin=margin, spacing="narrow")
         self.assertEqual(explicit["layout"]["margin"], margin)
+        self.assertEqual(explicit["layout"]["legend"], ordinary["layout"]["legend"])
         self.assertEqual(explicit["data"], ordinary["data"])
         for invalid in (dict(width=True), dict(width=239), dict(height=4097),
                         dict(font_size=7), dict(font_size=49), dict(spacing=None),

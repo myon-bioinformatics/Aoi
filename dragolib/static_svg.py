@@ -638,7 +638,12 @@ def _legend_placements(spec, items, box, h, size):
     if spec.get('orientation') == 'h':  # entries side by side from the plot's left, as Plotly lays a horizontal legend
         rows = _legend_rows(items, pw, size)
         lx = x0 + spec.get('x', 0) * pw
-        ly = h - len(rows) * row - 4 if spec.get('y', -0.1) < 0 else y0 + (1 - spec['y']) * ph - len(rows) * row
+        # Explicit native horizontal legends may use the Plotly container's
+        # bottom anchor; their rows have already been reserved in margin.b.
+        at_bottom = (spec.get('y', -0.1) < 0 or
+                     (spec.get('yref') == 'container' and spec.get('y') == 0 and
+                      spec.get('yanchor') == 'bottom'))
+        ly = h - len(rows) * row - 4 if at_bottom else y0 + (1 - spec['y']) * ph - len(rows) * row
         return [(lx + dx, ly + row * (k + 0.5), trace) for k, line in enumerate(rows) for dx, trace in line]
     width = max(_text_width(t['name'], size) for t in items) + 36
     lx = x0 + spec.get('x', 1.02) * pw
@@ -1058,6 +1063,21 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
     side = dict(chosen)
     _, _, legend, show_legend, legend_size = _reserve_plot_space(
         fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
+    legend_spec = layout.get('legend', {})
+    if (require_plot_area and cartesian and show_legend and legend_spec.get('orientation') == 'h'
+            and not any(key in legend_spec for key in ('x', 'xanchor', 'y', 'yanchor', 'yref'))
+            and any(ref.startswith('x') and _title(axis.spec) and axis.spec.get('side') != 'top'
+                    for ref, axis in axes.items())):
+        # Plotly's default paper-relative y=-0.1 can move a legend over an
+        # x-axis title on short plots. Reserve the same measured rows in the
+        # shared margin and anchor to the container, not the shrinking plot.
+        # The renderer no longer adds these rows a second time (y is zero).
+        chosen['b'] += _legend_bottom_margin(legend, w-side['l']-side['r'], legend_size) + 8
+        legend_spec.update(y=0, yref='container', yanchor='bottom')
+        fig = Figure(out)
+        side = dict(chosen)
+        _, _, legend, show_legend, legend_size = _reserve_plot_space(
+            fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
     if require_plot_area:
         native_axes = _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
     elif w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:

@@ -77,6 +77,10 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 /* 🧮 | 🌡️ one row of 8px steps; ⚙️ the settings take the full width under it */
 [data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}
 [data-simplex-workspace]>*{min-width:0;margin-block:0}
+[data-simplex-workspace][data-table-view=heatmap]{grid-template-columns:minmax(0,1fr)}
+[data-simplex-workspace][data-table-view=heatmap] #table-details{display:none!important}
+[data-simplex-workspace][data-table-view=raw] :is(#stats,#legend,#cell-info,.hm-view-scroll){display:none!important}
+#table-page-view{max-width:100%;margin:4px 0 8px}
 [data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}
 /* 🎯 the picked cell's tag stands as tall as the 🎨 🧽 buttons beside it */
 #paint-target{box-sizing:border-box;min-height:48px;display:inline-flex;align-items:center;padding:8px}
@@ -91,7 +95,8 @@ main:has(#export-axes:checked) #legend{display:none!important}   /* 🏷️ one 
 
 
 # 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
-MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts",)),
+MODULES = (("ui.js", ("copyText", "bindTheme", "keeper", "once")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts",)),
+           ("pager.js", ("pagerIndex",)),
            ("theme.js", ("contrast",)), ("async-task.js", ("pythonRoom",)),
            ("imagestudio.js", ("heatmapColor", "matrix", "textLayout", "textFont")))
 
@@ -112,6 +117,15 @@ PAGE = r"""<!doctype html>
   </div>
   __THEME_SWITCH__
 </header>
+<div id="table-tabs" class="ui-artifact-tabs" data-ui-artifact-tabs>
+  <div class="ui-artifact-rail" data-ui-artifact-rail role="group" aria-label="表"></div>
+  <button type="button" data-ui-artifact-add aria-label="表を追加">＋</button>
+</div>
+<label for="table-page-view">表示</label>
+<select id="table-page-view" class="ui-input" data-table-field="page-view">
+  <option value="both">表とヒートマップ</option><option value="raw">表・生データ</option><option value="heatmap">ヒートマップ</option>
+</select>
+<input type="hidden" id="table-pages-draft" data-ui-draft="tables" value="">
 
 <div class="ui-grid" data-simplex-workspace data-ui-design-workspace>
 <details class="ui-panel hm-details" id="table-details" data-ui-design-region="cells" data-ui-design-live open hidden>
@@ -126,7 +140,7 @@ PAGE = r"""<!doctype html>
     <button type="button" class="ui-button" id="del-col" title="🎯 のセルの列を消す" disabled>➖ 列</button>
   </div>
   <div class="ui-studio-row hm-actions" role="group" aria-label="🎨 セルの塗り（値の配色とは別）">
-    <input type="hidden" id="cell-paint-draft" data-ui-draft="cell-paint" value="null">
+    <input type="hidden" id="cell-paint-draft" data-table-field="cell-paint" value="null">
     <input class="ui-input" id="paint-color" type="color" value="#ffcc00" aria-label="🎨 塗る色">
     <button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>
     <button type="button" class="ui-button" id="unpaint-cell" disabled>🧽 消す</button>
@@ -136,7 +150,7 @@ PAGE = r"""<!doctype html>
 </details>
 <section class="ui-panel" aria-labelledby="preview-heading" data-ui-design-region="preview" data-ui-design-live>
   <h2 id="preview-heading">__PREVIEW__</h2>
-  <input type="hidden" id="table-appearance-draft" data-ui-draft="table-appearance" value="{}">
+  <input type="hidden" id="table-appearance-draft" data-table-field="table-appearance" value="{}">
   __TABLE_INSPECTOR__
   <p role="status" id="status" class="hm-status" aria-live="polite"></p>
   __STATS__
@@ -164,7 +178,7 @@ PAGE = r"""<!doctype html>
     <div class="ui-grid hm-grid">
       <div>
         <label for="palette">配色パレット</label>
-        <select class="ui-input" id="palette" data-ui-draft="colours">
+        <select class="ui-input" id="palette" data-table-field="colours">
           <option value="white">白（値で色分けしない）</option>
           <option value="viridis">Viridis 風</option>
           <option value="cividis">Cividis 風（色覚多様性配慮）</option>
@@ -177,24 +191,24 @@ PAGE = r"""<!doctype html>
         <label for="steps">色の段階（0 は連続、2〜256）</label>
         <div class="hm-range-row">
           <input id="steps-range" type="range" min="0" max="256" value="0" aria-label="色の段階スライダー">
-          <input class="ui-input" id="steps" data-ui-draft="steps" type="number" min="0" max="256" value="0" style="width:5.5rem">
+          <input class="ui-input" id="steps" data-table-field="steps" type="number" min="0" max="256" value="0" style="width:5.5rem">
         </div>
       </div>
       <div>
         <label for="zmin">色の下限（空欄は自動）</label>
-        <input class="ui-input" id="zmin" data-ui-draft="zmin" type="number" step="any" placeholder="自動">
+        <input class="ui-input" id="zmin" data-table-field="zmin" type="number" step="any" placeholder="自動">
       </div>
       <div>
         <label for="zmax">色の上限（空欄は自動）</label>
-        <input class="ui-input" id="zmax" data-ui-draft="zmax" type="number" step="any" placeholder="自動">
+        <input class="ui-input" id="zmax" data-table-field="zmax" type="number" step="any" placeholder="自動">
       </div>
     </div>
     <div class="ui-studio-row hm-checks">
-      <label><input type="checkbox" id="labels" data-ui-draft="labels" checked> 値を表示</label>
-      <label><input type="checkbox" id="reverse-palette" data-ui-draft="reverse"> 配色を反転</label>
-      <label><input type="checkbox" id="transpose" data-ui-draft="transpose"> 転置（行⇄列）</label>
-      <label><input type="checkbox" id="flip-y" data-ui-draft="flip-y"> 上下反転</label>
-      <label><input type="checkbox" id="export-axes" data-ui-draft="export-axes" checked> 軸ラベル・凡例を表示</label>
+      <label><input type="checkbox" id="labels" data-table-field="labels" checked> 値を表示</label>
+      <label><input type="checkbox" id="reverse-palette" data-table-field="reverse"> 配色を反転</label>
+      <label><input type="checkbox" id="transpose" data-table-field="transpose"> 転置（行⇄列）</label>
+      <label><input type="checkbox" id="flip-y" data-table-field="flip-y"> 上下反転</label>
+      <label><input type="checkbox" id="export-axes" data-table-field="export-axes" checked> 軸ラベル・凡例を表示</label>
     </div>
     <div class="ui-studio-row hm-actions">
       <button class="ui-button hm-primary" type="submit" id="draw-btn">描画</button>
@@ -1023,20 +1037,124 @@ SCRIPT = r"""(() => {
       .map(row => formatDelimitedRecord(row) + "\n").join("");
   }
 
-  // 📝 PySaiyanWeBoo's records.js keeps every [data-ui-draft] field under SCOPE (restored now, saved on input);
-  // a draw also saves what the page itself changed (for example after resetting the draft).
-  const drafts = ui.bindDrafts(document, { scope: "dragowing-heatmap/2" });
+  // One shared records draft owns all table sources; the live fields project
+  // only its selected table. Never persist a second copy of those fields.
+  const scope = "dragowing-heatmap/2", tablesDraft = el("table-pages-draft");
   const appearanceDraft = el("table-appearance-draft"), paintDraft = el("cell-paint-draft");
-  try { tableAppearance = tableAppearancePatch(JSON.parse(appearanceDraft.value)); }
-  catch { tableAppearance = {}; }
-  try { paint = JSON.parse(paintDraft.value); }             // fitted to the sheet on the first draw
-  catch { paint = null; }
-  el("steps-range").value = el("steps").value;
+  const tableFields = [...document.querySelectorAll("[data-table-field]")];
+  const fieldValue = field => field.type === "checkbox" ? (field.checked ? "1" : "") : field.value;
+  const captureFields = () => Object.fromEntries(tableFields.map(field => [field.dataset.tableField, fieldValue(field)]));
+  const defaults = captureFields(), fieldKeys = Object.keys(defaults), maxTables = 32;
+  function applyFields(fields) {
+    for (const field of tableFields) {
+      const value = fields[field.dataset.tableField];
+      if (field.type === "checkbox") field.checked = value === "1";
+      else {
+        if (field.id === "trace-index" && value && ![...field.options].some(option => option.value === value))
+          field.append(new Option(value, value));
+        field.value = value;
+      }
+    }
+    try { tableAppearance = tableAppearancePatch(JSON.parse(appearanceDraft.value)); } catch { tableAppearance = {}; }
+    try { paint = JSON.parse(paintDraft.value); } catch { paint = null; }
+    el("steps-range").value = el("steps").value;
+    applyTableView();
+  }
+  function applyTableView() {
+    const mode = el("table-page-view").value;
+    document.querySelector("[data-simplex-workspace]").dataset.tableView = ["both", "raw", "heatmap"].includes(mode) ? mode : "both";
+  }
+  // The only old-data path is migration from the original single table.
+  const legacy = Object.fromEntries(fieldKeys.map(key => [key, ui.keeper(scope + ":" + key)]));
+  const [readTables] = ui.keeper(scope + ":tables");
+  ui.bindDrafts(document, { scope });
+  const stored = tablesDraft.value;
+  let storedInvalid = false, legacyCleared = false, tablePages = null, deck;
+  function validDeck(value) {
+    if (!value || value.version !== 1 || !Array.isArray(value.items) || !value.items.length || value.items.length > maxTables ||
+        !Number.isSafeInteger(value.next) || value.next < 2 || typeof value.selected !== "string") return false;
+    const seen = new Set();
+    for (const item of value.items) {
+      const match = typeof item?.id === "string" && /^table-([1-9][0-9]*)$/.exec(item.id);
+      if (!match || seen.has(item.id) || Number(match[1]) >= value.next || typeof item.name !== "string" ||
+          !item.fields || typeof item.fields !== "object" || Object.keys(item.fields).length !== fieldKeys.length ||
+          !fieldKeys.every(key => typeof item.fields[key] === "string")) return false;
+      seen.add(item.id);
+    }
+    return seen.has(value.selected);
+  }
+  if (stored) {
+    try { deck = JSON.parse(stored); if (!validDeck(deck)) throw Error("table draft"); }
+    catch { storedInvalid = true; deck = null; }
+  }
+  if (!deck) {
+    const fields = { ...defaults };
+    for (const key of fieldKeys) { const old = legacy[key][0](); if (old !== null) fields[key] = old; }
+    deck = { version: 1, selected: "table-1", next: 2, items: [{ id: "table-1", name: "", fields }] };
+  }
+  const selectedTable = () => deck.items.find(item => item.id === deck.selected);
+  const note = el("draft-note"), defaultNote = note.textContent;
+  applyFields(selectedTable().fields);
   function saveDraft() {
     appearanceDraft.value = JSON.stringify(tableAppearance);
     paintDraft.value = JSON.stringify(paint);
-    for (const field of drafts) field.dispatchEvent(new Event("input"));
+    selectedTable().fields = captureFields();
+    if (storedInvalid) note.textContent = "保存された表構成を読み取れません。元の保存内容は上書きせず、編集内容は端末の一時状態だけに保持します。必要な表は個別に保存してください。";
+    else {
+      const next = JSON.stringify(deck);
+      if (tablesDraft.value !== next || readTables() !== next) {
+        tablesDraft.value = next;
+        tablesDraft.dispatchEvent(new Event("input"));
+      }
+      if (readTables() === next) {
+        if (!legacyCleared) {
+          for (const [, write] of Object.values(legacy)) write(null);
+          legacyCleared = true;
+        }
+        note.textContent = defaultNote;
+      } else note.textContent = "このブラウザに表を保存できません。必要な表を個別に保存してください。";
+    }
+    tablePages?.render();
   }
+  for (const field of tableFields) field.addEventListener("input", saveDraft);
+  el("table-page-view").onchange = () => { applyTableView(); saveDraft(); ui.refreshScroll(); };
+  function activateTable(id) {
+    deck.selected = id;
+    ++importSequence;
+    el("file").value = "";
+    pick = null;
+    sheet = null;
+    applyFields(selectedTable().fields);
+    syncTable();
+    draw();
+  }
+  function selectTable(id) {
+    if (id === deck.selected) return;
+    if (document.activeElement?.matches("[contenteditable]")) document.activeElement.blur();
+    saveDraft();
+    activateTable(id);
+  }
+  function addTable() {
+    if (deck.items.length >= maxTables || !Number.isSafeInteger(deck.next + 1)) return;
+    if (document.activeElement?.matches("[contenteditable]")) document.activeElement.blur();
+    saveDraft();
+    const id = "table-" + deck.next++;
+    deck.items.push({ id, name: "", fields: { ...defaults, source: library.empty, format: "auto" } });
+    activateTable(id);
+  }
+  function closeTable(id) {
+    if (deck.items.length <= 1 || id !== deck.selected || !window.confirm("選んだ表を閉じますか？")) return;
+    const at = deck.items.findIndex(item => item.id === id);
+    deck.items.splice(at, 1);
+    activateTable(deck.items[Math.min(at, deck.items.length - 1)].id);
+  }
+  tablePages = ui.bindArtifactTabs(el("table-tabs"), {
+    read: () => ({ items: deck.items.map(item => {
+      const label = item.name || "表 " + item.id.slice(6);
+      return { id: item.id, label, name: label, ...(deck.items.length > 1 ? { closeLabel: label + "を閉じる" } : {}) };
+    }), selected: deck.selected, canAdd: deck.items.length < maxTables, blocked: excelBusy }),
+    select: selectTable, add: addTable, close: closeTable, wrap: true,
+  });
 
   async function doCopy(text, label) {
     if (!text) return;
@@ -1094,6 +1212,7 @@ SCRIPT = r"""(() => {
       const formulas = raw.flat().filter(isFormula).length, answer = formulas ? answers.get(JSON.stringify(raw)) : {};
       clearOutput(!answer);
       sheet = { parsed, raw };
+      selectedTable().name = sheetNames().name.slice(0, 100);
       paint = cellPaint(paint, raw.length, raw[0].length, false);
       if (pick && (pick[0] >= raw.length || pick[1] >= raw[0].length)) pick = null;
       view = { transpose: el("transpose").checked, flipY: el("flip-y").checked };
@@ -1165,6 +1284,7 @@ SCRIPT = r"""(() => {
       ui.refreshScroll();
     } catch (error) {
       clearOutput();
+      saveDraft();
       setStatus(error.message, true);
     }
   }
@@ -1215,6 +1335,8 @@ SCRIPT = r"""(() => {
     tableAppearance = {};
     paint = pick = null;
     el("heatmap-form").reset();        // HTML's own: every field of the form goes back to what the page was built with
+    el("table-page-view").value = "both";
+    applyTableView();
     draw();
   };
 
@@ -1230,12 +1352,14 @@ SCRIPT = r"""(() => {
   async function excelOperation(work) {
     if (excelBusy) return;
     excelBusy = true;
+    tablePages.render();
     el("file").disabled = el("xlsx-save").disabled = true;
     setStatus("Excel を処理しています…");
     try { await work(); }
     catch (error) { setStatus(error.message, true); }
     finally {
       excelBusy = false;
+      tablePages.render();
       el("file").disabled = false;
       el("xlsx-save").disabled = !lastState;
     }
@@ -1420,7 +1544,7 @@ def page(title: str = "🌡️ ヒートマップ", cells: str = "🧮 セル（
     A host names it: its title and headings, the ``palette`` and the 📚 table (``first``: empty, formulas, kuku) it opens with and
     既定に戻す returns to; not ``alone``, it has the host's theme picker and its settings folded."""
     css = bundleslib.bundle_css(theme="modern", extra_css="".join(sourceslib.css_source(name) for name in (
-        "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css")) + HEATMAP_CSS
+        "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css", "artifact-tabs.css")) + HEATMAP_CSS
         + element_appearance_controls_css(host_selector='[data-studio-inspector="table-studio"]'))
     appearance = element_appearance_controls_html(
         scope="table-studio", object_label="表", elements=({"id": "table", "label": "表"},),
@@ -1429,11 +1553,11 @@ def page(title: str = "🌡️ ヒートマップ", cells: str = "🧮 セル（
     )
     matrix_input = """<div data-table-source>
     <label for="source">数値行列 / CSV / TSV / Plotly JSON</label>
-    <textarea class="ui-input hm-source" id="source" form="heatmap-form" data-ui-draft="source" rows="5" spellcheck="false">__FIRST__</textarea>
+    <textarea class="ui-input hm-source" id="source" form="heatmap-form" data-table-field="source" rows="5" spellcheck="false">__FIRST__</textarea>
     <div class="ui-grid hm-grid">
       <div>
         <label for="format">入力形式</label>
-        <select class="ui-input" id="format" form="heatmap-form" data-ui-draft="format">
+        <select class="ui-input" id="format" form="heatmap-form" data-table-field="format">
           <option value="auto" selected>自動判定</option>
           <option value="json">JSON（行列 / Plotly）</option>
           <option value="csv">CSV（カンマ区切り）</option>
@@ -1444,7 +1568,7 @@ def page(title: str = "🌡️ ヒートマップ", cells: str = "🧮 セル（
       </div>
       <div id="trace-wrap" hidden>
         <label for="trace-index">Plotly トレース</label>
-        <select class="ui-input" id="trace-index" form="heatmap-form"></select>
+        <select class="ui-input" id="trace-index" form="heatmap-form" data-table-field="trace-index"></select>
       </div>
     </div>
     <button class="ui-button" type="submit" form="heatmap-form">中間データを反映</button>
@@ -1461,6 +1585,9 @@ def page(title: str = "🌡️ ヒートマップ", cells: str = "🧮 セル（
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(sharedlib.module_script(sourceslib.js_source(name) + (
         f"\nObject.assign(globalThis.PySaiyanWeBoo ??= {{}}, {{ {', '.join(names)} }});\n" if names else "")) for name, names in MODULES)
+    modules += sharedlib.module_script("const {once, pagerIndex} = globalThis.PySaiyanWeBoo;\n" +
+        sourceslib._js_take("artifact-tabs.js", "bindArtifactTabs") +
+        "\nObject.assign(globalThis.PySaiyanWeBoo, {bindArtifactTabs});")
     ironmate = ROOT / "vendor" / "ironmate" / "ironlib"
     sources = {f"ironlib/{file}": (ironmate / file).read_text(encoding="utf-8")
                for file in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py", "json_structure.py")}
@@ -1504,3 +1631,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=page.__doc__)
     parser.add_argument("host", nargs="?", type=json.loads, default={}, help="page()'s parameters as JSON")
     print(page(**parser.parse_args().host))
+

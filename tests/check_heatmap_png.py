@@ -667,6 +667,80 @@ def open_intermediate(page):
         summary.click()
 
 
+def check_table_pages(browser, origin, html):
+    """One native editor with independent table data, views and shared tab navigation."""
+    for width in (320, 1280):
+        for theme in ("modern", "github-like"):
+            with browser.new_context(viewport={"width": width, "height": 960}) as context:
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(origin + "/" + html.name)
+                page.wait_for_function("document.querySelector('#view svg')")
+                page.locator("[data-ui-theme-switch]").select_option(theme)
+                scope = "dragowing-heatmap/2:"
+                raw1 = '{"name":"最初","z":[[2,null],[4,5]],"x":["朝","昼"],"y":["月","火"]}'
+                raw2 = '{"name":"二番目","z":[[0,9]],"x":["A","B"],"y":["row"]}'
+                page.evaluate("""({scope,raw}) => { localStorage.removeItem(scope+'tables'); localStorage.setItem(scope+'source',raw); localStorage.setItem(scope+'format','json'); localStorage.setItem(scope+'colours','plasma'); }""", {"scope":scope,"raw":raw1})
+                page.reload()
+                source = page.locator("#source")
+                mode = page.locator("#table-page-view")
+                tab = lambda name: page.locator(f'[data-ui-artifact-tab="{name}"]')
+                matrix = lambda: page.locator('a[download="matrix.json"]').evaluate("async a => (await fetch(a.href)).json()")
+                csv = lambda: page.locator('a[download="heatmap.csv"]').evaluate("async a => (await fetch(a.href)).text()")
+                fills = lambda: page.locator("#view rect[data-cell]").evaluate_all("rs => rs.map(r => r.getAttribute('fill'))")
+                record = lambda: page.evaluate("scope=>JSON.parse(localStorage.getItem(scope+'tables'))",scope)
+                assert source.input_value() == raw1 and matrix() == json.loads(raw1)
+                assert page.locator("#palette").input_value() == "plasma" and mode.input_value() == "both"
+                assert tab("table-1").inner_text() == "最初"
+                assert page.evaluate("scope=>Object.keys(localStorage).filter(k=>k.startsWith(scope))",scope) == [scope+"tables"]
+                first_csv, first_fills = csv(), fills()
+                mode.select_option("raw")
+                assert page.locator("#table-details").is_visible() and not page.locator(".hm-view-scroll").is_visible()
+                assert matrix() == json.loads(raw1) and csv() == first_csv
+                page.locator("[data-ui-artifact-add]").click()
+                assert tab("table-2").get_attribute("aria-current") == "page"
+                assert source.input_value() == "[[null,null,null],[null,null,null]]" and mode.input_value() == "both"
+                page.evaluate("""raw=>{document.querySelector('#source').value=raw;document.querySelector('#heatmap-form').requestSubmit()}""",raw2)
+                page.locator("#palette").select_option("viridis")
+                mode.select_option("heatmap")
+                assert not page.locator("#table-details").is_visible() and page.locator(".hm-view-scroll").is_visible()
+                second_csv, second_fills = csv(), fills()
+                assert matrix() == json.loads(raw2) and first_fills != second_fills
+                tab("table-2").press("ArrowLeft")
+                assert tab("table-1").get_attribute("aria-current") == "page"
+                assert mode.input_value() == "raw" and source.input_value() == raw1 and csv() == first_csv and fills() == first_fills
+                tab("table-1").press("ArrowRight")
+                assert tab("table-2").get_attribute("aria-current") == "page"
+                assert mode.input_value() == "heatmap" and source.input_value() == raw2 and csv() == second_csv and fills() == second_fills
+                page.reload()
+                assert tab("table-2").get_attribute("aria-current") == "page" and source.input_value() == raw2
+                assert mode.input_value() == "heatmap" and matrix() == json.loads(raw2)
+                data = record()
+                assert len(data["items"]) == 2 and [item["fields"]["source"] for item in data["items"]] == [raw1,raw2]
+                page.once("dialog", lambda dialog: dialog.dismiss())
+                page.locator('[data-ui-artifact-close="table-2"]').click()
+                assert record() == data
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator('[data-ui-artifact-close="table-2"]').click()
+                assert not tab("table-2").count() and source.input_value() == raw1
+                assert mode.input_value() == "raw" and matrix() == json.loads(raw1) and csv() == first_csv
+                mode.select_option("both")
+                assert page.locator("#table-details").is_visible() and page.locator(".hm-view-scroll").is_visible()
+                assert fills() == first_fills and len(record()["items"]) == 1
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors, errors
+                # A malformed collection must not be silently overwritten by the default table.
+                bad = '{"version":1,"selected":"missing","next":2,"items":[]}'
+                page.evaluate("({scope,bad})=>localStorage.setItem(scope+'tables',bad)", {"scope":scope,"bad":bad})
+                page.reload()
+                assert "元の保存内容は上書きせず" in page.locator("#draft-note").inner_text()
+                assert page.evaluate("scope=>localStorage.getItem(scope+'tables')",scope) == bad
+                page.locator("[data-ui-artifact-add]").click()
+                assert tab("table-2").get_attribute("aria-current") == "page"
+                assert page.evaluate("scope=>localStorage.getItem(scope+'tables')",scope) == bad
+    return {"status":"pass","widths":[320,1280],"themes":["modern","github-like"],"legacy_migration":True,"selected_exports":True,"malformed_retained":True}
+
+
 def check_tsv_drafts(browser, origin, html):
     """Restore ambiguous /2 drafts without changing their text before selection."""
     for width in (320, 1280):
@@ -1022,6 +1096,7 @@ def main():
                         page.wait_for_function("document.querySelectorAll('#view rect[data-cell]').length === 1")
                         report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
                     context.close()
+            report["table_pages"] = check_table_pages(browser, origin, args.html)
             report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
             report["table_appearance_drafts"] = check_table_appearance_drafts(browser, origin, args.html)
             report["cell_paint"] = check_cell_paint(browser, origin, args.html)

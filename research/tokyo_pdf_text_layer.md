@@ -1984,3 +1984,48 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-care-renovation-delegated-completion-report,練馬区 住宅改修工事完了報告書（受領委任払い用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701koujikannryouhoukokusyopdf.pdf",f23f1988adc9d481e763fac17497d4c9e24ef0d6757f0f1426de3ea6d5cc59a4,4671,1,362,68,8,0,0,257561,9548,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
   nerima-care-renovation-delegated-claim,練馬区 介護保険住宅改修費請求書（受領委任払い）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/juutakukaisyuuhijury.files/202701seikyuusyopdf.pdf",1a67600a80ff2fe3727671801f407fbdbffbd916ea56245e2881d1ae93100b43,11723,1,523,76,130,350,0,476929,17046,true,reference-only; measured 1 blank page(s); no full text or geometry distributed; original untouched
 ```
+
+
+## 2027-01-01 10:15 JST 巡回 — 練馬区 ケアプラン認定資料請求・自立支援住宅設備改修・住所地特例施設連絡
+
+練馬区公式「ケアプラン作成のための要介護・要支援認定関係資料の提供について」（2025年4月30日更新）、「自立支援住宅改修給付　設備改修」（2025年4月1日更新）、「介護保険　住所地特例対象施設 入所・退所連絡票（事業者向け）」（2023年10月25日更新）の現在の添付PDFから、認定資料請求書・在職証明書、設備改修工事計画書・承諾書、施設入退所連絡票の5原本を確認した。記載日は公式案内の更新日で、様式の施行日とは扱わない。ケアプラン資料請求書と施設連絡票は事業者用であり、本人による介護保険認定申請・住所地特例届とは区別する。設備改修は既登録の予防給付および介護保険住宅改修費と区別する。全7頁を公式PDFの日本語表示で目視し、未記入の提出欄6頁を測定した。認定資料請求書の裏面（遵守事項）は除き、表の被保険者番号の固定印字・例示住所は様式の説明で個人記入ではない。在職証明書は未記入10片の1頁、設備工事計画書の裏面は未記入の図面欄。予防給付の別承諾書は目視表示で字形を確認できず保留とした。実際の被保険者の認定資料は取得しない。
+
+原PDF 436,601 B（全7頁、測定6頁）、抽出文字4,620（空白を含む）、スパン488、get_drawings辞書698、rawdict画像ブロック0、置換文字0。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書をメモリ内の型付きJSON互換構造に正規化（浮動小数点を厳密なhex値と型で保持し、tupleとPyMuPDF型を区別）、Aoi固定Ironmate TOON 4,139,129 B → CCCCの正規DEFLATE level 9 134,921 B（CaChereCyCle commit `c390b44a2bd54b01730cafef90fa11426742d22d`、`cccc.py` blob `b51f71630b195efa58d300a6e0650c7c4150d277` の `DeflateWriter`・`inflate_verified` を入出力BytesIOで使用）。5/5で正規化構造のJSONバイト・TOON再生成バイト・独立した元TOON SHA256と復元バイトが完全一致した。原PDF自体の圧縮やOCR・画像再現、入力必須項目や原字形、印刷再現、提出適否の完全性は未検証。描画辞書数は意味上の図形・枠線数ではない。既登録375原本のID・URL・SHA256と新規5件相互に重複なし、累計380原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）の転載・複製制限とリンク元URL連絡の記載を再確認し、連絡未実施の参照登録に限る。原PDF・抽出全文・座標・画像・フォント・個人情報は保存・再配布せず、公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T10:22:35+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/shiryoteikyo.html"
+source_title: 練馬区 ケアプラン作成のための要介護・要支援認定関係資料の提供について
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-plan-certification-record-request,練馬区 ケアプラン作成のための認定資料請求書（事業者用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/shiryoteikyo.files/shiryoseikyusho20250424.pdf",6021b40002d418984adfe271004e40f8ec7ccd4ad9596f1ce5fc45b5d33d7b86,148448,1,1091,130,401,0,0,1239876,40349,true,"reference-only; measured 1 blank page(s); original 2 pages, reverse static compliance instructions page 2 excluded; fixed insurer-number prefix and example address are preprinted; no full text or geometry distributed; original untouched"
+  nerima-care-plan-employment-certificate,練馬区 在職証明書（ケアプラン認定資料請求用）,"https://www.city.nerima.tokyo.jp/dl/kaigohoken/service/shiryoteikyo.files/zaishokushomeisho202504.pdf",b2de66bddb058d98db2b9a04f4fe3bad6e3674e4b4e8c7f7a5ebd3d5582fdf8e,65436,1,791,131,69,0,0,743361,25776,true,"reference-only; measured 1 blank page(s); ten unfilled certificate blocks on one page; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T10:22:35+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/setsubi_kaishu.html"
+source_title: 練馬区 自立支援住宅改修給付　設備改修
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-elderly-renovation-equipment-plan,練馬区 高齢者自立支援住宅改修給付工事計画書（設備改修）,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/setsubi_kaishu.files/04jiritsusien-koujikeikakusyo.pdf",242febd7431fda049491c95e76afeb518765380eff178ee19deeaedfca0cf828,85444,2,1769,128,2,0,0,1196567,36300,true,"reference-only; measured 2 blank page(s); blank plan and reverse drawing fields; no full text or geometry distributed; original untouched"
+  nerima-elderly-renovation-equipment-consent,練馬区 高齢者自立支援住宅改修給付承諾書（設備改修）,"https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/jutaku/setsubi_kaishu.files/05jiritsusien-syoudakusyo.pdf",5c99604a84d2e986000d49a5bc43f78fe93bc78ebf39f7106be41a144239de35,62318,1,713,56,0,0,0,487133,15957,true,"reference-only; measured 1 blank page(s); blank consent; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T10:22:35+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/sonota/jyutoku-renraku.html"
+source_title: 練馬区 介護保険 住所地特例対象施設 入所・退所連絡票（事業者向け）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-address-exception-facility-transfer-notice,練馬区 介護保険住所地特例対象施設 入所・退所連絡票（事業者向け）,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/sonota/jyutoku-renraku.files/H31_renrakuhyo_hp.pdf",808e2238514aa900bbec91b32c343340ce9a272bb0a9e0d58d0511d44480ba33,74955,1,256,43,226,0,0,472192,16539,true,"reference-only; measured 1 blank page(s); blank facility notice; no full text or geometry distributed; original untouched"
+```

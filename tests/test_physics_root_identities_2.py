@@ -31,11 +31,11 @@ _STUB_MODULES = {
     ),
     "hooke_law_reference.py": textwrap.dedent(
         """\
-        def hooke_force(spring_k, displacement_m):
-            return -spring_k * displacement_m
+        def hooke_force(stiffness_newtons_per_meter, displacement_meters):
+            return -stiffness_newtons_per_meter * displacement_meters
 
-        def hooke_elastic_energy(spring_k, displacement_m):
-            return 0.5 * spring_k * displacement_m * displacement_m
+        def hooke_elastic_energy(stiffness_newtons_per_meter, displacement_meters):
+            return 0.5 * stiffness_newtons_per_meter * displacement_meters * displacement_meters
         """
     ),
     "hydrostatic_pressure_reference.py": textwrap.dedent(
@@ -272,6 +272,23 @@ class PhysicsRootIdentities2Tests(unittest.TestCase):
             MATH["remaining_exponential"](4.0e6, 0.085, MATH["decay_half_life"](0.085)),
             2.0e6,
         )
+
+    def test_hooke_full_unit_names_and_validation(self):
+        for name, expected in (("hooke_restoring_force", -2.0), ("hooke_energy", 0.1)):
+            function = MATH[name]
+            with self.subTest(name=name):
+                self.assertAlmostEqual(function(stiffness_newtons_per_meter=20.0,
+                                                displacement_meters=0.1), expected)
+                for key, value, message in (("stiffness_newtons_per_meter", 0.0, "stiffness_newtons_per_meter"),
+                                            ("displacement_meters", math.nan, "displacement_meters")):
+                    arguments = {"stiffness_newtons_per_meter": 20.0, "displacement_meters": 0.1}
+                    arguments[key] = value
+                    with self.assertRaisesRegex(ValueError, message):
+                        function(**arguments)
+                with self.assertRaises(TypeError):
+                    function(spring_k=20.0, displacement_meters=0.1)
+                with self.assertRaises(TypeError):
+                    function(stiffness_newtons_per_meter=20.0, displacement_m=0.1)
 
     def test_rejects_nonfinite_and_nonpositive_radius(self):
         with self.assertRaises(ValueError):

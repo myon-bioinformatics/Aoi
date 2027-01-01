@@ -125,6 +125,7 @@ PAGE = r"""<!doctype html>
 <select id="table-page-view" class="ui-input" data-table-field="page-view">
   <option value="both">表とヒートマップ</option><option value="raw">表・生データ</option><option value="heatmap">ヒートマップ</option>
 </select>
+<p class="ui-muted" id="table-pages-warning" role="status" aria-live="polite" hidden></p>
 <input type="hidden" id="table-pages-draft" data-ui-draft="tables" value="">
 
 <div class="ui-grid" data-simplex-workspace data-ui-design-workspace>
@@ -1067,9 +1068,14 @@ SCRIPT = r"""(() => {
   // The only old-data path is migration from the original single table.
   const legacy = Object.fromEntries(fieldKeys.map(key => [key, ui.keeper(scope + ":" + key)]));
   const [readTables] = ui.keeper(scope + ":tables");
+  const stored = readTables();
   ui.bindDrafts(document, { scope });
-  const stored = tablesDraft.value;
-  let storedInvalid = false, legacyCleared = false, tablePages = null, deck;
+  // The deck and its accepted storage bytes must describe the same read.
+  // A second tab can change storage between that read and the binding.
+  tablesDraft.value = stored ?? "";
+  let acceptedStorage = stored, storageConflict = false;
+  const legacySnapshot = new Map();
+  let storedInvalid = false, tablePages = null, deck;
   function validDeck(value) {
     if (!value || value.version !== 1 || !Array.isArray(value.items) || !value.items.length || value.items.length > maxTables ||
         !Number.isSafeInteger(value.next) || value.next < 2 || typeof value.selected !== "string") return false;
@@ -1083,36 +1089,63 @@ SCRIPT = r"""(() => {
     }
     return seen.has(value.selected);
   }
-  if (stored) {
+  if (stored !== null) {
     try { deck = JSON.parse(stored); if (!validDeck(deck)) throw Error("table draft"); }
     catch { storedInvalid = true; deck = null; }
   }
   if (!deck) {
     const fields = { ...defaults };
-    for (const key of fieldKeys) { const old = legacy[key][0](); if (old !== null) fields[key] = old; }
+    for (const key of fieldKeys) {
+      const old = legacy[key][0]();
+      if (old !== null) { fields[key] = old; legacySnapshot.set(key, old); }
+    }
     deck = { version: 1, selected: "table-1", next: 2, items: [{ id: "table-1", name: "", fields }] };
   }
   const selectedTable = () => deck.items.find(item => item.id === deck.selected);
-  const note = el("draft-note"), defaultNote = note.textContent;
+  const note = el("draft-note"), defaultNote = note.textContent, warning = el("table-pages-warning");
+  const conflictText = "別の画面で表の保存内容が変更されました。この画面の編集は一時状態に保持し、保存済みの表は上書きしません。必要な表を個別に保存（未完成の入力はコピー）してから、このページを再読込してください。";
+  function draftNotice(message = "") {
+    note.textContent = message || defaultNote;
+    if (warning.textContent !== message) warning.textContent = message;
+    warning.hidden = !message;
+  }
+  function detectStorageConflict() {
+    if (!storedInvalid && readTables() !== acceptedStorage) storageConflict = true;
+    if (storageConflict) draftNotice(conflictText);
+    return storageConflict;
+  }
+  // This is conflict detection, not atomic multi-window collaboration.
+  // The event is advisory; each write also compares the current stored bytes.
+  window.addEventListener("storage", event => {
+    if (event.key === scope + ":tables" || event.key === null) detectStorageConflict();
+  });
   applyFields(selectedTable().fields);
   function saveDraft() {
     appearanceDraft.value = JSON.stringify(tableAppearance);
     paintDraft.value = JSON.stringify(paint);
     selectedTable().fields = captureFields();
-    if (storedInvalid) note.textContent = "保存された表構成を読み取れません。元の保存内容は上書きせず、編集内容は端末の一時状態だけに保持します。必要な表は個別に保存してください。";
-    else {
+    if (storedInvalid) draftNotice("保存された表構成を読み取れません。元の保存内容は上書きせず、編集内容は端末の一時状態だけに保持します。必要な表は個別に保存してください。");
+    else if (!detectStorageConflict()) {
       const next = JSON.stringify(deck);
-      if (tablesDraft.value !== next || readTables() !== next) {
+      if (acceptedStorage !== next) {
         tablesDraft.value = next;
         tablesDraft.dispatchEvent(new Event("input"));
       }
-      if (readTables() === next) {
-        if (!legacyCleared) {
-          for (const [, write] of Object.values(legacy)) write(null);
-          legacyCleared = true;
+      const actual = readTables();
+      if (actual === next) {
+        acceptedStorage = next;
+        // Only delete the legacy bytes this migration actually consumed.
+        // An older still-open document may have changed a legacy field.
+        for (const [key, old] of legacySnapshot) {
+          const [read, write] = legacy[key];
+          if (read() === old) write(null);
         }
-        note.textContent = defaultNote;
-      } else note.textContent = "このブラウザに表を保存できません。必要な表を個別に保存してください。";
+        legacySnapshot.clear();
+        draftNotice();
+      } else if (actual !== acceptedStorage) {
+        storageConflict = true;
+        draftNotice(conflictText);
+      } else draftNotice("このブラウザに表を保存できません。必要な表を個別に保存してください。");
     }
     tablePages?.render();
   }

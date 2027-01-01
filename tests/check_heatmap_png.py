@@ -741,6 +741,107 @@ def check_table_pages(browser, origin, html):
     return {"status":"pass","widths":[320,1280],"themes":["modern","github-like"],"legacy_migration":True,"selected_exports":True,"malformed_retained":True}
 
 
+def check_table_page_conflicts(browser, origin, html):
+    """Separate same-origin views must not overwrite each other's saved tables."""
+    url = origin + "/" + html.name
+    key = "dragowing-heatmap/2:tables"
+    def current(page):
+        return page.evaluate("key=>localStorage.getItem(key)", key)
+    def values(page):
+        return [json.loads(item["fields"]["source"])[0][0] for item in json.loads(current(page))["items"]]
+    def put(page, n):
+        page.evaluate("""n=>{document.querySelector('#source').value=JSON.stringify([[n]]);document.querySelector('#heatmap-form').requestSubmit()}""", n)
+    def tab(page, n):
+        page.locator(f'[data-ui-artifact-tab="table-{n}"]').click()
+    def matrix(page):
+        return page.locator('a[download="matrix.json"]').evaluate("async a=>(await fetch(a.href)).json()")
+    def seed(context, width, theme):
+        first = context.new_page()
+        first.goto(url)
+        first.locator("[data-ui-theme-switch]").select_option(theme)
+        put(first,1)
+        first.locator("[data-ui-artifact-add]").click()
+        put(first,2)
+        tab(first,1)
+        assert values(first) == [1,2]
+        second = context.new_page()
+        second.goto(url)
+        assert values(second) == [1,2]
+        return first,second
+    def conflict(page):
+        warning = page.locator("#table-pages-warning")
+        assert warning.is_visible() and "別の画面で表の保存内容が変更されました" in warning.inner_text()
+        assert "個別に保存" in warning.inner_text() and "再読込" in warning.inner_text()
+    for width in (320,1280):
+        for theme in ("modern","github-like"):
+            with browser.new_context(viewport={"width":width,"height":960}) as context:
+                a,b = seed(context,width,theme)
+                put(a,111)
+                durable = current(a)
+                # A stale view-only redraw must not change the saved collection.
+                b.locator("#table-page-view").select_option("raw")
+                conflict(b)
+                assert current(b) == durable and values(b) == [111,2]
+                put(b,333)                       # same-table conflict; B's work remains exportable
+                assert matrix(b)["z"] == [[333]] and current(a) == durable
+                tab(b,2)
+                put(b,222)                       # different-table conflict
+                assert matrix(b)["z"] == [[222]] and current(a) == durable
+                independent = context.new_page()
+                independent.goto(url)
+                assert values(independent) == [111,2]
+                assert matrix(independent)["z"] == [[111]]
+                independent.close()
+                tab(b,1)
+                assert matrix(b)["z"] == [[333]]  # both RAM edits still available
+                b.locator("[data-ui-artifact-add]").click()
+                put(b,444)
+                assert matrix(b)["z"] == [[444]] and current(a) == durable
+                tab(a,2)
+                a.once("dialog",lambda d:d.accept())
+                a.locator('[data-ui-artifact-close="table-2"]').click()
+                deleted = current(a)
+                assert values(a) == [111]
+                tab(b,2)
+                put(b,555)                       # stale writer cannot resurrect deleted table
+                assert matrix(b)["z"] == [[555]] and current(a) == deleted
+                conflict(b)
+                third = context.new_page()
+                third.goto(url)
+                assert values(third) == [111] and matrix(third)["z"] == [[111]]
+                assert not third.locator("#table-pages-warning").is_visible()
+                # Reload is explicit; it loads the bank the user kept rather than stale RAM.
+                b.reload()
+                assert values(b) == [111] and matrix(b)["z"] == [[111]]
+                assert not b.locator("#table-pages-warning").is_visible()
+            with browser.new_context(viewport={"width":width,"height":960}) as context:
+                page = context.new_page()
+                page.goto(url)
+                # Simulate a storage failure with the real browser Storage boundary.
+                page.evaluate("""key=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException('quota','QuotaExceededError');return set.call(this,k,v)}}""",key)
+                saved = current(page)
+                put(page,707)
+                assert current(page) == saved and matrix(page)["z"] == [[707]]
+                warning=page.locator("#table-pages-warning")
+                assert warning.is_visible() and "保存できません" in warning.inner_text()
+            with browser.new_context(viewport={"width":width,"height":960}) as context:
+                # A failed first migration may not remove the old individual draft.
+                context.add_init_script("""(() => {
+                  localStorage.setItem('dragowing-heatmap/2:source','[[808]]');
+                  const set=Storage.prototype.setItem;
+                  Storage.prototype.setItem=function(k,v){
+                    if(k==='dragowing-heatmap/2:tables')throw new DOMException('quota','QuotaExceededError');
+                    return set.call(this,k,v);
+                  };
+                })()""")
+                page = context.new_page()
+                page.goto(url)
+                assert current(page) is None and matrix(page)["z"] == [[808]]
+                assert page.evaluate("localStorage.getItem('dragowing-heatmap/2:source')") == "[[808]]"
+                assert "保存できません" in page.locator("#table-pages-warning").inner_text()
+    return {"status":"pass","widths":[320,1280],"themes":["modern","github-like"],"stale_view":True,"different_table":True,"same_table":True,"deleted_table":True,"quota_failure":True,"failed_migration_retains_legacy":True}
+
+
 def check_tsv_drafts(browser, origin, html):
     """Restore ambiguous /2 drafts without changing their text before selection."""
     for width in (320, 1280):
@@ -1097,6 +1198,7 @@ def main():
                         report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
                     context.close()
             report["table_pages"] = check_table_pages(browser, origin, args.html)
+            report["table_page_conflicts"] = check_table_page_conflicts(browser, origin, args.html)
             report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
             report["table_appearance_drafts"] = check_table_appearance_drafts(browser, origin, args.html)
             report["cell_paint"] = check_cell_paint(browser, origin, args.html)

@@ -86,7 +86,7 @@ def test_page_uses_pswb_parts(page_html):
     assert "function textLayout(" not in editor  # PSWB owns wrapping, including Unicode graphemes.
     assert "function heatColor(" not in editor and "serializeSVGForExport" not in editor
     assert editor.count("ui.pythonRoom(") == 1 and 'module: "room"' in editor
-    assert "bindDrafts(document" in html and "localStorage" not in html.split('<script type="module">')[-1]   # 📝 records.js
+    assert 'ui.bindDrafts(storeRoot, { scope })' in editor and "localStorage" not in html.split('<script type="module">')[-1]   # 📝 records.js
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" not in html and "/tools/ironmate/" not in html
 
 
@@ -165,7 +165,11 @@ def test_tables_to_try_are_the_pull_down_at_the_top(page_html):
 def test_every_draft_field_has_a_records_key(page_html):
     html = page_html
     keys = re.findall(r'data-ui-draft="([^"]+)"', html[:html.index('<script type="module">')])   # the markup, not the modules
-    assert keys == ["tables"]  # one stored collection; a selected table is not saved twice
+    assert keys == []  # automatic host mounts must not claim the table's draft before its explicit scope
+    assert 'id="table-pages-storage" hidden><input type="hidden" id="table-pages-draft"' in html
+    editor = html.rsplit('<script type="module">', 1)[-1]
+    assert editor.count('tablesDraft.dataset.uiDraft = "tables"') == 1
+    assert editor.index('tablesDraft.dataset.uiDraft = "tables"') < editor.index('ui.bindDrafts(storeRoot, { scope })')
     fields = re.findall(r'data-table-field="([^"]+)"', html[:html.index('<script type="module">')])
     assert sorted(fields) == sorted({"source", "format", "colours", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
                                      "flip-y", "export-axes", "table-appearance", "cell-paint", "trace-index", "page-view"})

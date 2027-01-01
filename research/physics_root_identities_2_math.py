@@ -189,17 +189,17 @@ def gravitational_potential(mass_kg: float, radius_m: float) -> float:
     return -G_GRAV * mass / radius
 
 
-def hooke_restoring_force(spring_k: float, displacement_m: float) -> float:
-    """F = −k x."""
-    stiffness = _positive(spring_k, "spring_k")
-    displacement = _finite_real(displacement_m, "displacement_m")
+def hooke_restoring_force(stiffness_newtons_per_meter: float, displacement_meters: float) -> float:
+    """F = −k x, with stiffness in N/m and displacement in m."""
+    stiffness = _positive(stiffness_newtons_per_meter, "stiffness_newtons_per_meter")
+    displacement = _finite_real(displacement_meters, "displacement_meters")
     return -stiffness * displacement
 
 
-def hooke_energy(spring_k: float, displacement_m: float) -> float:
-    """U = (1/2) k x^2."""
-    stiffness = _positive(spring_k, "spring_k")
-    displacement = _finite_real(displacement_m, "displacement_m")
+def hooke_energy(stiffness_newtons_per_meter: float, displacement_meters: float) -> float:
+    """U = (1/2) k x^2, with stiffness in N/m and displacement in m."""
+    stiffness = _positive(stiffness_newtons_per_meter, "stiffness_newtons_per_meter")
+    displacement = _finite_real(displacement_meters, "displacement_meters")
     return 0.5 * stiffness * displacement * displacement
 
 

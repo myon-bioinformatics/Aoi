@@ -2706,3 +2706,36 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "itabashi-disability-medical-aid-payment-claim","板橋区 マル障医療助成費支給申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/220/0120241112.pdf","c1c5cab6921bde195546f4442ae4d0d518093d1635c61f43f1ff6417ee74418b",413395,2,0,0,7797,22,0,30734703,962712,true,"reference-only; measured 2 blank pages without a text layer, with vector geometry and 22 image occurrences excluded; exact extracted structure only, not OCR, label completeness or form reconstruction; no health, bank or applicant values acquired; no full text or geometry distributed; original untouched"
 ```
+
+## 2027-01-02 01:15 JST 巡回 — 板橋区 子ども医療証の交付・変更・再交付、ひとり親家庭等医療証の再交付
+
+既登録448原本の ID・公式URL・SHA-256 と照合し、板橋区の子ども医療証の資格手続きおよびひとり親家庭等医療証の資格手続きの公式案内（いずれも案内ページの更新表示2026-12-01）に掲載された新規5原本を確認した。子ども医療証の交付申請、交付申請に添付する申立書、変更（消滅）届、再交付申請、ひとり親家庭等医療証の再交付申請を対象とした。別掲の記入例は除外した。全5頁を目視し、固定印刷事項と未記入欄がある提出用の原本であることを確認した。医療証の公費負担者番号は固定印刷された選択表示であり、個人の受給者番号や記入済み家族情報は取得していない。公式添付の HTTP Last-Modified は順に2024-11-22、2024-05-29、2024-11-22、2024-05-29、2026-07-07。案内更新日・ファイル配信日を制度施行日とは解釈しない。
+
+公式著作権案内に従い参照メタデータと集計値のみを登録する。5原本5頁の文字層と描画構造を抽出し、文字2,624、528 span、2,805 vector drawings、画像ブロック0、置換文字0、TOON 4,564,102B→157,866B。既存のIronmate TOON・CCCC経路で抽出構造、復元バイト列、SHA-256が完全一致した。OCR、ラベルの網羅性、元帳票画像の完全再現、実際の受給資格・個人入力は未検証。原本PDF、全文、座標、画像は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T01:16:17+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/teate/iryohi/1053428/1053047.html"
+source_title: 板橋区 子ども医療証の資格に係る関係手続きについて
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-child-medical-certificate-issue","板橋区 子ども医療証交付申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/047/09.pdf","716f2877c9a5d4b5b904c0d7e980a3802634ab7e088cb1b6c78ca375a026a49d",237225,1,811,170,1511,0,0,2077845,67450,true,"reference-only; measured 1 blank certificate issue application; fixed printed labels and unfilled applicant and child fields; no personal values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-child-medical-certificate-statement","板橋区 子ども医療証交付申請の申立書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/047/03.pdf","8c6be02b40fcd33cb72c5a16194bb390ad903a9b8c8083980cd57a9ab6790f45",84797,1,338,56,725,0,0,883058,28429,true,"reference-only; measured 1 blank statement attached to delayed certificate issue application; no reasons selected or filled; no personal values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-child-medical-certificate-change","板橋区 子ども医療費助成制度変更（消滅）届","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/047/11.pdf","7f06fcfc574eb48b2fea381463d68a2f22db316cd4932fade60835157fa33700",109845,1,755,125,297,0,0,810155,32082,true,"reference-only; measured 1 blank change or extinguishment notification; fixed printed choices and unfilled household fields; no personal values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-child-medical-certificate-reissue","板橋区 子ども医療証再交付申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/047/06.pdf","41ceceeb3f0157dacdb6d6d10bc7cf99a1123dd9507e8f1213c98936b49427aa",117281,1,424,119,193,0,0,512515,18879,true,"reference-only; measured 1 blank child medical certificate reissue application; printed public-cost payer numbers are fixed form labels, not claimant identifiers; no personal values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T01:16:17+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/teate/iryohi/1053935/1065175.html"
+source_title: 板橋区 ひとり親家庭等医療証の資格に係る関係手続きについて
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-single-parent-medical-certificate-reissue","板橋区 ひとり親家庭等医療費助成制度 医療証再交付申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/175/pdf20250701.pdf","07521760c21e72eec63fd638e0926da34aa9c51f62b7b0a5ddae05a130785a91",96540,1,296,58,79,0,0,280529,11026,true,"reference-only; measured 1 blank single-parent medical certificate reissue application; no certificate number or reason supplied; no personal values acquired; no full text or geometry distributed; original untouched"
+```

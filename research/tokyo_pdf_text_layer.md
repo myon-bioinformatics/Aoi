@@ -2029,3 +2029,25 @@ reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   nerima-care-address-exception-facility-transfer-notice,練馬区 介護保険住所地特例対象施設 入所・退所連絡票（事業者向け）,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/sonota/jyutoku-renraku.files/H31_renrakuhyo_hp.pdf",808e2238514aa900bbec91b32c343340ce9a272bb0a9e0d58d0511d44480ba33,74955,1,256,43,226,0,0,472192,16539,true,"reference-only; measured 1 blank page(s); blank facility notice; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-01 11:15 JST 巡回 — 練馬区 要介護認定の連絡・申請取り下げ・取消
+
+練馬区公式「申請関係」（事業者向け、2025年3月14日更新）の現行添付PDFから、認定申請時の連絡事項、申請取り下げ届（更新・区分変更用）、申請取り下げ届（新規用）、認定取消届の4原本を取得し、全4頁の未記入用様式を日本語表示で目視した。連絡事項は申請時に状況を補足する任意の提出欄で、認定申請書本体や記入例とは区別する。新規用の確認チェック欄も未記入、更新・区分変更用と新規用は別原本、認定取消届も申請取り下げ届とは区別する。公式案内の更新日は様式の施行日とは扱わない。高額介護サービス費は公式案内上、対象者に通知・申請書が送付されるもので公開用空欄PDFを確認できず、介護保険料減額・減免は年度の表示に不整合があるため今回の対象外とした。
+
+原PDF 272,551 B（4頁）、抽出文字1,597（空白を含む）、スパン165、get_drawings辞書281、rawdict画像ブロック1,340、置換文字0。連絡事項PDFのWeb表示で日本語の一部が欠落したため、PyMuPDFのメモリ内日本語表示で空欄と原字形を追加確認した。ページ寸法・回転・rawdict文字ブロック・ネイティブ描画辞書をメモリ内の型付きJSON互換構造へ正規化（浮動小数点を厳密なhex値と型で保持し、tupleとPyMuPDF型を区別）し、Aoi固定Ironmate TOON 1,478,705 B → CCCCの正規DEFLATE level 9 53,331 B（CaChereCyCle commit `c390b44a2bd54b01730cafef90fa11426742d22d`、`cccc.py` blob `b51f71630b195efa58d300a6e0650c7c4150d277` の `DeflateWriter`・`inflate_verified` を入出力BytesIOで使用）。4/4で正規化構造のJSONバイト・TOON再生成バイト・独立した元TOON SHA256と復元バイトが完全一致した。原PDFそのものの圧縮やOCR・画像再現、印刷再現、必須項目・選択肢及び提出適否の完全性は未検証。画像ブロックと描画辞書の個数を意味上の図形・枠線数とは扱わない。既登録380原本のID・URL・SHA256と新規4件相互に重複なし、累計384原本候補。練馬区サイトポリシー（https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html）の転載・複製制限とリンク元URL連絡の記載を確認し、連絡未実施の参照登録に限る。原PDF・抽出全文・座標・画像・フォント・個人情報は保存・再配布せず、公式参照識別子・照合ハッシュ・集計値のみ記録する。世田谷区国保脱退届・さくら証の版不整合は保留を継続する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T11:17:13+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.html"
+source_title: 練馬区 要介護認定の申請関係（事業者向け）
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  nerima-care-certification-application-contact-note,練馬区 要介護認定申請に伴う連絡事項,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.files/rennrakujikou.pdf",6592cab1ec923e2a02e7968fb21a7e0c3928050f6c55dbe3ae2a3aedc0e09e20,12541,1,321,56,178,1340,0,454453,15251,true,reference-only; measured 1 blank page(s); optional communication form; Japanese glyphs visually checked in local render; image blocks not reproduced; no full text or geometry distributed; original untouched
+  nerima-care-certification-application-withdrawal-renewal-change,練馬区 介護保険 要介護認定・要支援認定申請取り下げ届（更新・区分変更用）,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.files/torisage-hen010501.pdf",52cb8f4bb5ba773811fe705c53b69aa2d7dda4d1e996752602810dba4097571c,64590,1,206,26,29,0,0,193130,7151,true,reference-only; measured 1 blank page(s); renewal/change withdrawal form; no full text or geometry distributed; original untouched
+  nerima-care-certification-application-withdrawal-new,練馬区 介護保険 要介護認定・要支援認定申請取り下げ届（新規用）,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.files/torisage-sin010501.pdf",9322e1ac8c076d2e24c4aff5ba0dace0ea997c4c975f3aa5d9a9211416627ffd,144499,1,869,53,44,0,0,633316,23708,true,reference-only; measured 1 blank page(s); new application withdrawal and unfilled confirmation checklist; no full text or geometry distributed; original untouched
+  nerima-care-certification-cancellation-notice,練馬区 介護保険 要介護認定・要支援認定取消届,"https://www.city.nerima.tokyo.jp/hokenfukushi/kaigohoken/jigyo/nintei/sinnseikannkei.files/torikesi010501.pdf",9134f35046366c45dfe3e7e2e0e30cdbd528a99d314152001e60183c4f172708,50921,1,201,30,30,0,0,197806,7221,true,reference-only; measured 1 blank page(s); certification cancellation form distinct from application withdrawal; no full text or geometry distributed; original untouched
+```

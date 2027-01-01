@@ -2673,3 +2673,36 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-nhi-third-party-injury-notice-2","板橋区 第三者行為等による傷病届（2）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/3shab2.pdf","cf0e51e4cafc5fa826cea547e75a5948e5141d652639c361606a52d0f366b75f",137640,1,0,0,0,1,0,151,105,true,"reference-only; measured 1 blank raster-only page; separate notice sheet, no incident or personal values acquired; one image excluded; exact page metadata only, no OCR or content reconstruction; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-02 00:15 JST 巡回 — 板橋区 第三者行為傷病届の添付様式・マル障医療助成費申請
+
+既登録443原本の ID・公式URL・SHA-256 と照合し、同一の第三者行為案内（案内ページの更新表示2023-11-28）に掲載された未登録の同意書、誓約書、事故発生状況報告書、人身事故証明書入手不能理由書と、マル障の医療費請求案内（案内ページの更新表示2021-03-29）掲載の医療助成費支給申請書を確認した。別掲の記入例は対象外とした。各原本の全7頁を目視し、固定印刷事項と空欄のある未記入提出様式であることを確認した。記入済み個人情報、実際の事故・医療・診療費の記録は取得していない。公式添付の HTTP Last-Modified は順に2021-04-07、2022-12-16、2021-07-09、2023-11-28、2024-11-12。案内更新日・ファイル配信日を制度施行日とは解釈しない。
+
+公式著作権案内に従い参照メタデータと集計値のみを登録する。文字層ありの3原本4頁は文字2,889、331 span、235 vector drawings、TOON 2,000,803B→80,295B。事故発生状況報告書1頁は文字層もベクトル図形もなく画像1件を除外、ページ情報151B→105Bのみ。マル障2頁も文字層なしだがベクトル図形7,797件を抽出でき、画像22件を除外した構造30,734,703B→962,712B。これら3頁の文字認識・帳票欄の完全性・画像再現は未検証で、帳票そのものの復元を意味しない。5原本の抽出範囲を既存のIronmate TOON・CCCC経路で厳密往復し、抽出構造、復元バイト列、SHA-256が完全一致した。原本PDF、全文、座標、画像は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T00:19:52+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/kyufu/1003146.html"
+source_title: 板橋区 交通事故にあったときなどの治療費
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-third-party-injury-consent","板橋区 第三者行為 同意書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/douisho.pdf","44c1646b30c82fb2cad22b02d83c7ed9a13d2e77825df3182a3f508159cce1a4",109010,1,843,98,4,0,0,505989,20388,true,"reference-only; measured 1 blank text-layer submission form; no personal or consent values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-third-party-injury-pledge","板橋区 第三者行為 誓約書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/seiyakusho1.pdf","62f1b9318fae4d4176629620884a972ee23fd06b67e77ccc6dba6c7054fed6eb",360104,1,495,17,7,0,0,264909,10848,true,"reference-only; measured 1 blank text-layer submission form; no personal or pledge values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-third-party-accident-occurrence-report","板橋区 事故発生状況報告書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/jikojyoukyou.pdf","f700bc3e5c5758d654ca15c5843c989a11893cf2ce44218be6585b048b3fa947",106506,1,0,0,0,1,0,151,105,true,"reference-only; measured 1 blank raster-only page; one image excluded; exact metadata only, not OCR or form reconstruction; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-third-party-accident-certificate-unavailable-reason","板橋区 人身事故証明書入手不能理由書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/riyusho.pdf","c0e15572d37f314b6d345db03e680b9e667f555eb24932eb412e8b5551017d3b",116974,2,1551,216,224,0,0,1229905,49059,true,"reference-only; measured 2 blank text-layer submission pages; no accident or applicant values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T00:19:52+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/shogai/josei/1003220.html"
+source_title: 板橋区 心身障害者医療費助成（マル障）の医療費の請求
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-disability-medical-aid-payment-claim","板橋区 マル障医療助成費支給申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/220/0120241112.pdf","c1c5cab6921bde195546f4442ae4d0d518093d1635c61f43f1ff6417ee74418b",413395,2,0,0,7797,22,0,30734703,962712,true,"reference-only; measured 2 blank pages without a text layer, with vector geometry and 22 image occurrences excluded; exact extracted structure only, not OCR, label completeness or form reconstruction; no health, bank or applicant values acquired; no full text or geometry distributed; original untouched"
+```

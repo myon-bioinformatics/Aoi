@@ -631,22 +631,25 @@ def _legend_rows(items: list, width: float, size: float) -> list:
     return rows
 
 
-def _legend(svg: _Svg, fig: Figure, items: list, box, w: int, m: dict, size: float, theme: dict) -> None:
-    spec = fig.layout.get('legend', {})
+def _legend_placements(spec, items, box, h, size):
+    """The same native row positions for drawing and explicit-size validation."""
     x0, y0, pw, ph = box
     row = _legend_row_height(size)
     if spec.get('orientation') == 'h':  # entries side by side from the plot's left, as Plotly lays a horizontal legend
         rows = _legend_rows(items, pw, size)
         lx = x0 + spec.get('x', 0) * pw
-        ly = svg.h - len(rows) * row - 4 if spec.get('y', -0.1) < 0 else y0 + (1 - spec['y']) * ph - len(rows) * row
-        placed = [(lx + dx, ly + row * (k + 0.5), trace) for k, line in enumerate(rows) for dx, trace in line]
-    else:
-        width = max(_text_width(t['name'], size) for t in items) + 36
-        lx = x0 + spec.get('x', 1.02) * pw
-        lx -= {'right': width, 'center': width / 2}.get(spec.get('xanchor'), 0)
-        ly = y0 + (1 - spec.get('y', 1.0)) * ph
-        ly -= {'bottom': row * len(items), 'middle': row * len(items) / 2}.get(spec.get('yanchor'), 0)
-        placed = [(lx, ly + row * (i + 0.5), trace) for i, trace in enumerate(items)]
+        ly = h - len(rows) * row - 4 if spec.get('y', -0.1) < 0 else y0 + (1 - spec['y']) * ph - len(rows) * row
+        return [(lx + dx, ly + row * (k + 0.5), trace) for k, line in enumerate(rows) for dx, trace in line]
+    width = max(_text_width(t['name'], size) for t in items) + 36
+    lx = x0 + spec.get('x', 1.02) * pw
+    lx -= {'right': width, 'center': width / 2}.get(spec.get('xanchor'), 0)
+    ly = y0 + (1 - spec.get('y', 1.0)) * ph
+    ly -= {'bottom': row * len(items), 'middle': row * len(items) / 2}.get(spec.get('yanchor'), 0)
+    return [(lx, ly + row * (i + 0.5), trace) for i, trace in enumerate(items)]
+
+
+def _legend(svg: _Svg, fig: Figure, items: list, box, w: int, m: dict, size: float, theme: dict) -> None:
+    placed = _legend_placements(fig.layout.get('legend', {}), items, box, svg.h, size)
     for i, (x, y, trace) in enumerate(placed):
         color = _trace_color(trace, fig.data.index(trace) if trace in fig.data else i, theme)
         mode = _mode(trace) if trace['type'] == 'scatter' else ''
@@ -902,13 +905,27 @@ def _require_native_room(fig, w, h, side, legend, show_legend, legend_size):
         left = x-width if anchor == 'right' else x-width/2 if anchor == 'center' else max(x, 8)
         if left < 0 or left+width > w:
             raise ValueError('figure dimensions leave insufficient room for data and labels')
-    legend_spec = layout.get('legend', {})
-    if show_legend and legend_spec.get('orientation') == 'h':
-        pw = w-side['l']-side['r']
-        lx = side['l'] + legend_spec.get('x', 0)*pw
-        if any(lx+dx < 0 or lx+dx+26+_text_width(trace['name'], legend_size) > w
-               for row in _legend_rows(legend, pw, legend_size) for dx, trace in row):
+    box = (side['l'], side['t'], w-side['l']-side['r'], h-side['t']-side['b'])
+    if show_legend:
+        placed = _legend_placements(layout.get('legend', {}), legend, box, h, legend_size)
+        if any(x < 0 or x+26+_text_width(trace['name'], legend_size) > w
+               or y-.75*legend_size < 0 or y+.75*legend_size > h
+               for x, y, trace in placed):
             raise ValueError('figure dimensions leave insufficient room for data and labels')
+    if any(t.get('type', 'scatter') not in _TRACES or t.get('type') in ('pie', 'sankey')
+           for t in fig.data):
+        return {}
+    _, _, axes, _ = _cartesian_axes(fig, box)
+    for ref, axis in axes.items():
+        title = _title(axis.spec)
+        if title and axis.spec.get('visible') is not False:
+            horizontal = ref.startswith('x')
+            title_size = _axis_label_metrics(axis, layout.get('font', {}).get('size', 12), horizontal)[2]
+            half = _text_width(title, title_size)/2
+            center = (axis.lo_px+axis.hi_px)/2
+            if center-half < 0 or center+half > (w if horizontal else h):
+                raise ValueError('figure dimensions leave insufficient room for data and labels')
+    return axes
 
 
 def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool = True, require_plot_area: bool = False) -> dict:
@@ -1042,16 +1059,14 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
     _, _, legend, show_legend, legend_size = _reserve_plot_space(
         fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
     if require_plot_area:
-        _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
+        native_axes = _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
     elif w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:
         return spec
     if require_plot_area and cartesian:
         # For explicitly sized charts, choose from the existing numeric tick
         # count using the actual reserved area and measured labels. Authored
         # intervals and category labels are never coarsened.
-        _, _, axes, _ = _cartesian_axes(fig, (side['l'], side['t'],
-            w-side['l']-side['r'], h-side['t']-side['b']))
-        for ref, axis in axes.items():
+        for ref, axis in native_axes.items():
             if axis.categories is not None or 'dtick' in axis.spec or 'tickvals' in axis.spec:
                 continue
             key = _axis_key(ref)

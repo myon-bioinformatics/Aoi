@@ -152,6 +152,12 @@ class FigureSpacingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
                 spatial_figure(**{**args, **overflow}, width=280, height=420,
                                font_size=14, spacing="narrow")
+        for overflow in (dict(legend_orientation="v", elements=[
+                            dict(type="line", name=f"観測{i}", points=[[0,i],[1,i]]) for i in range(20)]),
+                         dict(y_title="長い日本語の軸題"*10)):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**{**args, **overflow}, width=600, height=320,
+                               font_size=12, spacing="narrow")
         points3d = dict(elements=[dict(type="line", points=[[0,0,0],[1,1,1]])], dims=3)
         self.assertEqual(spatial_figure(**points3d),
                          spatial_figure(**points3d, spacing="narrow"))

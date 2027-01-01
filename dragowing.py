@@ -4221,10 +4221,13 @@ def _spatial_geometry():
         "vendor/ssislib/spatial_paths.py", "dragolib/_ssis_backend/spatial_paths.py"))
 
 
+_SPATIAL_SPACING_DEFAULT = object()
+
+
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
                    z_title="", show_anchors=True, anchor_labels=True, margin=None, timeline=None,
                    aspect=None, legend_orientation=None, width=None, height=None,
-                   font_size=None, spacing="normal"):
+                   font_size=None, spacing=_SPATIAL_SPACING_DEFAULT):
     """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
 
     基準点・制御点・半径から SSIS の spatial_paths が生成した座標を、
@@ -4235,6 +4238,9 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
     native 寸法。指定時は描画領域を検証し、spacing で余白を選ぶ。座標・等縮尺・
     指定済 margin は変えない。3D は従来の Plotly host に任せる。
     """
+    explicit_spacing = spacing is not _SPATIAL_SPACING_DEFAULT
+    if not explicit_spacing:
+        spacing = "normal"
     if dims != 2 and any(v is not None for v in (width, height, font_size)):
         raise ValueError("native dimensions and typography require dims=2")
     if spacing != "normal":
@@ -4399,6 +4405,10 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
     spec = {"data": traces, "layout": _clear(layout)}
     if dims == 2:
         spec = _native_cartesian_layout(spec, width, height, font_size, spacing=spacing)
+        # Preserve the historically authored normal fence, which measured
+        # labels, while omission retains the ordinary default byte-for-byte.
+        if explicit_spacing and spacing == "normal" and all(v is None for v in (width, height, font_size)):
+            spec = static_svg().apply_spacing(spec, spacing)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -4499,6 +4509,7 @@ def _figure_spec(record: dict, spacing: str) -> dict:
     # A spatial figure with a native size resolves its selected preset once
     # inside the constructor, rather than reserving normal margins first.
     owns_spacing = kind == "graph" or (kind == "spatial" and (selected != "normal" or
+                        "spacing" in record["args"] or
                         any(args.get(key) is not None for key in ("width", "height", "font_size"))))
     if owns_spacing:
         args["spacing"] = selected

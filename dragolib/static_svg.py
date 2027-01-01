@@ -384,6 +384,12 @@ def _rgb(color: str) -> tuple[int, int, int]:
     return {'white': (255, 255, 255), 'black': (0, 0, 0)}.get(color, (0, 0, 0))
 
 
+def _text_line_start(y, size, count, valign):
+    step = size * 1.3
+    return y - (count - 1) * step * {'top': 0, 'middle': 0.5, 'bottom': 1}[valign] \
+        + {'top': size / 2, 'middle': 0, 'bottom': -size / 2}[valign], step
+
+
 class _Svg:
     def __init__(self, width: int, height: int, font: dict, ink: str, *, id_prefix=''):
         self.w, self.h, self.out = width, height, []
@@ -407,9 +413,7 @@ class _Svg:
         size = size or self.size
         lines = _lines(text)
         parts = re.split(r'<br\s*/?>', str(text), flags=re.I)
-        step = size * 1.3
-        first = y - (len(lines) - 1) * step * {'top': 0, 'middle': 0.5, 'bottom': 1}[valign] \
-            + {'top': size / 2, 'middle': 0, 'bottom': -size / 2}[valign]
+        first, step = _text_line_start(y, size, len(lines), valign)
         for k, (line, bold) in enumerate(lines):
             ly = first + k * step
             extra = f' transform="rotate({_n(rotate)} {_n(x)} {_n(y)})"' if rotate else ''
@@ -896,7 +900,65 @@ def _axis_label_metrics(axis: _Axis, base_size: float, horizontal: bool):
     return gap, size, title_size, title_offset, outward, width, height, ticks
 
 
-def _require_native_room(fig, w, h, side, legend, show_legend, legend_size):
+class _NativeTextBounds:
+    """Measure the renderer's text placements with conservative fallback glyph boxes."""
+
+    def __init__(self, w, h, size):
+        self.w, self.h, self.size, self.bounds = w, h, size, []
+
+    def text(self, x, y, text, *, anchor='middle', size=None, rotate=None, valign='middle', **kwargs):
+        size = size or self.size
+        lines = _lines(text)
+        first, step = _text_line_start(y, size, len(lines), valign)
+        angle = math.radians(rotate or 0)
+        cos, sin = math.cos(angle), math.sin(angle)
+        for k, (line, _) in enumerate(lines):
+            width = _text_width(escape(line), size)
+            left = x - width * {'start': 0, 'middle': .5, 'end': 1}[anchor]
+            center_y = first + k * step
+            corners = [(x + (px-x)*cos - (py-y)*sin, y + (px-x)*sin + (py-y)*cos)
+                       for px in (left, left+width) for py in (center_y-.75*size, center_y+.75*size)]
+            rect = (min(px for px, _ in corners), min(py for _, py in corners),
+                    max(px for px, _ in corners), max(py for _, py in corners))
+            if rect[0] < -1e-6 or rect[1] < -1e-6 or rect[2] > self.w+1e-6 or rect[3] > self.h+1e-6:
+                raise ValueError('figure dimensions leave insufficient room for data and labels')
+            self.bounds.append(rect)
+
+
+def _require_native_text(fig, w, h, box, legend, show_legend, legend_size):
+    traces, pairs, axes, _ = _cartesian_axes(fig, box)
+    size = fig.layout.get('font', {}).get('size', 12)
+    measure = _NativeTextBounds(w, h, size)
+    for xr, yr in pairs:
+        ax, ay = axes[xr], axes[yr]
+        left, right = sorted((ax.lo_px, ax.hi_px))
+        top, bottom = sorted((ay.lo_px, ay.hi_px))
+        _axis_labels(measure, ax, ay, (left, top, right, bottom))
+    axis_bounds = list(measure.bounds)
+    if show_legend:
+        measure.bounds.clear()
+        for x, y, trace in _legend_placements(fig.layout.get('legend', {}), legend, box, h, legend_size):
+            measure.text(x+26, y, trace['name'], anchor='start', size=legend_size)
+        if any(min(a[2], b[2]) > max(a[0], b[0]) + 1 and
+               min(a[3], b[3]) > max(a[1], b[1]) + 1
+               for a in axis_bounds for b in measure.bounds):
+            raise ValueError('figure dimensions leave insufficient room for data and labels')
+    # Unclipped named scatter points (including spatial anchors) are drawn
+    # outside the plot, but must remain inside an explicitly sized canvas.
+    for trace in traces:
+        if trace['type'] != 'scatter' or 'text' not in _mode(trace) or trace.get('text') is None:
+            continue
+        if trace.get('cliponaxis') is not False:
+            continue
+        ax, ay = axes[trace.get('xaxis', 'x')], axes[trace.get('yaxis', 'y')]
+        ys = list(trace.get('y', []))
+        xs = list(trace.get('x', range(len(ys))))
+        pts = [(ax.pos(x), ay.pos(y)) for x, y in zip(xs, ys) if x is not None and y is not None]
+        for x, y, label in _scatter_text_positions(trace, pts, size):
+            measure.text(x, y, label, size=trace.get('textfont', {}).get('size'))
+
+
+def _require_native_room(fig, w, h, side, legend, show_legend, legend_size, *, check_text=False):
     """Check an explicitly sized canvas using the renderer's own text and legend metrics."""
     if w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:
         raise ValueError('figure dimensions leave insufficient room for data and labels')
@@ -930,6 +992,8 @@ def _require_native_room(fig, w, h, side, legend, show_legend, legend_size):
             center = (axis.lo_px+axis.hi_px)/2
             if center-half < 0 or center+half > (w if horizontal else h):
                 raise ValueError('figure dimensions leave insufficient room for data and labels')
+    if check_text:
+        _require_native_text(fig, w, h, box, legend, show_legend, legend_size)
     return axes
 
 
@@ -955,7 +1019,7 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
             side = {**spacing_margin('normal'), **original['margin']}
             _, _, legend, show_legend, legend_size = _reserve_plot_space(
                 fig, _theme(original), w, side, original.get('font', {}).get('size', 12))
-            _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
+            _require_native_room(fig, w, h, side, legend, show_legend, legend_size, check_text=True)
         return spec
     if any(t.get('type', 'scatter') not in _TRACES for t in spec.get('data', ())):
         return spec  # a 3D host or a different renderer owns this geometry
@@ -1140,6 +1204,12 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
         else:
             raise ValueError('figure dimensions leave insufficient room for automatic axis labels')
     layout['margin'] = chosen
+    if require_plot_area and cartesian:
+        fig = Figure(out)
+        side = dict(chosen)
+        _, _, legend, show_legend, legend_size = _reserve_plot_space(
+            fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
+        _require_native_room(fig, w, h, side, legend, show_legend, legend_size, check_text=True)
     if spacing == 'normal' and cartesian:
         # Only explicit normal resolution with an actually insufficient
         # native margin gets a Plotly text guard; ordinary normal stays intact.
@@ -1287,6 +1357,15 @@ def _scatter_text_rise(marker_size, font_size: float) -> float:
     return max(12, marker_size / 1.6 + 1 + .6 * font_size) if type(marker_size) in (int, float) else 12
 
 
+def _scatter_text_positions(t, pts, base_size):
+    texts = t['text'] if isinstance(t['text'], (list, tuple)) else [t['text']] * len(pts)
+    below = t.get('textposition', 'top center').startswith('bottom')
+    font = t.get('textfont', {})
+    size = t.get('marker', {}).get('size', 6) if 'markers' in _mode(t) else 0
+    rise = _scatter_text_rise(size, font.get('size', base_size))
+    return ((x, y + (rise if below else -rise), label) for (x, y), label in zip(pts, texts))
+
+
 def _scatter(svg: _Svg, t: dict, index: int, ax: _Axis, ay: _Axis, theme: dict, *, line_clip=None) -> None:
     ys = list(t.get('y', []))
     xs = list(t.get('x', range(len(ys))))
@@ -1342,21 +1421,17 @@ def _scatter(svg: _Svg, t: dict, index: int, ax: _Axis, ay: _Axis, theme: dict, 
         for k, (x, y) in enumerate(pts):
             _marker(svg, x, y, marker, mc[k] if isinstance(mc, (list, tuple)) else mc, k)
     if 'text' in mode and t.get('text') is not None:
-        texts = t['text'] if isinstance(t['text'], (list, tuple)) else [t['text']] * len(pts)
-        below = t.get('textposition', 'top center').startswith('bottom')
         # textfont as plotly reads it: colour, size, bold weight and a text-shadow as a halo (its first colour, as wide
         # as twice its farthest reach: an offset's length or half a blur); above/below a marker larger than the
         # default, the text clears it as plotly's does (its radius / .8 + 1, plus .6 em)
         font = t.get('textfont', {})
-        size = t.get('marker', {}).get('size', 6) if 'markers' in mode else 0
-        rise = _scatter_text_rise(size, font.get('size', svg.size))
         shadow = font.get('shadow', 'none')
         halo = re.search(r'#[0-9a-fA-F]{3,6}\b|rgba?\([^)]*\)', shadow)
         reach = [max(math.hypot(float(x), float(y)), float(b or 0) / 2)
                  for x, y, b in re.findall(r'(-?[\d.]+)px\s+(-?[\d.]+)px(?:\s+([\d.]+)px)?', shadow)]
         halo = halo and (halo[0], 2 * max(reach, default=0))
-        for (x, y), label in zip(pts, texts):
-            svg.text(x, y + (rise if below else -rise), label, size=font.get('size'), color=font.get('color'),
+        for x, y, label in _scatter_text_positions(t, pts, svg.size):
+            svg.text(x, y, label, size=font.get('size'), color=font.get('color'),
                      weight=font.get('weight') in ('bold', 700, 800, 900) or None, family=font.get('family'),
                      halo=halo)
     if faded:

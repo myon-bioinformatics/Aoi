@@ -110,6 +110,11 @@ class FigureSpacingTests(unittest.TestCase):
         ordinary = spatial_figure(**args)
         self.assertEqual(ordinary, spatial_figure(**args, width=None, height=None, font_size=None))
         self.assertEqual(ordinary, figure_fence_spec(body("spatial", **args)))
+        authored_normal = spatial_figure(**args, spacing="normal")
+        self.assertEqual(authored_normal, figure_spacing(ordinary, "normal"))
+        self.assertEqual(authored_normal, figure_fence_spec(body("spatial", **args, spacing="normal")))
+        self.assertEqual(authored_normal, figure_fence_spec("\n".join(
+            figure_markdown("spatial", to="toon", **args, spacing="normal").splitlines()[1:-1])))
         self.assertEqual(figure_spacing(ordinary, "narrow"), spatial_figure(**args, spacing="narrow"))
         for width, height, size, spacing in ((280, 400, 14, "narrow"),
                                              (350, 420, 14, "narrow"),
@@ -137,7 +142,10 @@ class FigureSpacingTests(unittest.TestCase):
                 self.assertGreaterEqual(float(plot_rect(spec).get("height")), 64)
                 for label in ("舞台の位置", "横 [m]", "奥行 [m]", "演者の位置", "観客の向き"):
                     self.assertIn(label, figure_themed_svg(spec))
-        margin = dict(l=50, r=40, t=48, b=48)
+        # The old 50px left margin placed the rotated title at x=1.64;
+        # its fallback glyphs extend outside the canvas. Keep a valid authored
+        # margin exact, and reject the previous clipped one below.
+        margin = dict(l=70, r=40, t=48, b=80)
         explicit = spatial_figure(**args, width=320, height=420, font_size=14,
                                   margin=margin, spacing="narrow")
         self.assertEqual(explicit["layout"]["margin"], margin)
@@ -162,6 +170,19 @@ class FigureSpacingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
                 spatial_figure(**{**args, **overflow}, width=600, height=320,
                                font_size=12, spacing="narrow")
+        for invalid_margin in (dict(l=50, r=40, t=48, b=48),
+                               dict(l=70, r=40, t=48, b=20),
+                               dict(l=40, r=32, t=48, b=20)):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**args, width=320, height=420, font_size=14,
+                               margin=invalid_margin, spacing="narrow")
+        anchor_args = dict(anchors={"左上":[0,3], "右下":[4,0]}, elements=[
+            dict(type="line", name="比較", points=[[0,3],[4,0]])])
+        visible = spatial_figure(**anchor_args, width=480, height=460, font_size=14, spacing="narrow")
+        self.assertIn("左上", figure_themed_svg(visible))
+        with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+            spatial_figure(**{**anchor_args, "anchors":{"長い基準点の名前"*4:[0,3], "右下":[4,0]}},
+                           width=280, height=420, font_size=14, spacing="narrow")
         points3d = dict(elements=[dict(type="line", points=[[0,0,0],[1,1,1]])], dims=3)
         self.assertEqual(spatial_figure(**points3d),
                          spatial_figure(**points3d, spacing="narrow"))

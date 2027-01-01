@@ -2359,3 +2359,48 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-diaper-medical-deduction-certification","板橋区 おむつ代の医療費控除に関する認定申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/041/617/omutsu2.pdf","b8764159c7c34f0fb4e00bf28c3d95cb73af95f198b142a2fbabdf24af7cb600",272114,2,882,94,93,0,0,755978,28806,true,"reference-only; measured 2 blank pages; first form with printed revision Reiwa 8.4; front and reverse issuer review; no personal/health values or tax eligibility inferred; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 18:15 JST 巡回 — 板橋区 介護証の再交付・居宅／介護予防サービス計画
+
+板橋区公式ホームページの現行添付から、介護保険負担割合証及び減額等認定証再交付申請書（案内2026年12月1日更新）、居宅サービス計画作成依頼等届出書の通常・小規模多機能・看護小規模多機能の3原本（同12月8日更新）、介護予防サービス計画作成依頼（変更）届出書（同4月3日更新）の5原本を確認した。案内更新日は様式の施行日と同一視しない。記入例や保険証原本、事業者記録は対象外。全9頁を計測と同じ原PDFバイトからメモリ内で表示し、氏名・個人番号・住所・計画作成者・選択欄等の提出者記入欄は未記入と目視した。裏面の窓口情報・受付欄も除外せず、固定印字・発行者欄と個人値を区別する。各サービスの対象・手続要件は独自推定しない。
+
+既登録413件のID・公式URL・原本SHA256と新規相互の照合で重複なし。原本513,168 B、未記入9頁。うちテキスト層あり3原本5頁は286,286 B、文字2,783・スパン238・描画695、画像0・置換文字0で、固定Ironmate TOONとCCCC Deflate9の型付き抽出構造2,758,294 B → 97,192 B（3/3正規JSON構造・TOON再符号化・圧縮復元バイト列/SHA完全一致）。通常の居宅計画と介護予防計画の残り2原本4頁は画像のみ（226,882 B、文字・スパン・描画いずれも0、画像4ブロックを除外）。この2原本の680 B → 232 Bはページ寸法・番号等の空抽出構造に限る2/2完全往復であり、文字内容・画像・様式の復元、原PDF全体の圧縮とは扱わない。表の roundtrip_exact は各型付き抽出構造の往復だけを示す。OCR、必要項目の独立網羅、印刷適合、受理可否は別途未検証。板橋区公式サイトはトップページへのリンクを原則自由としているが、深いURLは変更・削除され得ることと出典明示、無断複製・転用の制限を示す。原本・画像・全文・座標・個人情報は保存／配布せず、公式URLは出典識別子のみとし、許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T18:21:25+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1003695.html"
+source_title: 板橋区 介護保険負担割合証及び減額等認定証再交付申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-cost-share-certificate-reissue","板橋区 介護保険負担割合証及び減額等認定証再交付申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/695/attach_74644_1.pdf","166d0f355788be8417319994c587dbce948f45452cf988a7af73f35319cdab13",74254,1,470,66,373,0,0,792593,25051,true,"reference-only; measured 1 blank page; distinct cost-share/reduction certificate reissue; no identifiers acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T18:21:25+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1003691.html"
+source_title: 板橋区 居宅サービス計画作成依頼等届出書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-home-service-plan-notice","板橋区 介護保険居宅サービス計画作成依頼等届出書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/691/attach_1143_11.pdf","9a1c594998ed862607182da1a9c1754609f823887170a523e0b333b46580ce69",104550,2,0,0,0,2,0,340,116,true,"reference-only; measured 2 blank pages; raster-only two pages; no text layer or vector drawings; 2 image blocks excluded; roundtrip exact for page metadata only; OCR and visual review required; no full text or geometry distributed; original untouched"
+  "itabashi-care-home-service-plan-small-scale-notice","板橋区 介護保険居宅サービス計画作成依頼等届出書（小規模多機能型居宅介護用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/691/attach_1143_8.pdf","e48a9ebde36bbe9e88ee52362ee37645f03a23f02fce50b68084f42d0f59c2f3",69282,2,1157,87,161,0,0,985268,36221,true,"reference-only; measured 2 blank pages; small-scale multifunctional home-care variant; reverse contact/issuer fields; no personal values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-care-home-service-plan-nursing-small-scale-notice","板橋区 介護保険居宅サービス計画作成依頼等届出書（看護小規模多機能型居宅介護用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/691/kaangoshoukibo202612.pdf","9a5ffdbcefb0ea36209294e17fd1ffcc6177f508c7dde645f491f2c90cd75f4e",142750,2,1156,85,161,0,0,980433,35920,true,"reference-only; measured 2 blank pages; nursing small-scale multifunctional home-care variant; reverse contact/issuer fields; no personal values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T18:21:25+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kaigo/shinseisho/1003696.html"
+source_title: 板橋区 介護予防サービス計画作成・ケアマネジメント依頼（変更）届出書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-care-prevention-service-plan-notice","板橋区 介護予防サービス計画作成依頼（変更）届出書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/696/attach_76998_11.pdf","664b9ab37f12b55509992bb1dc7629cd1fa3b6028a884dd4435622f83539fc58",122332,2,0,0,0,2,0,340,116,true,"reference-only; measured 2 blank pages; raster-only two pages; no text layer or vector drawings; 2 image blocks excluded; roundtrip exact for page metadata only; OCR and visual review required; no full text or geometry distributed; original untouched"
+```
+

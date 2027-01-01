@@ -2177,3 +2177,51 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "nerima-toyotama-hatsuratsu-purpose-external-fee-reduction-exemption","練馬区立はつらつセンター豊玉 目的外利用 使用料減額・免除申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigaigengakumenjyo.pdf","b619724f164b7705c9c32c5c092cbce35225f5c07e0c2412e1aa3ffdf6c74498",4600,1,316,60,74,0,0,345146,11423,true,"reference-only; measured 1 blank page; fee reduction or exemption; approval/grounds issuer-only; no eligibility inferred; no full text or geometry distributed; original untouched"
   "nerima-toyotama-hatsuratsu-purpose-external-fee-refund","練馬区立はつらつセンター豊玉 目的外利用 使用料還付申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigaikannpu.pdf","9b184b028383406115198f815d666c1655de054d0951d4e984f143e4f2011d8a",5641,1,348,64,82,0,0,375478,12212,true,"reference-only; measured 1 blank page; fee refund; refund amount and grounds issuer-only; no eligibility inferred; no full text or geometry distributed; original untouched"
 ```
+
+## 2027-01-01 15:15 JST 巡回 — 練馬区 はつらつセンター豊玉の目的外利用変更・取消
+
+区公式「はつらつセンター」の現行案内（2026年1月26日更新）に残っていた目的外利用変更申請と承認取消申請の2原本を確認した。変更前後の利用内容・申請理由・代表者などの記入欄は未記入で、料金・取消の適用要件を独自推定しない。追加の規約や個人情報は取得しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T15:17:55+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.html"
+source_title: 練馬区 はつらつセンター
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "nerima-toyotama-hatsuratsu-purpose-external-use-change","練馬区立はつらつセンター豊玉 目的外利用変更申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigairiyouhenkou.pdf","bd30866ae9183780ab95637e725f80a41b5b71c57720eec88923e032b54f7d77",7119,1,492,100,335,0,0,774971,22910,true,"reference-only; measured 1 blank page; purpose-external use change before/after request; no full text or geometry distributed; original untouched"
+  "nerima-toyotama-hatsuratsu-purpose-external-use-cancellation","練馬区立はつらつセンター豊玉 目的外利用承認取消申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/shisetsu/0000111111122.files/mokutekigairiyousyounintorikesi.pdf","343a1ebc075ae67643ebd8b96fbf8996af32528f86876913c5dc12597f3e3296",4398,1,245,62,82,0,0,315729,10202,true,"reference-only; measured 1 blank page; purpose-external approval cancellation request; no full text or geometry distributed; original untouched"
+```
+
+## 2027-01-01 15:15 JST 巡回 — 練馬区 高齢者筋力向上トレーニング・いきがいデイサービス
+
+公式各案内の現行添付（筋力向上トレーニングは2026年12月16日、いきがいデイサービスは2026年10月30日更新）で、利用申請書の2原本を確認した。案内更新日は様式の施行日と同一視しない。各2頁を計測原本バイトと同じメモリ内で表示し、氏名・健康状態・緊急連絡先・介護予防支援事業者等の記入欄は未記入と目視した。選択肢・説明・施設名は固定印刷で、個人の回答・診断・利用可否は推定しない。既登録の寝具、調髪、紙おむつ、車いす各申請書は今回追加しない。
+
+今回の4原本は既登録399件のID・公式URL・原本SHA256と新規相互で照合し重複なし。181,211 B、未記入6頁、文字4,848・スパン562・描画2,059、画像45ブロック除外、置換文字0。固定Ironmate TOONおよびCCCC Deflate9で型付き抽出構造5,794,929 B → 175,790 B、4/4正規JSON構造・TOON再符号化・圧縮復元バイト列とSHA完全一致。画像内文字・OCR・必要項目の独立網羅・印刷適合・受理可否は未検証。原本・画像・全文・座標・個人情報は保存／配布しない。練馬区公式サイトはリンク元URLの連絡を求め、無断転載・複製を制限するため、公式URLは参照識別子に限定し、許諾・連絡済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T15:17:55+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/kenko/kinryoku_training.html"
+source_title: 練馬区 高齢者筋力向上トレーニング事業
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "nerima-senior-strength-training-use","練馬区高齢者筋力向上トレーニング事業利用申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/kenko/kinryoku_training.files/riyoushinseisyo.pdf","f51b711b600d00f910e6ca52634b7e36f2add8910a0dbb66601ab1f2359c7570",151712,2,1718,118,448,0,0,1646561,49537,true,"reference-only; measured 2 blank pages; includes health/safety questionnaire and provider field; no personal values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T15:17:55+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/kenko/kenkochojuhatsuratsu/ikigai.html"
+source_title: 練馬区 いきがいデイサービス事業
+reuse_policy: "https://www.city.nerima.tokyo.jp/aboutweb/sitepolicy.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "nerima-senior-ikigai-day-service-use","練馬区いきがいデイサービス事業利用申請書","https://www.city.nerima.tokyo.jp/hokenfukushi/koreisha/kenko/kenkochojuhatsuratsu/ikigai.files/080401shinseisyo.pdf","a631a69fbfd4a294385c53307037a654c40c90bcaabd54b7bce3935dd8b9a744",17982,2,2393,282,1194,45,0,3057668,93141,true,"reference-only; measured 2 blank pages; includes health checklist and emergency-contact/provider fields; embedded image blocks excluded; OCR and visual review required; no personal values acquired; no full text or geometry distributed; original untouched"
+```
+

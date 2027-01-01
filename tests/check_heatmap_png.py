@@ -745,6 +745,14 @@ def check_table_page_conflicts(browser, origin, html):
     """Separate same-origin views must not overwrite each other's saved tables."""
     url = origin + "/" + html.name
     key = "dragowing-heatmap/2:tables"
+    # Simulate a host that mounts the shared records module before the editor.
+    # The canonical explicit scope must still win without a duplicate key.
+    first, last = html.read_text(encoding="utf-8").rsplit('<script type="module">', 1)
+    hosted = first + '<script type="module">globalThis.PySaiyanWeBoo.bindDrafts(document);</script><script type="module">' + last
+    def host(context):
+        context.route(url, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=hosted))
+    def backup(page, keys):
+        return page.evaluate("keys=>document.dispatchEvent(new CustomEvent('pswb-before-backup',{cancelable:true,detail:{keys}}))",keys)
     def current(page):
         return page.evaluate("key=>localStorage.getItem(key)", key)
     def values(page):
@@ -756,6 +764,7 @@ def check_table_page_conflicts(browser, origin, html):
     def matrix(page):
         return page.locator('a[download="matrix.json"]').evaluate("async a=>(await fetch(a.href)).json()")
     def seed(context, width, theme):
+        host(context)
         first = context.new_page()
         first.goto(url)
         first.locator("[data-ui-theme-switch]").select_option(theme)
@@ -764,6 +773,9 @@ def check_table_page_conflicts(browser, origin, html):
         put(first,2)
         tab(first,1)
         assert values(first) == [1,2]
+        assert first.evaluate("document.querySelector('#table-pages-draft').pswbBackupDraft.key") == key
+        assert first.evaluate("localStorage.getItem('pswb-drafts:tables')") is None
+        assert backup(first, ["dragowing-heatmap/2:*"]) and values(first) == [1,2]
         second = context.new_page()
         second.goto(url)
         assert values(second) == [1,2]
@@ -787,6 +799,8 @@ def check_table_page_conflicts(browser, origin, html):
                 tab(b,2)
                 put(b,222)                       # different-table conflict
                 assert matrix(b)["z"] == [[222]] and current(a) == durable
+                assert backup(b, ["pswb-drafts:other"])  # unrelated backup remains available
+                assert not backup(b, ["dragowing-heatmap/2:*"]) and current(a) == durable
                 independent = context.new_page()
                 independent.goto(url)
                 assert values(independent) == [111,2]
@@ -824,6 +838,8 @@ def check_table_page_conflicts(browser, origin, html):
                 assert current(page) == saved and matrix(page)["z"] == [[707]]
                 warning=page.locator("#table-pages-warning")
                 assert warning.is_visible() and "保存できません" in warning.inner_text()
+                assert not backup(page, [key]) and current(page) == saved
+                assert backup(page, ["pswb-drafts:other"])
             with browser.new_context(viewport={"width":width,"height":960}) as context:
                 # A failed first migration may not remove the old individual draft.
                 context.add_init_script("""(() => {
@@ -839,7 +855,9 @@ def check_table_page_conflicts(browser, origin, html):
                 assert current(page) is None and matrix(page)["z"] == [[808]]
                 assert page.evaluate("localStorage.getItem('dragowing-heatmap/2:source')") == "[[808]]"
                 assert "保存できません" in page.locator("#table-pages-warning").inner_text()
-    return {"status":"pass","widths":[320,1280],"themes":["modern","github-like"],"stale_view":True,"different_table":True,"same_table":True,"deleted_table":True,"quota_failure":True,"failed_migration_retains_legacy":True}
+                assert not backup(page, [key]) and current(page) is None
+                assert page.evaluate("localStorage.getItem('dragowing-heatmap/2:source')") == "[[808]]"
+    return {"status":"pass","widths":[320,1280],"themes":["modern","github-like"],"stale_view":True,"different_table":True,"same_table":True,"deleted_table":True,"quota_failure":True,"failed_migration_retains_legacy":True,"host_prebind_scoped":True,"backup_healthy":True,"backup_conflict_refused":True,"unrelated_backup":True}
 
 
 def check_tsv_drafts(browser, origin, html):

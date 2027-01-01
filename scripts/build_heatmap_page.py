@@ -126,7 +126,7 @@ PAGE = r"""<!doctype html>
   <option value="both">表とヒートマップ</option><option value="raw">表・生データ</option><option value="heatmap">ヒートマップ</option>
 </select>
 <p class="ui-muted" id="table-pages-warning" role="status" aria-live="polite" hidden></p>
-<input type="hidden" id="table-pages-draft" data-ui-draft="tables" value="">
+<div id="table-pages-storage" hidden><input type="hidden" id="table-pages-draft" value=""></div>
 
 <div class="ui-grid" data-simplex-workspace data-ui-design-workspace>
 <details class="ui-panel hm-details" id="table-details" data-ui-design-region="cells" data-ui-design-live open hidden>
@@ -1040,7 +1040,8 @@ SCRIPT = r"""(() => {
 
   // One shared records draft owns all table sources; the live fields project
   // only its selected table. Never persist a second copy of those fields.
-  const scope = "dragowing-heatmap/2", tablesDraft = el("table-pages-draft");
+  const scope = "dragowing-heatmap/2", tableStorageKey = scope + ":tables";
+  const storeRoot = el("table-pages-storage"), tablesDraft = el("table-pages-draft");
   const appearanceDraft = el("table-appearance-draft"), paintDraft = el("cell-paint-draft");
   const tableFields = [...document.querySelectorAll("[data-table-field]")];
   const fieldValue = field => field.type === "checkbox" ? (field.checked ? "1" : "") : field.value;
@@ -1067,9 +1068,13 @@ SCRIPT = r"""(() => {
   }
   // The only old-data path is migration from the original single table.
   const legacy = Object.fromEntries(fieldKeys.map(key => [key, ui.keeper(scope + ":" + key)]));
-  const [readTables] = ui.keeper(scope + ":tables");
+  const [readTables] = ui.keeper(tableStorageKey);
   const stored = readTables();
-  ui.bindDrafts(document, { scope });
+  // A host may automatically mount records before this editor starts.
+  // Claim this one field with its canonical scope before making it visible
+  // to other mounts. The shared binder still owns the one storage key.
+  tablesDraft.dataset.uiDraft = "tables";
+  ui.bindDrafts(storeRoot, { scope });
   // The deck and its accepted storage bytes must describe the same read.
   // A second tab can change storage between that read and the binding.
   tablesDraft.value = stored ?? "";
@@ -1117,7 +1122,7 @@ SCRIPT = r"""(() => {
   // This is conflict detection, not atomic multi-window collaboration.
   // The event is advisory; each write also compares the current stored bytes.
   window.addEventListener("storage", event => {
-    if (event.key === scope + ":tables" || event.key === null) detectStorageConflict();
+    if (event.key === tableStorageKey || event.key === null) detectStorageConflict();
   });
   applyFields(selectedTable().fields);
   function saveDraft() {
@@ -1149,6 +1154,19 @@ SCRIPT = r"""(() => {
     }
     tablePages?.render();
   }
+  // The shared backup flush normally writes each bound field. On this
+  // multi-table deck its full contents must pass the same conflict guard
+  // first; do not let a stale or unsaved RAM deck become a saved backup.
+  document.addEventListener("pswb-before-backup", event => {
+    const keys = event.detail?.keys;
+    if (!Array.isArray(keys) || !keys.some(key => typeof key === "string" &&
+        (key === tableStorageKey || (key.endsWith("*") && tableStorageKey.startsWith(key.slice(0, -1)))))) return;
+    saveDraft();
+    if (storedInvalid || storageConflict || readTables() !== acceptedStorage || tablesDraft.value !== acceptedStorage) {
+      event.preventDefault();
+      event.stopImmediatePropagation();  // the rejected backup must not flush this field
+    }
+  }, true);
   for (const field of tableFields) field.addEventListener("input", saveDraft);
   el("table-page-view").onchange = () => { applyTableView(); saveDraft(); ui.refreshScroll(); };
   function activateTable(id) {

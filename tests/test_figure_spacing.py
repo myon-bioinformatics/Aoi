@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (figure_spacing_options, figure_spacing, figure_svg, figure_themed_svg,
                        figure_fence_spec, figure_fence_html, figure_markdown, figure_fence_text,
-                       graph_figure, multi_series_figure, series_figure)
+                       graph_figure, multi_series_figure, series_figure, spatial_figure)
 
 
 def body(kind, **args):
@@ -101,6 +101,106 @@ class FigureSpacingTests(unittest.TestCase):
                             dict(width=240, height=240, font_size=48)):
                 with self.subTest(kind=kind, invalid=invalid), self.assertRaises(ValueError):
                     build(**args, **invalid)
+
+    def test_native_spatial_dimensions_use_the_same_cartesian_contract(self):
+        args = dict(elements=[dict(type="line", name="演者の位置", points=[[0, 0], [1, 1]]),
+                              dict(type="line", name="観客の向き", points=[[0, 1], [1, 0]])],
+                    title="舞台の位置", x_title="横 [m]", y_title="奥行 [m]",
+                    show_anchors=False, legend_orientation="h")
+        ordinary = spatial_figure(**args)
+        self.assertEqual(ordinary, spatial_figure(**args, width=None, height=None, font_size=None))
+        self.assertEqual(ordinary, figure_fence_spec(body("spatial", **args)))
+        authored_normal = spatial_figure(**args, spacing="normal")
+        self.assertEqual(authored_normal, figure_spacing(ordinary, "normal"))
+        self.assertEqual(authored_normal, figure_fence_spec(body("spatial", **args, spacing="normal")))
+        self.assertEqual(authored_normal, figure_fence_spec("\n".join(
+            figure_markdown("spatial", to="toon", **args, spacing="normal").splitlines()[1:-1])))
+        self.assertEqual(figure_spacing(ordinary, "narrow"), spatial_figure(**args, spacing="narrow"))
+        for width, height, size, spacing in ((280, 400, 14, "narrow"),
+                                             (350, 420, 14, "narrow"),
+                                             (520, 460, 16, "normal"),
+                                             (520, 460, 16, "wide")):
+            with self.subTest(width=width, spacing=spacing):
+                native = dict(width=width, height=height, font_size=size, spacing=spacing)
+                spec = spatial_figure(**args, **native)
+                self.assertEqual(spec, figure_fence_spec(body("spatial", **args, **native)))
+                self.assertEqual(spec, figure_fence_spec(body("spatial", **args,
+                    width=width, height=height, font_size=size), spacing=spacing))
+                self.assertEqual(spec, figure_fence_spec("\n".join(
+                    figure_markdown("spatial", to="toon", **args, **native).splitlines()[1:-1])))
+                self.assertEqual(spec["data"], ordinary["data"])
+                self.assertEqual(spec["layout"]["yaxis"]["scaleanchor"], "x")
+                self.assertEqual(spec["layout"]["yaxis"]["scaleratio"], 1)
+                self.assertEqual(spec["layout"]["legend"]["yref"], "container")
+                self.assertEqual(spec["layout"]["legend"]["y"], 0)
+                self.assertEqual(spec["layout"]["legend"]["yanchor"], "bottom")
+                root = ET.fromstring(figure_svg(spec))
+                self.assertEqual(root.get("viewBox"), f"0 0 {width} {height}")
+                self.assertTrue(all(float(n.get("font-size")) == size for n in root.iter()
+                                    if n.tag.endswith("text")))
+                self.assertGreaterEqual(float(plot_rect(spec).get("width")), 64)
+                self.assertGreaterEqual(float(plot_rect(spec).get("height")), 64)
+                for label in ("舞台の位置", "横 [m]", "奥行 [m]", "演者の位置", "観客の向き"):
+                    self.assertIn(label, figure_themed_svg(spec))
+        # The old 50px left margin placed the rotated title at x=1.64;
+        # its fallback glyphs extend outside the canvas. Keep a valid authored
+        # margin exact, and reject the previous clipped one below.
+        margin = dict(l=70, r=40, t=48, b=80)
+        explicit = spatial_figure(**args, width=320, height=420, font_size=14,
+                                  margin=margin, spacing="narrow")
+        self.assertEqual(explicit["layout"]["margin"], margin)
+        self.assertEqual(explicit["layout"]["legend"], ordinary["layout"]["legend"])
+        self.assertEqual(explicit["data"], ordinary["data"])
+        for invalid in (dict(width=True), dict(width=239), dict(height=4097),
+                        dict(font_size=7), dict(font_size=49), dict(spacing=None),
+                        dict(width=240, height=240, font_size=48),
+                        dict(width=240, margin=dict(l=100, r=100, t=48, b=48))):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                spatial_figure(**args, **invalid)
+        for overflow in (dict(title="長い日本語のタイトル"*5),
+                         dict(elements=[dict(type="line", name="非常に長い日本語の凡例の項目"*5,
+                                             points=[[0,0],[1,1]]),
+                                        dict(type="line", name="比較", points=[[1,0],[0,1]])])):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**{**args, **overflow}, width=280, height=420,
+                               font_size=14, spacing="narrow")
+        for overflow in (dict(legend_orientation="v", elements=[
+                            dict(type="line", name=f"観測{i}", points=[[0,i],[1,i]]) for i in range(20)]),
+                         dict(y_title="長い日本語の軸題"*10)):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**{**args, **overflow}, width=600, height=320,
+                               font_size=12, spacing="narrow")
+        for invalid_margin in (dict(l=50, r=40, t=48, b=48),
+                               dict(l=70, r=40, t=48, b=20),
+                               dict(l=40, r=32, t=48, b=20)):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**args, width=320, height=420, font_size=14,
+                               margin=invalid_margin, spacing="narrow")
+        for top in (0, 8, 16):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**args, width=320, height=420, font_size=14,
+                               margin=dict(l=70, r=40, t=top, b=80), spacing="narrow")
+        # HTML title markup is decoded to text by the existing native renderer.
+        # Explicit margins must fit every title line, including fallback glyphs.
+        multiline = deepcopy(explicit)
+        multiline["layout"]["title"]["text"] = "舞台の位置<br><b>模式図</b>"
+        from dragolib.static_svg import apply_spacing
+        self.assertEqual(multiline, apply_spacing(multiline, "narrow", require_plot_area=True))
+        multiline["layout"]["margin"]["t"] = 24
+        with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+            apply_spacing(multiline, "narrow", require_plot_area=True)
+        anchor_args = dict(anchors={"左上":[0,3], "右下":[4,0]}, elements=[
+            dict(type="line", name="比較", points=[[0,3],[4,0]])])
+        visible = spatial_figure(**anchor_args, width=480, height=460, font_size=14, spacing="narrow")
+        self.assertIn("左上", figure_themed_svg(visible))
+        with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+            spatial_figure(**{**anchor_args, "anchors":{"長い基準点の名前"*4:[0,3], "右下":[4,0]}},
+                           width=280, height=420, font_size=14, spacing="narrow")
+        points3d = dict(elements=[dict(type="line", points=[[0,0,0],[1,1,1]])], dims=3)
+        self.assertEqual(spatial_figure(**points3d),
+                         spatial_figure(**points3d, spacing="narrow"))
+        with self.assertRaises(ValueError):
+            spatial_figure(**points3d, width=320)
 
     def test_three_presets_measure_before_render_and_do_not_change_values(self):
         spec = multi_series_figure([

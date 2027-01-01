@@ -6,7 +6,8 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (figure_spacing_options, figure_spacing, figure_svg, figure_themed_svg,
                        figure_fence_spec, figure_fence_html, figure_markdown, figure_fence_text,
-                       breakdown_figure, graph_figure, grid_figure, multi_series_figure, series_figure, spatial_figure)
+                       bar_figure, breakdown_figure, graph_figure, grid_figure, matrix_figure,
+                       multi_series_figure, series_figure, spatial_figure, static_svg)
 
 
 def body(kind, **args):
@@ -21,6 +22,30 @@ def plot_rect(spec):
 def plot_area(spec):
     rectangle = plot_rect(spec)
     return float(rectangle.get("width")) * float(rectangle.get("height"))
+
+
+def compact_chart_cases():
+    """Small reference projections of existing Portfolio/Aoi TOON examples.
+
+    Signed bars: Portfolio 942be6a vendor/estimate-transition-scrolls.md.
+    Rank decompositions: same commit, vendor/math-replay.md.
+    Observations are copied as supplied (no reconstruction/rounding).
+    """
+    labels = ["収束・実像", "収束・虚像", "発散・虚像"]
+    yield "bar", dict(labels=labels, values=[0.15000000000000002, -0.2, -0.1],
+                      title="符号付き像距離", x_title="像距離 b [m]", y_title="条件",
+                      orientation="h", value_suffix=" m", value_format=".6g")
+    yield "bar", dict(labels=labels, values=[-0.5000000000000001, 2, 0.5],
+                      title="符号付き横倍率", x_title="横倍率 M [1]", y_title="条件",
+                      orientation="h", value_suffix="", value_format=".6g")
+    yield "bar", dict(labels=["加速", "別の加速", "一定速さ"], values=[1500, 6000, 0],
+                      title="同じ高さでの静圧低下", x_title="p − q [Pa]", y_title="条件",
+                      orientation="h", value_suffix=" Pa", value_format=".6g")
+    z = [[4, 0, 0], [0, 2, 0], [0, 0, 1]]
+    for rank in (0, 1, 2, 3):
+        rows = [row if rank == 0 or i < rank else [0, 0, 0] for i, row in enumerate(z)]
+        yield "matrix", dict(title="元の行列" if rank == 0 else f"ランク {rank}",
+                             x=["1", "2", "3"], y=["1", "2", "3"], z=rows, color_range=[0, 4])
 
 
 class FigureSpacingTests(unittest.TestCase):
@@ -101,6 +126,100 @@ class FigureSpacingTests(unittest.TestCase):
                             dict(width=240, height=240, font_size=48)):
                 with self.subTest(kind=kind, invalid=invalid), self.assertRaises(ValueError):
                     build(**args, **invalid)
+
+    def test_native_bar_matrix_size_preserves_data_and_fence(self):
+        for kind, args in compact_chart_cases():
+            build = bar_figure if kind == "bar" else matrix_figure
+            ordinary = build(**args)
+            source = body(kind, **args)
+            self.assertEqual(ordinary, build(**args, width=None, height=None, font_size=None))
+            self.assertEqual(ordinary, figure_fence_spec(source))
+            original_svg = figure_svg(ordinary)
+            for width in (300, 340, 500):
+                with self.subTest(kind=kind, title=args["title"], width=width):
+                    sized = dict(width=width, height=420, font_size=14)
+                    spec = build(**args, **sized, spacing="narrow")
+                    compact = body(kind, **args, **sized, spacing="narrow")
+                    self.assertEqual(spec, figure_fence_spec(compact))
+                    self.assertEqual(spec, figure_fence_spec(
+                        json.dumps({"kind": kind, "args": {**args, **sized}}, ensure_ascii=False), spacing="narrow"))
+                    self.assertEqual(spec, figure_fence_spec("\n".join(
+                        figure_markdown(kind, to="toon", **args, **sized, spacing="narrow").splitlines()[1:-1])))
+                    self.assertEqual(spec["data"], ordinary["data"])
+                    self.assertEqual(figure_fence_text(source), figure_fence_text(compact))
+                    root = ET.fromstring(figure_svg(spec))
+                    self.assertEqual(root.get("viewBox"), f"0 0 {width} 420")
+                    self.assertGreaterEqual(float(plot_rect(spec).get("width")), 64)
+                    self.assertGreaterEqual(float(plot_rect(spec).get("height")), 64)
+                    self.assertTrue(all(float(n.get("font-size")) >= 12 for n in root.iter()
+                                        if n.tag.endswith("text")))
+            self.assertEqual(original_svg, figure_svg(ordinary))
+        for kind, args in (
+                ("bar", dict(labels=["長い日本語軸ラベル"*10, "b"], values=[1, 2])),
+                ("matrix", dict(x=["長い日本語軸ラベル"*10], y=["行"], z=[[1]]))):
+            build = bar_figure if kind == "bar" else matrix_figure
+            for invalid in (dict(width=True), dict(width=239), dict(height=4097),
+                            dict(font_size=49), dict(height=240.5),
+                            dict(width=240, height=240, font_size=48),
+                            dict(width=300, height=420, font_size=14)):
+                with self.subTest(kind=kind, invalid=invalid), self.assertRaises(ValueError):
+                    build(**args, **invalid, spacing="narrow")
+
+    def test_native_negative_bar_labels_reserve_numeric_axis(self):
+        # Plotly places an outside negative value toward the category axis.
+        # Keep its full text in view without moving the original observations.
+        renderer = static_svg()
+        for orientation in ("h", "v"):
+            key = "xaxis" if orientation == "h" else "yaxis"
+            for values in ([-2, -1], [-2, 1], [0, 0], [1, 2]):
+                with self.subTest(orientation=orientation, values=values):
+                    args = dict(labels=["条件A", "条件B"], values=values, orientation=orientation)
+                    ordinary = bar_figure(**args)
+                    spec = bar_figure(**args, width=300, height=420, font_size=14, spacing="narrow")
+                    self.assertEqual(spec["data"], ordinary["data"])
+                    self.assertNotIn("range", ordinary["layout"][key])
+                    if min(values) >= 0:
+                        self.assertNotIn("range", spec["layout"][key])
+                        continue
+                    low, high = spec["layout"][key]["range"]
+                    rect = plot_rect(spec)
+                    span = float(rect.get("width" if orientation == "h" else "height"))
+                    for value, label in zip(values, spec["data"][0]["text"]):
+                        if value < 0:
+                            extent = (renderer._text_width(label, 14) if orientation == "h" else 21) + 12
+                            self.assertGreaterEqual(span*(value-low)/(high-low)+1e-8, extent)
+        # A too-small normal layout cannot be accepted just by stripping text;
+        # the requested narrow preset remains valid via the raw fence path.
+        for kind, args in compact_chart_cases():
+            if kind == "bar" and min(args["values"]) < 0:
+                with self.subTest(title=args["title"]), self.assertRaises(ValueError):
+                    bar_figure(**args, width=300, height=420, font_size=14, spacing="normal")
+        authored = bar_figure(["a", "b"], [-2, 1], orientation="h")
+        authored["layout"].update(width=500, height=420)
+        authored["layout"]["xaxis"]["range"] = [-5, 3]
+        self.assertEqual(renderer.apply_spacing(authored, "narrow", preserve_margin=False,
+                        require_plot_area=True)["layout"]["xaxis"]["range"], [-5, 3])
+
+    def test_native_outside_text_rejects_clipping_instead_of_hiding_labels(self):
+        with self.assertRaises(ValueError):
+            bar_figure(["a", "b", "c"], [10, 5, 2], value_suffix="長"*10,
+                       width=300, height=420, font_size=14, spacing="narrow")
+        for build, args in (
+                (bar_figure, dict(labels=["a", "b", "c"], values=[10, 5, 2])),
+                (matrix_figure, dict(x=["a", "b"], y=["c", "d"], z=[[1, 2], [3, 4]]))):
+            for x in (0, 1):
+                with self.subTest(build=build.__name__, x=x), self.assertRaises(ValueError):
+                    build(**args, width=300, height=420, font_size=14, spacing="narrow",
+                          annotations=[dict(x=x, y=1, text="長い日本語の注釈"*3)])
+            good = build(**args, width=500, height=420, font_size=14, spacing="narrow",
+                         annotations=[dict(x=.5, y=.5, text="注釈")])
+            self.assertIn("注釈", figure_svg(good).decode("utf-8"))
+        for orientation in ("h", "v"):
+            native = bar_figure(["a", "b"], [-2, 1], orientation=orientation,
+                                width=300, height=420, font_size=14, spacing="narrow")
+            root = ET.fromstring(figure_svg(native))
+            top_labels = [node.text for node in root if node.tag.endswith("text")]
+            self.assertTrue(all(label in top_labels for label in native["data"][0]["text"]))
 
     def test_spatial_title_font_is_local_to_each_figure(self):
         room = dict(anchors={"入口": [0, 0], "窓": [4, 3]},

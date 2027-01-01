@@ -293,6 +293,8 @@ def select_conditions(runtime=None, all_precisions=False, evidence_only=False):
 
 def precision_summary(rows, cases, metrics):
     """Pair identical case/hypothesis IDs; never convert absent scores to zero."""
+    # Runtime evidence is not an accuracy comparison, including NLI-free rows.
+    rows = [r for r in rows if not r.get("evidenceOnly", False)]
     expected = {c["id"]: c["gold"] for c in cases}
     indexed = {}
     for row in rows:
@@ -500,9 +502,10 @@ def compare_precisions(root, btk, cases, conditions, repeat, executable, no_sand
                                                executable=executable, no_sandbox=no_sandbox)["value"],
                         yourself.process_rss_snapshot)
                     value["rss_observation"] = rss
-                    defaults = {"evidenceOnly": False, "nli": True}
-                    if any(value.get(k, condition.get(k, defaults.get(k))) != condition.get(k, defaults.get(k))
-                           for k in ("dtype", "source", "nCtx", "evidenceOnly", "nli")):
+                    if (any(k not in value or value[k] != condition[k] for k in ("dtype", "source", "nCtx"))
+                            or any(value.get(k, default) is not condition.get(k, default)
+                                   or (condition.get("evidenceOnly", False) and k not in value)
+                                   for k, default in (("nli", True), ("evidenceOnly", False)))):
                         raise ValueError("precision condition mismatch")
                 except Exception as exc:
                     value = {**condition, "status": "failed", "rows": [], "error": str(exc),
@@ -545,21 +548,22 @@ def main():
     from sakalib import metrics
     yourself=load(aoi/'vendor/yourself.py','bench_yourself')
     cases,spell=prepare(buff)
-    pswb=load(roots['pswb']/'pysaiyanweboo.py','bench_pswb')
+    sys.path.insert(0,str(roots['pswb']))
+    from pswlib import sources as pswb_sources
     btk=load(roots['btk']/'btk.py','bench_btk') if a.run_model else None
     result={'schema':'workshop-benchmark/1','sources':{k:git_id(v) for k,v in roots.items()},'environment':yourself.collect(),'spell':spell,'model_status':'not_measured','threshold':.5,'rows':[],'sessions':[]}
     with tempfile.TemporaryDirectory(prefix='buff-bench-') as tmp:
-        root=Path(tmp); pswb.write_js(root)
+        root=Path(tmp); pswb_sources.write_js(root)
         if a.compare_precision:
             runtime = json.loads(a.runtime_json.read_text()) if a.runtime_json else None
             if a.runtime_json and (not isinstance(runtime, dict) or not all(
                 isinstance(runtime.get(k), str) and runtime[k] for k in ('wllama','model'))):
                 p.error('runtime JSON needs wllama and model')
             conditions = select_conditions(runtime, a.all_precisions, a.evidence_only)
-            result.update(schema='workshop-precision/1', source_modules={
+            result.update(schema='workshop-runtime-evidence/1' if a.evidence_only else 'workshop-precision/1', source_modules={
                 name: sha((root/'js'/name).read_bytes()) for name in ('nli-judge.js','local-model.js','async-task.js')},
                 runtime=runtime, runtime_sha256=sha(a.runtime_json.read_bytes()) if a.runtime_json else None,
-                accuracy_scope='existing fictional workshop gold labels; threshold 0.5',
+                accuracy_scope='not compared (runtime evidence only)' if a.evidence_only else 'existing fictional workshop gold labels; threshold 0.5',
                 memory_scope='page JS heap plus sampled sum RSS of isolated benchmark descendants; exact total physical peak not measured',
                 runner_sha256=sha(Path(__file__).with_name('workshop_benchmark_runner.mjs').read_bytes()))
             result['rows'] = compare_precisions(root,btk,cases,conditions,a.repeat,a.chromium,a.no_sandbox,yourself) if a.run_model else [

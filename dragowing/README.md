@@ -699,6 +699,12 @@ HTML の外側の表示領域には `data-figure-spacing` を付ける（原稿�
 `data-figure-spacing-explicit="true"`）。表のセル余白や画面上の外余白は
 Markdown / PSWB の共有表示側の責務であり、図の数値余白とは別。
 
+2D の空間図も `spatial_figure(..., width=280, height=420, font_size=12, spacing="narrow")`
+（TOON では同じ `args`）でネイティブ寸法・文字サイズを選べる。無指定の
+700×460 px の既定、座標、等縮尺、指定済み `margin` は変えない。
+系列図と同じ 240〜4096 px / 8〜48 px の検査を行い、明示寸法にデータ・題・凡例が
+収まらない場合は拒否する。3D は既存の Plotly host に任せる。
+
 ホストは種類の一覧を自分で持たず、ここから読みます。図の配置・数値・単位・欠測の扱いは
 それぞれの構築関数が正本です。
 静止2Dは既存のstatic_svgによるSVGを画像として埋め込むため、

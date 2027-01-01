@@ -1064,6 +1064,7 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
     _, _, legend, show_legend, legend_size = _reserve_plot_space(
         fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
     legend_spec = layout.get('legend', {})
+    legend_reserve = 0
     if (require_plot_area and cartesian and show_legend and legend_spec.get('orientation') == 'h'
             and not any(key in legend_spec for key in ('x', 'xanchor', 'y', 'yanchor', 'yref'))
             and any(ref.startswith('x') and _title(axis.spec) and axis.spec.get('side') != 'top'
@@ -1072,7 +1073,8 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
         # x-axis title on short plots. Reserve the same measured rows in the
         # shared margin and anchor to the container, not the shrinking plot.
         # The renderer no longer adds these rows a second time (y is zero).
-        chosen['b'] += _legend_bottom_margin(legend, w-side['l']-side['r'], legend_size) + 8
+        legend_reserve = _legend_bottom_margin(legend, w-side['l']-side['r'], legend_size) + 8
+        chosen['b'] += legend_reserve
         legend_spec.update(y=0, yref='container', yanchor='bottom')
         fig = Figure(out)
         side = dict(chosen)
@@ -1086,21 +1088,57 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
         # For explicitly sized charts, choose from the existing numeric tick
         # count using the actual reserved area and measured labels. Authored
         # intervals and category labels are never coarsened.
-        for ref, axis in native_axes.items():
-            if axis.categories is not None or 'dtick' in axis.spec or 'tickvals' in axis.spec:
-                continue
-            key = _axis_key(ref)
-            for count in range(6, 1, -1):
-                axis.spec['nticks'] = count
-                ticks = sorted(axis.ticks())
-                size = (axis.spec.get('tickfont') or {}).get('size') or layout.get('font', {}).get('size', 12)
-                extent = (lambda label: _text_width(label, size)) if ref.startswith('x') else (lambda label: 1.5 * size)
-                if all(b-a >= (extent(x)+extent(y))/2 + 4
-                       for (a, x), (b, y) in zip(ticks, ticks[1:])):
-                    break
-            else:
-                raise ValueError('figure dimensions leave insufficient room for automatic axis labels')
-            layout[key]['nticks'] = count
+        # Choosing a tick count can change integer labels to wider decimal
+        # labels after aspect/legend reservation. Re-measure the actual axes
+        # and grow only the required margin until the selected geometry fits.
+        for _ in range(8):
+            for ref, axis in native_axes.items():
+                if axis.categories is not None or 'dtick' in axis.spec or 'tickvals' in axis.spec:
+                    continue
+                key = _axis_key(ref)
+                for count in range(6, 1, -1):
+                    axis.spec['nticks'] = count
+                    ticks = sorted(axis.ticks())
+                    size = (axis.spec.get('tickfont') or {}).get('size') or layout.get('font', {}).get('size', 12)
+                    extent = (lambda label: _text_width(label, size)) if ref.startswith('x') else (lambda label: 1.5 * size)
+                    if all(b-a >= (extent(x)+extent(y))/2 + 4
+                           for (a, x), (b, y) in zip(ticks, ticks[1:])):
+                        break
+                else:
+                    raise ValueError('figure dimensions leave insufficient room for automatic axis labels')
+                layout[key]['nticks'] = count
+            before = dict(chosen)
+            for ref, axis in native_axes.items():
+                if axis.spec.get('visible') is False:
+                    continue
+                horizontal = ref.startswith('x')
+                _, _, title_size, _, outward, _, _, _ = _axis_label_metrics(
+                    axis, layout.get('font', {}).get('size', 12), horizontal)
+                if horizontal:
+                    edge = 't' if axis.spec.get('side') == 'top' else 'b'
+                    extra = legend_reserve if edge == 'b' else 0
+                else:
+                    edge, extra = 'l', 0
+                    # A rotated title's measured fallback glyph box can be
+                    # 1.5em wide (not just one em in the nominal metrics).
+                    if _title(axis.spec):
+                        outward += title_size * .25
+                chosen[edge] = max(chosen[edge], math.ceil(outward + 8 + extra))
+            if chosen == before:
+                break
+            fig = Figure(out)
+            side = dict(chosen)
+            _, _, legend, show_legend, legend_size = _reserve_plot_space(
+                fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
+            if legend_reserve:
+                needed = max(legend_reserve, _legend_bottom_margin(
+                    legend, w-side['l']-side['r'], legend_size) + 8)
+                chosen['b'] += needed - legend_reserve
+                side['b'] += needed - legend_reserve
+                legend_reserve = needed
+            native_axes = _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
+        else:
+            raise ValueError('figure dimensions leave insufficient room for automatic axis labels')
     layout['margin'] = chosen
     if spacing == 'normal' and cartesian:
         # Only explicit normal resolution with an actually insufficient

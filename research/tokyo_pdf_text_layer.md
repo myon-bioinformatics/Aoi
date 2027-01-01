@@ -2772,3 +2772,25 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-child-allowance-change","板橋区 児童手当変更届","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/064/007/11.pdf","692fdf61eaf6499d05649c89ab2e402b58a04cdf12da11fc25d7b8a62e8b959b",181654,2,681,183,1113,0,0,1576682,55697,true,"reference-only; original 3 pages, measured blank pp1-2 (general and bank change only variants); filled example p3 excluded; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
   "itabashi-child-allowance-termination","板橋区 児童手当受給事由消滅届","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/064/007/12.pdf","2d1dbc417693d9034258ec15280e779de56725ce0b501cbf1fa5d3220041ae67",95516,1,505,85,295,0,0,639013,23771,true,"reference-only; original 1 page, measured blank termination notice p1; no termination reason or actual claimant values supplied; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
 ```
+
+## 2027-01-02 03:15 JST 巡回 — 板橋区 令和9年度 保育施設申込み提出書類
+
+既登録458原本の ID・公式URL・SHA-256 と照合し、板橋区の公式「申込み手続きに必要な書類一覧 (令和9年度)」（案内ページの更新表示2026-10-07）から5原本を確認した。教育・保育給付認定申請書兼保育施設利用申込書、希望施設追加用紙、申込児童の健康状況等、家庭状況届出書、就労証明書である。全6頁を目視して未記入提出5頁を選定した。就労証明書の裏面は提出不要と明記された注意事項であり、測定から除外した。別掲の就労証明書記載例は対象外。公式添付の HTTP Last-Modified は前4原本2026-09-10、就労証明書2026-09-09。案内更新日・ファイル配信日を制度施行日とは解釈しない。
+
+公式著作権案内に従い参照メタデータと集計値のみ登録。表の pages は測定対象の未記入提出頁数、pdf_bytes と SHA-256 は添付原本全体の値である。文字層のある2原本2頁は文字4,549、216 span、392 vector drawings、画像ブロック2件を除外し、TOON 2,790,385B→105,544B。申込書、健康状況、就労証明書の3原本3頁には抽出可能な文字層がなく、4,526 vector drawings の抽出構造59,036,791B→2,584,715Bのみを往復した。画像・文字認識、ラベルや記入欄の網羅性、帳票そのものの復元は未検証。5原本について既存Ironmate TOON・CCCC経路で抽出構造、復元バイト列、SHA-256が完全一致した。原本PDF、全文、座標、画像、実際の児童・世帯・健康・就労に関する個人情報は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T03:20:15+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1064903/1065165.html"
+source_title: 板橋区 申込み手続きに必要な書類一覧 (令和9年度)
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-childcare-application-r9","板橋区 令和9年度 教育・保育給付認定申請書兼保育施設利用申込書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/sinnseisyo.pdf","11b34b8dedc567f131170a66f4a5fcf72be2b9b5b7f8261269ecb2954983bf5c",477380,1,0,0,1630,0,0,21756871,957421,true,"reference-only; measured 1 blank application page; no extractable text layer, vector structure only; no OCR, label completeness or original reconstruction; no full text or geometry distributed; original untouched"
+  "itabashi-childcare-preferred-facility-addition-r9","板橋区 令和9年度 希望施設追加用紙","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/kibouenntuika.pdf","bf02131562d7fb07f30df2a2f48e8f38dfa4a740a5d884c2606cf6d87fad5267",113640,1,170,59,390,0,0,536745,15732,true,"reference-only; measured 1 blank additional preference form with text layer; no facility or child values supplied; no full text or geometry distributed; original untouched"
+  "itabashi-childcare-child-health-r9","板橋区 令和9年度 申込児童の健康状況等について","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/2kennkou.pdf","0d1c8c3762d183c8c6234c814099e82b2c1510ed568f3dbe1b9c69f9aee913ab",445496,1,0,0,1564,0,0,20666941,922711,true,"reference-only; measured 1 blank child health submission page; no extractable text layer, vector structure only; no OCR or health records; no full text or geometry distributed; original untouched"
+  "itabashi-childcare-household-status-r9","板橋区 令和9年度 家庭状況届出書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/3katei.pdf","8bb18882193edc6611fd3af951145f8122e7fac6fce5e57f8eb8630730ddac46",307650,1,4379,157,2,2,0,2253640,89812,true,"reference-only; measured 1 blank household status form with text layer; 2 image blocks excluded; no household values acquired; no full text or geometry distributed; original untouched"
+  "itabashi-childcare-employment-certificate-r9","板橋区 令和9年度 就労証明書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/syuurousyou.pdf","700b86cff9d3b11cf98ee1747f9120fef3c213f9483e791a9d9f5c9a0928582b",894152,1,0,0,1332,0,0,16612979,704583,true,"reference-only; original 2 pages; measured blank submission p1 only, p2 explicit non-submission instructions excluded; no extractable text layer, vector structure only, not OCR or employment data; no full text or geometry distributed; original untouched"
+```

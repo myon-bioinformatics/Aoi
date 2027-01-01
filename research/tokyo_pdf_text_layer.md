@@ -2739,3 +2739,36 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   "itabashi-single-parent-medical-certificate-reissue","板橋区 ひとり親家庭等医療費助成制度 医療証再交付申請書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/175/pdf20250701.pdf","07521760c21e72eec63fd638e0926da34aa9c51f62b7b0a5ddae05a130785a91",96540,1,296,58,79,0,0,280529,11026,true,"reference-only; measured 1 blank single-parent medical certificate reissue application; no certificate number or reason supplied; no personal values acquired; no full text or geometry distributed; original untouched"
 ```
+
+## 2027-01-02 02:15 JST 巡回 — 板橋区 児童手当の認定・監護確認・変更・消滅
+
+既登録453原本の ID・公式URL・SHA-256 と照合し、板橋区の児童手当申請手続きおよび変更・消滅の届出の公式案内（いずれも案内ページの更新表示2026-12-01）に掲載された5原本を確認した。認定請求書、監護事実の同意書、監護相当・生計費の負担についての確認書、変更届、受給事由消滅届である。全10頁を目視して未記入提出6頁を選定した。同意書の2頁目、監護・生計費確認書の3頁目、変更届の3頁目は記入例のため除外し、確認書の2頁目は説明専用のため除外した。変更届の1・2頁は一般変更用と振込先変更用の未記入様式である。別掲の記入例、他の手続きの説明、個人の記入済み書類は対象外。公式添付の HTTP Last-Modified は前3原本2026-08-25、後2原本2026-09-10。案内更新日・ファイル配信日を制度施行日とは解釈しない。
+
+公式著作権案内に従い参照メタデータと集計値のみ登録。表の pages は測定対象の未記入提出頁数、pdf_bytes と SHA-256 は添付原本全体の値である。記入例・説明専用頁を除いた6頁から文字4,189、666 span、1,484 vector drawings、画像ブロック0、置換文字0、TOON 5,951,988B→223,983B。既存Ironmate TOON・CCCC経路で抽出構造、復元バイト列、SHA-256が完全一致した。OCR、ラベル・記入欄の網羅性、帳票画像の完全再現、実際の個人情報や受給資格は未検証。原本PDF、全文、座標、画像は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T02:21:46+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/teate/teate/1063955/1065840.html"
+source_title: 板橋区 児童手当の申請手続きについて
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-child-allowance-recognition","板橋区 児童手当認定請求書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/840/01.pdf","988a8175c7ba6f233178e5d15b6f72ccf939cc214b1755b1945837543de08ee5",159011,1,1203,228,59,0,0,1341936,57121,true,"reference-only; original 1 page, measured blank submission p1; recognition and amount revision choices are printed options; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
+  "itabashi-child-allowance-custody-consent","板橋区 監護事実の同意書（児童手当用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/840/03.pdf","1a5132727634aa29db8c9736f3e17850a0ec96cb8805c74c43d1cdce628bc709",194896,1,548,63,11,0,0,549758,22558,true,"reference-only; original 2 pages, measured blank submission p1 only; filled example p2 excluded; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
+  "itabashi-child-allowance-care-support-confirmation","板橋区 監護相当・生計費の負担についての確認書","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/840/04.pdf","5cac391d03c55f39003e2c8443c46f0aeb41b3f31ad68af25b4d2e19a584e250",272675,1,1252,107,6,0,0,1844599,64836,true,"reference-only; original 3 pages, measured blank submission p1 only; explanation p2 and filled example p3 excluded; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T02:21:46+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/teate/teate/1063955/1064007.html"
+source_title: 板橋区 児童手当の変更・消滅の届出について
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-child-allowance-change","板橋区 児童手当変更届","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/064/007/11.pdf","692fdf61eaf6499d05649c89ab2e402b58a04cdf12da11fc25d7b8a62e8b959b",181654,2,681,183,1113,0,0,1576682,55697,true,"reference-only; original 3 pages, measured blank pp1-2 (general and bank change only variants); filled example p3 excluded; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
+  "itabashi-child-allowance-termination","板橋区 児童手当受給事由消滅届","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/064/007/12.pdf","2d1dbc417693d9034258ec15280e779de56725ce0b501cbf1fa5d3220041ae67",95516,1,505,85,295,0,0,639013,23771,true,"reference-only; original 1 page, measured blank termination notice p1; no termination reason or actual claimant values supplied; no actual personal values acquired or distributed; no full text or geometry distributed; original untouched"
+```

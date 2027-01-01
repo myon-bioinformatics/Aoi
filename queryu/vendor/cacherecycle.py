@@ -8,7 +8,8 @@
 ⚡ sync(items)  writes ``ID`` / ``ID@…`` or ``NAME=ID@…`` into a git-ignored cache and removes the files it wrote
                 earlier that are no longer wanted (files it did not write are never touched).
 📜 spell(data)  bytes as text in a chosen alphabet (ふっかつのじゅもん: 64 hiragana, 128 kana + A–Z, 4096 with kanji, 10 digits for a QR code, or your
-                own) with a check; unspell(text) reads it back. To paste a file or an asset where only text goes.
+                own) with a check; unspell(text) reads it back. The explicit decimal-v2 mode also checks transcription and length.
+                To paste a file or an asset where only text goes.
 
 Python: put / get / entry / ls / drop / derive / png_decode / png_encode / resize / resize_pixels / ico / sync / spell / unspell / spell_alphabet, callable by name
         (Node: py_launch.cjs ``call()``).
@@ -473,6 +474,27 @@ def temporary_cache(items: Iterable[str], *, store: str | os.PathLike[str] = STO
 # 🔳 A spell in digits: 7 bytes are 17 digits, and 1 to 6 bytes the fewest digits that hold them (each count its own length).
 _DIGITS = (0, 3, 5, 8, 10, 13, 15, 17)
 
+# Decimal transcription check for explicitly versioned envelopes only.
+_DAMM = (
+    "0317598642",
+    "7092154863",
+    "4206871359",
+    "1750983426",
+    "6123045978",
+    "3674209581",
+    "5869720134",
+    "8945362017",
+    "9438617205",
+    "2581436790",
+)
+
+
+def _decimal_check(line: str) -> str:
+    state = 0
+    for digit in line:
+        state = ord(_DAMM[state][ord(digit) - 48]) - 48
+    return str(state)
+
 
 def spell_alphabet(kinds: int = 64) -> str:
     """📜 The characters of a spell of ``kinds``, each kind holding the one before: 64 (hiragana: to write down and type back),
@@ -503,9 +525,16 @@ def spell(data: bytes, alphabet: int | str = 64, *, wrap: bool = True) -> str:
     """📜 ``data`` as a spell (ふっかつのじゅもん) in ``alphabet``: 64, 128 or 4096 (``spell_alphabet``) or your own characters, a
     power of two of them (each is that many bits). A CRC-16 check goes with the bytes: in a spell of 64 or 128, one wrong character
     or two swapped neighbours never pass, any other change once in 65,536. ``wrap``: lines of 5 7 5 (to read and copy), else one
-    line; spaces and line breaks never count. ``unspell`` reads it back. The same bytes and kinds give the same text as
+    line; spaces and line breaks never count. ``unspell`` reads it back. The legacy modes give the same text for the same bytes and kinds as
     PySaiyanWeBoo's ``spell_text`` (its page saves). Not compression (deflate first when the bytes shrink) and not a secret.
-    10 writes digits alone, for a QR code: its digit mode holds 98.8% as many bytes as its byte mode, in characters any address takes."""
+    10 writes the legacy digits-alone format for a QR code: its digit mode holds 98.8% as many bytes as its byte mode.
+    A decimal substitution can collide with CRC-16. The explicit ``"decimal-v2"`` mode preserves those digits, appends a Damm
+    check digit, and prefixes ``v2:<digit-count>:``. It detects every single decimal substitution and single digit insertion/deletion
+    in the versioned envelope. The mode must be selected explicitly; neither checksum is authentication."""
+    if alphabet == "decimal-v2":
+        digits = spell(data, 10, wrap=False)
+        checked_digits = digits + _decimal_check(digits)
+        return f"v2:{len(checked_digits)}:{checked_digits}"
     if alphabet == 10:
         raw = bytes(data) + binascii.crc_hqx(bytes(data), 0xFFFF).to_bytes(2, "big")
         return "".join(f"{int.from_bytes(raw[i:i + 7], 'big'):0{_DIGITS[len(raw[i:i + 7])]}d}" for i in range(0, len(raw), 7))
@@ -521,8 +550,18 @@ def spell(data: bytes, alphabet: int | str = 64, *, wrap: bool = True) -> str:
 
 def unspell(text: str, alphabet: int | str = 64) -> bytes:
     """📜 The bytes ``spell`` (or PySaiyanWeBoo's ``spell_text``) wrote in the same ``alphabet``. Spaces and line breaks are
-    ignored, and in the spell of 64 katakana reads as hiragana. A spell that is not one (a character off, two swapped, one missing,
-    another alphabet) is ValueError("じゅもんが ちがいます")."""
+    ignored in the legacy modes, and in the spell of 64 katakana reads as hiragana. A rejected spell raises
+    ValueError("じゅもんが ちがいます"). Legacy decimal mode has possible CRC collisions. The explicit ``"decimal-v2"`` envelope
+    accepts the usual surrounding spaces only, checks its version, exact digit count and Damm digit, then validates the existing CRC.
+    It never falls back to a legacy spelling."""
+    if alphabet == "decimal-v2":
+        match = re.fullmatch(r"v2:([1-9][0-9]*):([0-9]+)", text.strip(" \t\r\n\u3000") if isinstance(text, str) else "")
+        if not match:
+            raise ValueError("じゅもんが ちがいます")
+        length, digits = match.groups()
+        if length != str(len(digits)) or _decimal_check(digits) != "0":
+            raise ValueError("じゅもんが ちがいます")
+        return unspell(digits[:-1], 10)
     if alphabet == 10:
         try:
             line = "".join(str(text).split())

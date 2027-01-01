@@ -2505,3 +2505,59 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-nhi-certificate-postal","板橋区 国民健康保険に係る証明申請書（第1号様式の2・郵送用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/158/yuusou20241202.pdf","f1d74d38ce8506acaba91b51db3c2a7d9636cd9ac17335d261f725caee665af1",75173,1,797,95,112,0,0,606920,23789,true,"reference-only; measured 1 blank page; postal certificate request, distinct official form 1-2; no certificate or personal values acquired; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 21:15 JST 巡回 — 板橋区 国民健康保険資格異動・郵送同意・資格確認書等交付
+
+板橋区公式ホームページの現行添付から、国民健康保険資格異動（取得・喪失）届窓口用（案内2025年4月1日更新）、資格異動届・同意書の郵送加入用2原本（同2024年12月2日更新）、資格異動届郵送喪失用（同2026年8月31日更新）、資格確認書等交付（発行）申請書郵送用（同2024年12月2日更新）を確認した。案内更新日は様式施行日ではなく、原本SHAと区別する。既登録の軽減・証明申請とは別の資格申告／交付原本である。記入例・別添の保険資格／本人確認書類・委任証等は対象外とした。測定した原PDFの7頁をメモリ内で表示し、5頁の申請／同意記入欄（氏名・住所・資格番号・個人番号・日付・署名等）は未記入、残り2頁は印字の注意・案内であることを目視した。郵送喪失用の案内頁にQRが見えるが、画像内容を抽出・復元・解読したとは扱わない。実際の本人情報や同意内容は取得せず、届出や提出を代行せず、個別の適格性は推定しない。
+
+既登録428原本と新規相互のID・公式URL・原本SHA256を照合し、新規5原本は重複なし。原本1,549,665 B、7頁（未記入様式5頁、説明2頁）、文字6,668・スパン1,171・描画730、画像ブロック1・置換文字0。固定Ironmate TOONとCCCC Deflate9で型付き抽出構造5,816,009 B → 219,492 B、5/5正規JSON構造・TOON再符号化・圧縮復元バイト列とSHA完全一致。画像ブロック1は除外し、OCR・画像内情報・必要項目の独立網羅・印刷適合・受理可否は未検証。板橋区公式サイトの無断複製・転用制限と出典明示を尊重し、原本・画像・全文・座標・個人情報を保存／配布せず、公式URLは出典識別子として保持する。許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T21:12:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1003157.html"
+source_title: 板橋区 国民健康保険資格異動（取得・喪失）届（窓口申請用）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-qualification-change-window","板橋区 国民健康保険資格異動（取得・喪失）届（窓口申請用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/157/01.pdf","a436535a1a9e2a3c9ccb6385ecbe7fafa3127882f05f9d7cff1986467c0eaafa",357467,1,1228,406,196,0,0,1282798,50176,true,"reference-only; measured 1 blank page; counter acquisition/loss notice; no proof of previous insurer or personal values acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T21:12:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1029080.html"
+source_title: 板橋区 資格異動届、同意書（郵送加入申請用）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-qualification-acquisition-postal","板橋区 国民健康保険資格異動（取得）届（郵送加入用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/029/080/1202.pdf","2855006c951c44eb3427c90d78a002b83192fd54fda372b8d5c7c48b71dbec7e",356740,1,1173,398,192,0,0,1246821,48551,true,"reference-only; measured 1 blank page; postal acquisition notice, distinct from counter form; no insurance or identity documents acquired; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-qualification-acquisition-consent-postal","板橋区 国民健康保険資格異動 同意書（加入・郵送）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/029/080/1204.pdf","f97bb564f99bdd28bcdb19036ae5b965c3c223b13fb5160d7037afb9d42b3d25",170187,2,1546,101,90,0,0,933485,31715,true,"reference-only; measured 2 pages, blank consent form and printed instructions; no consent or signature submitted; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T21:12:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1055431.html"
+source_title: 板橋区 資格異動届（郵送喪失申請用）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-qualification-loss-postal","板橋区 国民健康保険資格喪失届出書（郵送喪失用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/055/431/soushitsu.pdf","f854bc42c3d5ed9693141653ada89d486c6b08d932b6ce7bc7b319c562a247da",362539,2,1944,116,126,1,0,1666909,60403,true,"reference-only; measured 2 pages, blank notice and printed instructions; 1 image block on instructions (visible QR), excluded from extraction and never decoded; QR/image coverage unverified; no personal documents acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T21:12:58+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/shinsei/1029081.html"
+source_title: 板橋区 国民健康保険資格確認書等交付（発行）申請書（郵送申請用）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-qualification-certificate-postal","板橋区 国民健康保険資格確認書等交付（発行）申請書（郵送申請用）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/029/081/031.pdf","82f975db9363404f8626a9f872c55ec9d727da25fffde918d72131c0d8909fe3",302732,1,777,150,126,0,0,685996,28647,true,"reference-only; measured 1 blank page; postal issuance/reissuance application as printed; no identity or insurance documents acquired; no full text or geometry distributed; original untouched"
+```
+

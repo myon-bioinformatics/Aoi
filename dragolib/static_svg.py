@@ -888,6 +888,29 @@ def _axis_label_metrics(axis: _Axis, base_size: float, horizontal: bool):
     return gap, size, title_size, title_offset, outward, width, height, ticks
 
 
+def _require_native_room(fig, w, h, side, legend, show_legend, legend_size):
+    """Check an explicitly sized canvas using the renderer's own text and legend metrics."""
+    if w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:
+        raise ValueError('figure dimensions leave insufficient room for data and labels')
+    layout = fig.layout
+    title = layout.get('title', {})
+    title = title if isinstance(title, dict) else {'text': title}
+    if title.get('text'):
+        x = w * title.get('x', 0.05)
+        anchor = title.get('xanchor')
+        width = _text_width(title['text'], title.get('font', {}).get('size', 17))
+        left = x-width if anchor == 'right' else x-width/2 if anchor == 'center' else max(x, 8)
+        if left < 0 or left+width > w:
+            raise ValueError('figure dimensions leave insufficient room for data and labels')
+    legend_spec = layout.get('legend', {})
+    if show_legend and legend_spec.get('orientation') == 'h':
+        pw = w-side['l']-side['r']
+        lx = side['l'] + legend_spec.get('x', 0)*pw
+        if any(lx+dx < 0 or lx+dx+26+_text_width(trace['name'], legend_size) > w
+               for row in _legend_rows(legend, pw, legend_size) for dx, trace in row):
+            raise ValueError('figure dimensions leave insufficient room for data and labels')
+
+
 def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool = True, require_plot_area: bool = False) -> dict:
     """Return Plotly-compatible display settings without mutating the input.
 
@@ -902,6 +925,15 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
     chosen = spacing_margin(spacing)
     original = spec.get('layout', {})
     if preserve_margin and 'margin' in original:
+        if require_plot_area:
+            # Explicit native dimensions still need enough actual plot area;
+            # validate the authored margin without adjusting it.
+            fig = Figure(spec)
+            w, h = int(original.get('width', 700)), int(original.get('height', 500))
+            side = {**spacing_margin('normal'), **original['margin']}
+            _, _, legend, show_legend, legend_size = _reserve_plot_space(
+                fig, _theme(original), w, side, original.get('font', {}).get('size', 12))
+            _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
         return spec
     if any(t.get('type', 'scatter') not in _TRACES for t in spec.get('data', ())):
         return spec  # a 3D host or a different renderer owns this geometry
@@ -1007,10 +1039,11 @@ def apply_spacing(spec: dict, spacing: str = 'normal', *, preserve_margin: bool 
         return spec  # sufficient explicit normal geometry stays unchanged
     fig = Figure(out)
     side = dict(chosen)
-    _reserve_plot_space(fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
-    if w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:
-        if require_plot_area:
-            raise ValueError('figure dimensions leave insufficient room for data and labels')
+    _, _, legend, show_legend, legend_size = _reserve_plot_space(
+        fig, _theme(layout), w, side, layout.get('font', {}).get('size', 12))
+    if require_plot_area:
+        _require_native_room(fig, w, h, side, legend, show_legend, legend_size)
+    elif w-side['l']-side['r'] < 64 or h-side['t']-side['b'] < 64:
         return spec
     if require_plot_area and cartesian:
         # For explicitly sized charts, choose from the existing numeric tick

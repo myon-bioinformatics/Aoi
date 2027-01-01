@@ -1150,6 +1150,76 @@ def check_compact_series(browser, directory):
                                                                encoding="utf-8")
 
 
+def check_compact_spatial(browser, directory):
+    """Render native-sized spatial figures in the same SVG and Plotly engines."""
+    from pswlib import theme as themelib
+    from dragowing import fetch_plotly_js
+    bundle = fetch_plotly_js()
+    args = dict(elements=[
+        dict(type="polygon", name="会場（模式）", points=[[0,0],[4,0],[4,3],[0,3]], fill=False),
+        dict(type="line", name="演者の向き", points=[[1,1],[2,1]]),
+        dict(type="line", name="観客の向き", points=[[3,2],[2,2]]),
+        dict(type="circle", name="選択人物", center=[1,1], rx=.2)],
+        title="舞台の位置", x_title="横 [m]", y_title="奥行 [m]",
+        show_anchors=False, legend_orientation="h", spacing="narrow")
+    expected = [args["title"], args["x_title"], args["y_title"]] + [el["name"] for el in args["elements"]]
+    reports = []
+    for viewport, dark in product((320, 390, 1280), (False, True)):
+        width = {320:280, 390:350, 1280:500}[viewport]
+        spec = figure_fence_spec(json.dumps({"kind":"spatial","args":{**args,
+                                  "width":width,"height":420,"font_size":14}},ensure_ascii=False))
+        page = browser.new_page(viewport={"width":viewport,"height":848},
+                                color_scheme="dark" if dark else "light")
+        try:
+            page.set_content("<!doctype html><html lang=ja><meta charset=utf-8><style>"
+                             + themelib.core_css("modern" if dark else "github-like")
+                             + "body{margin:8px}svg{display:block;max-width:100%;height:auto}</style>"
+                             + figure_themed_svg(spec,label=args["title"]))
+            svg_labels = page.locator("svg").evaluate("""s => {
+                const b=s.getBoundingClientRect();
+                return {width:b.width,height:b.height,document_width:document.documentElement.scrollWidth,
+                    labels:[...s.querySelectorAll('text')].map(t=>{
+                        const r=t.getBoundingClientRect();
+                        return {label:t.textContent,x:r.left-b.left,y:r.top-b.top,
+                            right:r.right-b.left,bottom:r.bottom-b.top,font:parseFloat(getComputedStyle(t).fontSize)};
+                    })};
+            }""")
+            assert svg_labels["width"] == width and svg_labels["height"] == 420,svg_labels
+            page.set_content("<!doctype html><html lang=ja><meta charset=utf-8><style>"
+                             + themelib.core_css("modern" if dark else "github-like")
+                             + "body{margin:8px}</style><div id=spatial-plot></div>")
+            page.add_script_tag(content=bundle)
+            page.evaluate("(s)=>Plotly.newPlot('spatial-plot',s.data,s.layout,{displaylogo:false,responsive:false})",
+                          spec)
+            plotly_labels = page.locator("#spatial-plot .svg-container").evaluate("""e=>{
+                const b=e.getBoundingClientRect();
+                return {width:b.width,height:b.height,document_width:document.documentElement.scrollWidth,
+                    labels:[...e.querySelectorAll('.gtitle,.xtick text,.ytick text,.xtitle,.ytitle,.legendtext')].map(t=>{
+                        const r=t.getBoundingClientRect();
+                        return {label:t.textContent,x:r.left-b.left,y:r.top-b.top,
+                            right:r.right-b.left,bottom:r.bottom-b.top,font:parseFloat(getComputedStyle(t).fontSize)};
+                    })};
+            }""")
+            for report in (svg_labels, plotly_labels):
+                assert report["width"]==width and report["height"]==420,report
+                assert report["document_width"]<=viewport,report
+                assert all(t["font"]>=12 and min(t["x"],t["y"])>=-1
+                           and t["right"]<=width+1 and t["bottom"]<=421 for t in report["labels"]),report
+                shown = [t["label"] for t in report["labels"]]
+                assert all(label in shown for label in expected),report
+                for title in (args["x_title"], args["y_title"]):
+                    label = next(t for t in report["labels"] if t["label"] == title)
+                    assert not any(other is not label and
+                                   min(label["right"],other["right"])-max(label["x"],other["x"])>1 and
+                                   min(label["bottom"],other["bottom"])-max(label["y"],other["y"])>1
+                                   for other in report["labels"]),report
+            reports.append(dict(viewport_width=viewport,dark=dark,svg=svg_labels,plotly=plotly_labels))
+        finally:
+            page.close()
+    (directory / "compact-spatial-observations.json").write_text(
+        json.dumps(reports,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+
+
 def check_spacing(browser, directory):
     """The native chart and its full text remain readable through the existing scroll surface."""
     from pswlib import parts as partslib, sources as sourceslib, theme as themelib
@@ -1339,6 +1409,7 @@ def capture(directory):
             check_native_graph(browser, directory)
             check_spacing(browser, directory)
             check_compact_series(browser, directory)
+            check_compact_spatial(browser, directory)
             check_spatial(browser, directory)
         finally:
             browser.close()

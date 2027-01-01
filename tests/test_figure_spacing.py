@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (figure_spacing_options, figure_spacing, figure_svg, figure_themed_svg,
                        figure_fence_spec, figure_fence_html, figure_markdown, figure_fence_text,
-                       graph_figure, multi_series_figure, series_figure)
+                       graph_figure, multi_series_figure, series_figure, spatial_figure)
 
 
 def body(kind, **args):
@@ -101,6 +101,62 @@ class FigureSpacingTests(unittest.TestCase):
                             dict(width=240, height=240, font_size=48)):
                 with self.subTest(kind=kind, invalid=invalid), self.assertRaises(ValueError):
                     build(**args, **invalid)
+
+    def test_native_spatial_dimensions_use_the_same_cartesian_contract(self):
+        args = dict(elements=[dict(type="line", name="演者の位置", points=[[0, 0], [1, 1]]),
+                              dict(type="line", name="観客の向き", points=[[0, 1], [1, 0]])],
+                    title="舞台の位置", x_title="横 [m]", y_title="奥行 [m]",
+                    show_anchors=False, legend_orientation="h")
+        ordinary = spatial_figure(**args)
+        self.assertEqual(ordinary, spatial_figure(**args, width=None, height=None, font_size=None))
+        self.assertEqual(ordinary, figure_fence_spec(body("spatial", **args)))
+        self.assertEqual(figure_spacing(ordinary, "narrow"), spatial_figure(**args, spacing="narrow"))
+        for width, height, size, spacing in ((280, 400, 14, "narrow"),
+                                             (350, 420, 14, "narrow"),
+                                             (520, 460, 16, "normal"),
+                                             (520, 460, 16, "wide")):
+            with self.subTest(width=width, spacing=spacing):
+                native = dict(width=width, height=height, font_size=size, spacing=spacing)
+                spec = spatial_figure(**args, **native)
+                self.assertEqual(spec, figure_fence_spec(body("spatial", **args, **native)))
+                self.assertEqual(spec, figure_fence_spec(body("spatial", **args,
+                    width=width, height=height, font_size=size), spacing=spacing))
+                self.assertEqual(spec, figure_fence_spec("\n".join(
+                    figure_markdown("spatial", to="toon", **args, **native).splitlines()[1:-1])))
+                self.assertEqual(spec["data"], ordinary["data"])
+                self.assertEqual(spec["layout"]["yaxis"]["scaleanchor"], "x")
+                self.assertEqual(spec["layout"]["yaxis"]["scaleratio"], 1)
+                root = ET.fromstring(figure_svg(spec))
+                self.assertEqual(root.get("viewBox"), f"0 0 {width} {height}")
+                self.assertTrue(all(float(n.get("font-size")) == size for n in root.iter()
+                                    if n.tag.endswith("text")))
+                self.assertGreaterEqual(float(plot_rect(spec).get("width")), 64)
+                self.assertGreaterEqual(float(plot_rect(spec).get("height")), 64)
+                for label in ("舞台の位置", "横 [m]", "奥行 [m]", "演者の位置", "観客の向き"):
+                    self.assertIn(label, figure_themed_svg(spec))
+        margin = dict(l=50, r=40, t=48, b=48)
+        explicit = spatial_figure(**args, width=320, height=420, font_size=14,
+                                  margin=margin, spacing="narrow")
+        self.assertEqual(explicit["layout"]["margin"], margin)
+        self.assertEqual(explicit["data"], ordinary["data"])
+        for invalid in (dict(width=True), dict(width=239), dict(height=4097),
+                        dict(font_size=7), dict(font_size=49), dict(spacing=None),
+                        dict(width=240, height=240, font_size=48),
+                        dict(width=240, margin=dict(l=100, r=100, t=48, b=48))):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                spatial_figure(**args, **invalid)
+        for overflow in (dict(title="長い日本語のタイトル"*5),
+                         dict(elements=[dict(type="line", name="非常に長い日本語の凡例の項目"*5,
+                                             points=[[0,0],[1,1]]),
+                                        dict(type="line", name="比較", points=[[1,0],[0,1]])])):
+            with self.assertRaisesRegex(ValueError, "insufficient room for data and labels"):
+                spatial_figure(**{**args, **overflow}, width=280, height=420,
+                               font_size=14, spacing="narrow")
+        points3d = dict(elements=[dict(type="line", points=[[0,0,0],[1,1,1]])], dims=3)
+        self.assertEqual(spatial_figure(**points3d),
+                         spatial_figure(**points3d, spacing="narrow"))
+        with self.assertRaises(ValueError):
+            spatial_figure(**points3d, width=320)
 
     def test_three_presets_measure_before_render_and_do_not_change_values(self):
         spec = multi_series_figure([

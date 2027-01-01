@@ -97,10 +97,26 @@ class CentralForceMathTests(unittest.TestCase):
 
         # The scaled phase can underflow while the physical forcing term
         # is finite: it must use the removable limit, not divide by zero.
+        # theta=1e-162 makes sqrt(abs(c))*theta round to exactly zero
+        # (1e-150 would leave it nonzero and never reach the fallback);
+        # the limit is 0.5*forcing*theta**2 = 5e-17.
         for coefficient in (5e-324, -5e-324):
-            got = cf.linear_ode_solution(1e-150, coefficient=coefficient,
-                                         forcing=1e300, u0=0., du0=0.)
-            self.assertTrue(math.isclose(got, .5, rel_tol=2e-15))
+            self.assertEqual(math.sqrt(abs(coefficient)) * 1e-162, 0.0)
+            got = cf.linear_ode_solution(1e-162, coefficient=coefficient,
+                                         forcing=1e308, u0=0., du0=0.)
+            self.assertTrue(math.isclose(got, 5e-17, rel_tol=2e-15),
+                            (coefficient, got))
+
+        # Long phase at tiny c: d/abs(c) overflows before the small
+        # trigonometric factor applies, although the result is finite
+        # (~3e307 by high-precision reference; unscaled form gives inf).
+        coefficient, forcing = 1e-320, 1e19
+        theta = 2 * math.pi / math.sqrt(coefficient)
+        got = cf.linear_ode_solution(theta, coefficient=coefficient,
+                                     forcing=forcing, u0=1., du0=0.)
+        self.assertTrue(math.isfinite(got), got)
+        self.assertTrue(math.isclose(got, 2.999552958798838e307,
+                                     rel_tol=1e-12), got)
         self.assertEqual(cf.linear_ode_solution(1., coefficient=0.,
                                                forcing=1., u0=1., du0=0.), 1.5)
 

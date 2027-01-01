@@ -1,4 +1,4 @@
-"""Self-contained 3D mesh validation, physical transforms, and GLB/STL export (stdlib only).
+"""Self-contained 3D mesh validation, physical transforms, and GLB/STL/USDZ export (stdlib only).
 
 Designed to be vendored verbatim as a single standalone file (for example into
 a browser Pyodide room) without importing any sibling ``triglib`` modules.
@@ -10,15 +10,19 @@ Conventions:
 - glTF 2.0 / WebXR AR export (``mesh3d_to_glb``) converts to right-handed **Y-up**
   in meters using the proper rotation ``(x, y, z) -> (x, z, -y)`` (det = +1),
   preserving outward triangle winding and signed volume.
+- USDZ (``mesh3d_scene_to_usdz``) uses the same Y-up metres and holds several meshes as separate prims, so a whole
+  workspace opens in one AR viewer.
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import json
 import math
 import re
 import struct
+import zipfile
 
 MAX_VERTICES = 100_000
 MAX_TRIANGLES = 200_000
@@ -49,6 +53,7 @@ __all__ = (
     "mesh3d_to_stl_ascii",
     "mesh3d_to_stl_binary",
     "mesh3d_to_glb",
+    "mesh3d_scene_to_usdz",
     "parse_glb_summary",
     "mesh3d_export_payload",
     "silhouette_edges_mesh3d",
@@ -837,6 +842,123 @@ def mesh3d_to_glb(
     return header + json_chunk + bin_chunk
 
 
+def _merged_mesh3d(meshes):
+    """One ``mesh3d`` holding every mesh in ``meshes``, for bounds and inspection."""
+    merged = {"type": "mesh3d", "x": [], "y": [], "z": [], "i": [], "j": [], "k": []}
+    for mesh in meshes:
+        base = len(merged["x"])
+        for axis in ("x", "y", "z"):
+            merged[axis].extend(mesh[axis])
+        for face in ("i", "j", "k"):
+            merged[face].extend(index + base for index in mesh[face])
+    return merged
+
+
+def _usd_numbers(values):
+    return ", ".join(f"{_zero(round(value, 9)):.9g}" for value in values)
+
+
+def mesh3d_scene_to_usdz(parts, unit="mm", ground_to_floor=True, fit_m=None, name="mesh3d"):
+    """Serialize ``[{"mesh": mesh3d, "color_rgba"?: [r, g, b, a]}, ...]`` to one USDZ package (bytes).
+
+    Every mesh becomes its own prim, in right-handed Y-up metres, with the scene centred on the origin and, when
+    ``ground_to_floor`` is True, standing on ``y = 0``. Sizes follow ``unit``; ``fit_m`` instead scales the whole
+    scene so that its longest side is that many metres. Faces keep flat normals, so edges stay visible.
+
+    The package follows the usdz specification: an uncompressed zip whose only file, the default layer, starts on a
+    64-byte boundary.
+    """
+    if not isinstance(parts, (list, tuple)) or not parts or not all(isinstance(part, dict) and "mesh" in part for part in parts):
+        raise ValueError("parts must be a non-empty list of {'mesh': mesh3d}")
+    if type(ground_to_floor) is not bool:
+        raise ValueError("ground_to_floor must be a bool")
+    safe = _safe_name(name)
+    colors = [_validate_color_rgba(part.get("color_rgba", _DEFAULT_COLOR_RGBA)) for part in parts]
+    meshes = [transform_mesh3d(part["mesh"], scale=unit_scale_to_meters(unit), target_up_axis="y") for part in parts]
+    everything = validate_mesh3d(_merged_mesh3d(meshes))
+    low = [min(everything[axis]) for axis in ("x", "y", "z")]
+    high = [max(everything[axis]) for axis in ("x", "y", "z")]
+    factor = 1.0
+    if fit_m is not None:
+        target, longest = _finite(fit_m, "fit_m"), max(b - a for a, b in zip(low, high))
+        if target <= 0.0 or longest <= 0.0:
+            raise ValueError("fit_m needs a positive length and a mesh with some size")
+        factor = target / longest
+    shift = [-(low[0] + high[0]) / 2, -low[1] if ground_to_floor else 0.0, -(low[2] + high[2]) / 2]
+
+    prims, materials = [], []
+    for number, (mesh, color) in enumerate(zip(meshes, colors), 1):
+        corners = list(zip(*([(value + move) * factor for value in mesh[axis]] for axis, move in zip(("x", "y", "z"), shift))))
+        points, normals = [], []
+        for face in zip(mesh["i"], mesh["j"], mesh["k"]):
+            a, b, c = (corners[index] for index in face)
+            # Scaled up first: the normal of a millimetre face must not fall under the degenerate-face limit.
+            size = max(abs(v) for side in (_sub(b, a), _sub(c, a)) for v in side) or 1.0
+            normal = _face_normal(*(tuple(v / size for v in point) for point in (a, b, c)))
+            points += [a, b, c]
+            normals += [normal if any(normal) else (0.0, 1.0, 0.0)] * 3
+        lows = [min(point[axis] for point in points) for axis in range(3)]
+        highs = [max(point[axis] for point in points) for axis in range(3)]
+        triples = lambda rows: ", ".join(f"({_usd_numbers(row)})" for row in rows)  # noqa: E731
+        prims.append(f"""
+    def Mesh "object_{number}" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {{
+        uniform bool doubleSided = 1
+        float3[] extent = [{triples([lows, highs])}]
+        int[] faceVertexCounts = [{", ".join(["3"] * len(mesh["i"]))}]
+        int[] faceVertexIndices = [{", ".join(map(str, range(len(points))))}]
+        rel material:binding = </Workspace/Materials/material_{number}>
+        normal3f[] normals = [{triples(normals)}] (
+            interpolation = "vertex"
+        )
+        point3f[] points = [{triples(points)}]
+        uniform token subdivisionScheme = "none"
+    }}
+""")
+        materials.append(f"""
+        def Material "material_{number}"
+        {{
+            token outputs:surface.connect = </Workspace/Materials/material_{number}/surface.outputs:surface>
+
+            def Shader "surface"
+            {{
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = ({_usd_numbers(color[:3])})
+                float inputs:metallic = 0.1
+                float inputs:opacity = {_usd_numbers(color[3:])}
+                float inputs:roughness = 0.7
+                token outputs:surface
+            }}
+        }}
+""")
+    layer = f"""#usda 1.0
+(
+    defaultPrim = "Workspace"
+    doc = "Aoi triglib.mesh3d"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "Workspace" (
+    kind = "component"
+)
+{{{"".join(prims)}
+    def Scope "Materials"
+    {{{"".join(materials)}    }}
+}}
+""".encode("ascii")
+
+    entry = zipfile.ZipInfo(f"{safe}.usda", date_time=(1980, 1, 1, 0, 0, 0))
+    gap = -(30 + len(entry.filename) + 4) % 64   # a local header is 30 bytes and the name; an extra field has 4 of its own
+    entry.extra = struct.pack("<HH", 0x1986, gap) + bytes(gap)
+    package = io.BytesIO()
+    with zipfile.ZipFile(package, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr(entry, layer)
+    return package.getvalue()
+
+
 def parse_glb_summary(data):
     """Validate a GLB 2.0 byte payload and return its structural summary."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
@@ -924,8 +1046,11 @@ def parse_glb_summary(data):
     }
 
 
-def mesh3d_export_payload(mesh, fmt="glb", unit="mm", ground_to_floor=True, name="mesh3d"):
-    """Build a JSON-serializable export payload (base64 bytes + inspection summary)."""
+def mesh3d_export_payload(mesh, fmt="glb", unit="mm", ground_to_floor=True, name="mesh3d", fit_m=None):
+    """Build a JSON-serializable export payload (base64 bytes + inspection summary).
+
+    ``usdz`` also takes a list of ``{"mesh": ..., "color_rgba": ...}`` and ``fit_m`` (see ``mesh3d_scene_to_usdz``).
+    """
     safe = _safe_name(name)
     if fmt == "glb":
         raw = mesh3d_to_glb(mesh, name=safe, unit=unit, up_axis="z", ground_to_floor=ground_to_floor)
@@ -939,8 +1064,14 @@ def mesh3d_export_payload(mesh, fmt="glb", unit="mm", ground_to_floor=True, name
         raw = mesh3d_to_stl_ascii(mesh, name=safe, unit=unit, target_unit="mm", ground_to_floor=ground_to_floor).encode("ascii")
         mime = "model/stl"
         filename = f"{safe}.stl"
+    elif fmt == "usdz":
+        parts = mesh if isinstance(mesh, (list, tuple)) else [{"mesh": mesh}]
+        raw = mesh3d_scene_to_usdz(parts, unit=unit, ground_to_floor=ground_to_floor, fit_m=fit_m, name=safe)
+        mesh = _merged_mesh3d([part["mesh"] for part in parts])
+        mime = "model/vnd.usdz+zip"
+        filename = f"{safe}.usdz"
     else:
-        raise ValueError("fmt must be one of: glb, stl, stl-ascii")
+        raise ValueError("fmt must be one of: glb, stl, stl-ascii, usdz")
 
     return {
         "format": fmt,

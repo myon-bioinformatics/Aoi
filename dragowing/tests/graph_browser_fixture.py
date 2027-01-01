@@ -1220,6 +1220,95 @@ def check_compact_spatial(browser, directory):
         json.dumps(reports,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 
 
+def check_compact_charts(browser, directory):
+    """Use native bar/matrix geometry, not desktop SVG scaling."""
+    from pswlib import theme as themelib
+    from dragowing import fetch_plotly_js
+    from test_figure_spacing import compact_chart_cases
+    bundle = fetch_plotly_js()
+    reports, failures = [], []
+    for viewport, dark in product((320, 390, 1280), (False, True)):
+        width = {320: 300, 390: 340, 1280: 500}[viewport]
+        page = browser.new_page(viewport={"width": viewport, "height": 848},
+                                color_scheme="dark" if dark else "light")
+        try:
+            prefix = ("<!doctype html><html lang=ja><meta charset=utf-8><style>"
+                      + themelib.core_css("modern" if dark else "github-like")
+                      + "body{margin:8px}svg{display:block;max-width:100%;height:auto}</style>")
+            page.set_content(prefix + "<main><section id=compact-static></section><section id=compact-plot></section></main>")
+            page.add_script_tag(content=bundle)
+            cases = [*compact_chart_cases(), ("bar", dict(labels=["条件A", "条件B"], values=[-2, 1],
+                      title="符号の縦棒", x_title="条件", y_title="値 [V]", value_suffix=" V"))]
+            for kind, args in cases:
+                spec = figure_fence_spec(json.dumps({"kind": kind, "args": {**args,
+                    "width": width, "height": 420, "font_size": 14, "spacing": "narrow"}}, ensure_ascii=False))
+                svg = figure_themed_svg(spec, label=args["title"])
+                page.locator("#compact-static").evaluate("(e,s)=>{e.innerHTML=s}", svg)
+                plotly_spec = _ink(json.loads(json.dumps(spec)), "#f6f8fa" if dark else "#1a1a1a")
+                page.evaluate("(s)=>Plotly.newPlot('compact-plot',s.data,s.layout,{displaylogo:false,responsive:false})",
+                              plotly_spec)
+                selector = "text"
+                observe = """(e,selector)=>{
+                    const b=e.getBoundingClientRect();
+                    return {width:b.width,height:b.height,document_width:document.documentElement.scrollWidth,
+                        labels:[...e.querySelectorAll(selector)].filter(t=>t.textContent.trim()).map(t=>{
+                            const r=t.getBoundingClientRect(), q=t.getBBox();
+                            return {label:t.textContent,x:r.left-b.left,y:r.top-b.top,
+                                right:r.right-b.left,bottom:r.bottom-b.top,font:parseFloat(getComputedStyle(t).fontSize),
+                                glyph:[q.x,q.y,q.width,q.height]};
+                        })};
+                }"""
+                static = page.locator("#compact-static svg").evaluate(observe, selector)
+                plotted = page.locator("#compact-plot .svg-container").evaluate(observe,
+                    ".gtitle,.xtitle,.ytitle,[class*=tick] text,.bartext,.cbtitle")
+                trace = spec["data"][0]
+                if kind == "bar":
+                    # getBBox alone does not detect SVG clip-path hiding.
+                    clipped = page.locator("#compact-static svg").evaluate("""(s, labels)=>
+                        [...s.querySelectorAll('text')].filter(t=>labels.includes(t.textContent))
+                            .filter(t=>t.closest('g[clip-path],g[style*="clip-path"]')).map(t=>t.textContent)
+                    """, trace["text"])
+                    assert not clipped, clipped
+                expected = [args["title"]]
+                if kind == "bar":
+                    expected.extend([args["x_title"], args["y_title"], *args["labels"]])
+                    expected.extend(trace["text"])
+                else:
+                    expected.extend(args["x"]); expected.extend(args["y"])
+                    expected.extend(["0", "4"])
+                for engine, report in (("static", static), ("plotly", plotted)):
+                    labels = report["labels"]
+                    names = [row["label"] for row in labels]
+                    problems = []
+                    if (report["width"], report["height"]) != (width, 420):
+                        problems.append("native dimensions")
+                    if report["document_width"] > viewport:
+                        problems.append("document overflow")
+                    invalid = [t for t in labels if t["font"] < 12 or min(t["x"], t["y"]) < -1
+                               or t["right"] > width+1 or t["bottom"] > 421 or t["glyph"][2] <= 0]
+                    if invalid: problems.append({"outside": invalid})
+                    missing = [label for label in expected if label not in names]
+                    if missing: problems.append({"missing": missing})
+                    overlap = [(a["label"], b["label"]) for i, a in enumerate(labels)
+                               for b in labels[i+1:] if min(a["right"], b["right"])-max(a["x"], b["x"]) > 1
+                               and min(a["bottom"], b["bottom"])-max(a["y"], b["y"]) > 1]
+                    if overlap: problems.append({"overlap": overlap})
+                    if problems: failures.append(dict(viewport=viewport, dark=dark, title=args["title"],
+                                                      engine=engine, problems=problems))
+                assert page.locator("#compact-plot").evaluate("""(e,d)=>{
+                    const actual=e.data[0];
+                    return ["x","y","z","text","orientation","zmin","zmax","colorscale"].every(key=>
+                        JSON.stringify(actual[key])===JSON.stringify(d[key]));
+                }""", plotly_spec["data"][0]), args
+                reports.append(dict(viewport_width=viewport, dark=dark, kind=kind, title=args["title"],
+                                    svg=static, plotly=plotted))
+        finally:
+            page.close()
+    (directory / "compact-chart-observations.json").write_text(
+        json.dumps(reports, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    assert not failures, failures
+
+
 def check_spacing(browser, directory):
     """The native chart and its full text remain readable through the existing scroll surface."""
     from pswlib import parts as partslib, sources as sourceslib, theme as themelib
@@ -1410,6 +1499,7 @@ def capture(directory):
             check_spacing(browser, directory)
             check_compact_series(browser, directory)
             check_compact_spatial(browser, directory)
+            check_compact_charts(browser, directory)
             check_spatial(browser, directory)
         finally:
             browser.close()

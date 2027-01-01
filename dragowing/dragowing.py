@@ -1626,7 +1626,7 @@ def _equal_series_axes(spec, equal_axes):
     layout["yaxis"].update(scaleanchor="x", scaleratio=1)
 
 
-def _native_cartesian_layout(spec, width, height, font_size, *, spacing="normal"):
+def _native_cartesian_layout(spec, width, height, font_size, *, spacing="normal", preserve_margin=True):
     """Opt-in native dimensions and typography, with unchanged unqualified figures."""
     layout = spec["layout"]
     for key, value, lower, upper in (("width", width, 240, 4096),
@@ -1644,7 +1644,8 @@ def _native_cartesian_layout(spec, width, height, font_size, *, spacing="normal"
             if title is not None:
                 title.setdefault("font", {})["size"] = font_size
     sized = any(value is not None for value in (width, height, font_size))
-    return static_svg().apply_spacing(spec, spacing, require_plot_area=sized) if sized or spacing != "normal" else spec
+    return (static_svg().apply_spacing(spec, spacing, preserve_margin=preserve_margin, require_plot_area=sized)
+            if sized or spacing != "normal" else spec)
 
 
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
@@ -1899,13 +1900,15 @@ def figure_gif(spec: dict) -> bytes:
 
 def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
                value_prefix="", value_suffix="", value_format=None, orientation="v",
-               annotations=None) -> dict:
+               annotations=None, width=None, height=None, font_size=None,
+               spacing="normal") -> dict:
     """Generic bar chart with display-only numeric prefixes/suffixes.
 
     Plotly HTML and the existing stdlib SVG renderer both consume trace.text.
     The numeric axis retains the original values (not formatted strings).
     value_format is an optional Python numeric format, e.g. ",.2f".
     annotations are optional display-only paper labels (0..1).
+    Native width, height and font_size opt in to a validated Cartesian layout.
     """
     labels, values = list(labels), list(values)
     if len(labels) != len(values):
@@ -1939,8 +1942,10 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
                                  "type": "category" if horizontal else "linear"})
     spec = {"data": [trace], "layout": layout}
     _apply_annotations(spec, annotations)
+    if any(value is not None for value in (width, height, font_size)):
+        layout.setdefault("meta", {})["native_bar_labels"] = True
     json.dumps(spec, allow_nan=False)
-    return spec
+    return _native_cartesian_layout(spec, width, height, font_size, spacing=spacing, preserve_margin=False)
 
 
 def _figure_color(color):
@@ -2320,11 +2325,13 @@ def matrix_colors(matrix, *, color_range):
 
 
 def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None, axes=None,
-                  matrix_order="yx", colorbar_title="", annotations=None) -> dict:
+                  matrix_order="yx", colorbar_title="", annotations=None,
+                  width=None, height=None, font_size=None, spacing="normal") -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。
 
     colorbar_title is the colour-legend label beside the scale (not an axis
     title). annotations are optional display-only paper labels (0..1).
+    Native width, height and font_size opt in to a validated Cartesian layout.
     """
     x, y, z = list(x), list(y), [list(row) for row in z]
     if matrix_order == "xy":
@@ -2364,7 +2371,7 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
     _apply_axes(spec, axes)
     _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
-    return spec
+    return _native_cartesian_layout(spec, width, height, font_size, spacing=spacing, preserve_margin=False)
 
 
 def figure_spacing_options() -> tuple[str, ...]:
@@ -2747,7 +2754,7 @@ def grid_figure(overlap: dict) -> dict:
             text=(f"条件の重なり: {n} 集合・{2 ** n} 領域<br>"
                   f"行は {span(1, row_sets)}、列は {span(row_sets + 1, n)} に入る(1)・入らない(0)<br>"
                   "隣のマスは 1 つの集合だけ違う。空の領域も 0 で置く"),
-            **TITLE_LEFT,
+            **deepcopy(TITLE_LEFT),
         ),
         width=max(640, margin["l"] + plot_w + margin["r"]),  # 題が切れない最小幅
         height=margin["t"] + plot_h + margin["b"],
@@ -2831,7 +2838,7 @@ def breakdown_figure(overlap: dict, by: str = "team", keep: tuple = ()) -> dict:
             text=(f"領域ごとの内訳（{by}）<br>棒の長さは件数、左の括弧の数は領域の件数。"
                   f"空の領域 {empty} 個は棒にしない"
                   + (f"。{len(folded)} 個の値は「その他」" if folded else "")),
-            **TITLE_LEFT,
+            **deepcopy(TITLE_LEFT),
         ),
         width=1040,
         height=plot_h + 160,
@@ -4398,7 +4405,7 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
         layout["sliders"] = [dict(active=0, steps=steps, transition=dict(duration=0))]
 
     if title:
-        layout["title"] = {"text": escape(title), **TITLE_LEFT}
+        layout["title"] = {"text": escape(title), **deepcopy(TITLE_LEFT)}
     if margin is not None:
         layout["margin"] = dict(margin)
 
@@ -4506,11 +4513,12 @@ def _figure_spec(record: dict, spacing: str) -> dict:
                                 or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     kind = record["kind"]
-    # A spatial figure with a native size resolves its selected preset once
-    # inside the constructor, rather than reserving normal margins first.
-    owns_spacing = kind == "graph" or (kind == "spatial" and (selected != "normal" or
-                        "spacing" in record["args"] or
-                        any(args.get(key) is not None for key in ("width", "height", "font_size"))))
+    # Native Cartesian figures resolve the selected preset once, rather than
+    # reserving normal margins before a deliberately narrow layout.
+    sized = any(args.get(key) is not None for key in ("width", "height", "font_size"))
+    owns_spacing = (kind == "graph" or (kind in {"bar", "matrix"} and sized)
+                    or (kind == "spatial" and (selected != "normal" or
+                        "spacing" in record["args"] or sized)))
     if owns_spacing:
         args["spacing"] = selected
     try:

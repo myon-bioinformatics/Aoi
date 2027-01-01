@@ -2628,3 +2628,48 @@ forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "itabashi-nhi-funeral-benefit","板橋区 国民健康保険 葬祭費支給申請書（75歳未満の方の案内）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/148/sousai.pdf","bc7817aac14a5284719efc76b412d6253a0aa2ced6c50869dcee615e497a3baa",72878,1,494,54,159,0,0,455002,18557,true,"reference-only; measured 1 blank page; national-health-insurance funeral benefit, printed fixed amount is not a personal value or independent eligibility determination; no death or financial records acquired; no full text or geometry distributed; original untouched"
 ```
 
+
+## 2027-01-01 23:15 JST 巡回 — 板橋区 国民健康保険の療養費・海外療養費明細・第三者行為傷病届
+
+板橋区公式ホームページの現行添付から、療養費支給申請書（療養費・補装具共通、案内2025年12月25日更新）、海外療養費の診療内容明細書Form A・領収明細書Form B（同2025年12月25日更新）、第三者行為等による傷病届（1）・（2）（同2023年11月28日更新）の5原本を確認した。案内更新日と様式施行日を同一視せず、原本SHAを保持する。Form A の公式添付見出しは診療報酬明細書だが原本の印字は診療内容明細書である。Form A/B は現地医師等が記入して提出する書類として扱い、本人が医師の記入を代用するものではない。傷病届（1）の斜線と別紙を参照する固定印字は原本どおりで、（2）は別紙の届出原本として数える。全5頁を計測した同一原PDFからメモリ内で表示し、氏名・住所・資格番号・口座・医師／診療・事故等の個別記入欄は未記入と目視した。例示、国際疾病分類表、案内・チェックリスト、実際の診療報酬明細書・領収書・医師証明・事故証明・本人確認書類は追加しない。個別の支給・事故責任・適用条件は推定せず、署名や提出も代行しない。
+
+既登録438原本と新規相互のID・公式URL・原本SHA256を照合し、新規5原本は重複なし。原本685,216 B、未記入5頁。うち文字レイヤー2頁は原本330,768 B・文字4,003・スパン607・描画44で、固定Ironmate TOONとCCCC Deflate9による型付き抽出構造2,481,163 B → 94,248 B。残る画像のみの3頁は原本354,448 B・文字・スパン・ベクタ描画0、画像ブロック3を除外し、ページ番号・寸法等のメタデータ453 B → 315 Bのみ完全往復。5/5の対象構造・TOON再符号化・圧縮復元バイト列とSHAは一致したが、画像のみの様式内容を再構成したとは扱わない。置換文字0はOCRや画像内文字の正確性を証明しない。OCR・画像復元・項目の独立網羅・印刷適合・受理可否は未検証。板橋区公式サイトの無断複製・転用制限と出典明示を尊重し、原本・画像・全文・座標・個人情報を保存／配布せず、公式URLは出典識別子として保持する。許諾済みとは扱わない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T23:14:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/kyufu/1003143.html"
+source_title: 板橋区 いったん全額を自己負担したときなど（療養費）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-medical-treatment-reimbursement","板橋区 国民健康保険療養費支給申請書（療養費・補装具共通）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/143/ryouyou.sougu.pdf","0f48eca93f070b68dd15e21e2f93b4c25590f9ce2eb5602ede4fbd9151e3a3a8",128278,1,0,0,0,1,0,151,105,true,"reference-only; measured 1 blank raster-only page; no text layer or vector drawings; one image excluded; exact roundtrip for page metadata only, not form reconstruction; no OCR or actual claimant values; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T23:14:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/kyufu/1003147.html"
+source_title: 板橋区 海外で診療を受けたとき
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-overseas-treatment-form-a","板橋区 海外療養費 診療内容明細書（Form A）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/147/attach_62331_2.pdf","5b035da152daab603be3ae084acf5c5c27a8e90080e9dc97c19f5a5ce8da5dde",184971,1,2157,353,24,0,0,1344925,50184,true,"reference-only; measured 1 blank bilingual text-layer form, guide attachment heading differs from printed form name; to be completed by treating physician; no healthcare records acquired; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-overseas-treatment-form-b","板橋区 海外療養費 領収明細書（Form B）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/147/attach_62331_3.pdf","9dcea9fda28ef135e2535b2fbcd6df739b4e28887422d66ecb2366b77dd568e4",145797,1,1846,254,20,0,0,1136238,44064,true,"reference-only; measured 1 blank bilingual text-layer form; no receipts, charges or physician information acquired; no full text or geometry distributed; original untouched"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-01T23:14:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kokuho/kokuho/kyufu/1003146.html"
+source_title: 板橋区 交通事故にあったときなどの治療費
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "itabashi-nhi-third-party-injury-notice-1","板橋区 第三者行為等による傷病届（1）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/3sha1.pdf","11ff5490755cedd79a7dd72644e21498d9559435fa8c9b07701aae77c5068067",88530,1,0,0,0,1,0,151,105,true,"reference-only; measured 1 blank raster-only page; printed crossing and reference to separate sheet are fixed marks, no applicant values; one image excluded; exact page metadata only, no OCR or content reconstruction; no full text or geometry distributed; original untouched"
+  "itabashi-nhi-third-party-injury-notice-2","板橋区 第三者行為等による傷病届（2）","https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/146/3shab2.pdf","cf0e51e4cafc5fa826cea547e75a5948e5141d652639c361606a52d0f366b75f",137640,1,0,0,0,1,0,151,105,true,"reference-only; measured 1 blank raster-only page; separate notice sheet, no incident or personal values acquired; one image excluded; exact page metadata only, no OCR or content reconstruction; no full text or geometry distributed; original untouched"
+```
+

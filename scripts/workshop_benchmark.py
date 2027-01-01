@@ -284,6 +284,8 @@ def evidence_conditions(runtime, n_ctx=1024):
 
 def precision_summary(rows, cases, metrics):
     """Pair identical case/hypothesis IDs; never convert absent scores to zero."""
+    # Evidence rows intentionally are not accuracy comparisons, even when NLI ran.
+    rows = [r for r in rows if not r.get("evidenceOnly", False)]
     expected = {c["id"]: c["gold"] for c in cases}
     indexed = {}
     for row in rows:
@@ -491,7 +493,9 @@ def compare_precisions(root, btk, cases, conditions, repeat, executable, no_sand
                                                executable=executable, no_sandbox=no_sandbox)["value"],
                         yourself.process_rss_snapshot)
                     value["rss_observation"] = rss
-                    if any(value[k] != condition[k] for k in ("dtype", "source", "nCtx")):
+                    if (any(value[k] != condition[k] for k in ("dtype", "source", "nCtx"))
+                            or any(value.get(k, default) is not condition.get(k, default)
+                                   for k, default in (("nli", True), ("evidenceOnly", False)))):
                         raise ValueError("precision condition mismatch")
                 except Exception as exc:
                     value = {**condition, "status": "failed", "rows": [], "error": str(exc),
@@ -509,9 +513,11 @@ def main():
     p.add_argument('--verify-instrumentation',action='store_true',help='additional untimed original/observed score comparison and cache byte inventory')
     p.add_argument('--shared-browser',action='store_true',help='reuse browser asset cache, not workers, across levels')
     p.add_argument('--run-model',action='store_true',help='opt in to real model download and browser inference')
-    p.add_argument('--compare-precision',action='store_true',help='compare fp32/q8 on the same existing labeled pairs')
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument('--compare-precision',action='store_true',help='compare fp32/q8 on the same existing labeled pairs')
+    mode.add_argument('--runtime-evidence',action='store_true',help='record guard-admitted runtime stages with and without NLI (no accuracy comparison)')
     p.add_argument('--all-precisions',action='store_true',help='also try fixed community fp16/uint8/q4/bnb4/q4f16, NLI only')
-    p.add_argument('--runtime-json',type=Path,help='explicit PSWB runtime JSON (wllama, model, optional lite); joint contexts 1024/2048')
+    p.add_argument('--runtime-json',type=Path,help='explicit PSWB runtime JSON (wllama, model, optional lite); joint contexts 1024/2048 or evidence 1024')
     p.add_argument('--makimono',type=Path,help='existing MAKIMONO checkout (read-only plan)')
     p.add_argument('--makimono-assets',type=Path,help='existing MAKIMONO receipt directory, no fetch')
     p.add_argument('--verified-model-manifest',type=Path,help='optional JSONL inventory of locally retained model files (path, bytes, sha256)')
@@ -519,9 +525,12 @@ def main():
     p.add_argument('--reference-runner-label',help='hypothetical runner wall-time estimate, NOT measured on that runner')
     a=p.parse_args()
     if a.repeat<=0: p.error('--repeat must be positive')
-    if (a.runtime_json or a.all_precisions) and not a.compare_precision: p.error('--runtime-json requires --compare-precision')
-    if a.compare_precision and (a.verify_instrumentation or a.shared_browser):
-        p.error('precision comparison uses original modules and independent browser profiles')
+    comparison_mode = a.compare_precision or a.runtime_evidence
+    if a.runtime_json and not comparison_mode: p.error('--runtime-json requires --compare-precision or --runtime-evidence')
+    if a.all_precisions and not a.compare_precision: p.error('--all-precisions requires --compare-precision')
+    if a.runtime_evidence and not a.runtime_json: p.error('--runtime-evidence requires --runtime-json')
+    if comparison_mode and (a.verify_instrumentation or a.shared_browser):
+        p.error('precision and evidence runs use original modules and independent browser profiles')
     if a.verify_instrumentation and not a.run_model: p.error('--verify-instrumentation requires --run-model')
     if a.runner_label and a.reference_runner_label: p.error('choose one energy estimate scope')
     if bool(a.makimono)!=bool(a.makimono_assets): p.error('provide both MAKIMONO arguments')
@@ -531,21 +540,22 @@ def main():
     from sakalib import metrics
     yourself=load(aoi/'vendor/yourself.py','bench_yourself')
     cases,spell=prepare(buff)
-    pswb=load(roots['pswb']/'pysaiyanweboo.py','bench_pswb')
+    sys.path.insert(0,str(roots['pswb']))
+    from pswlib import sources as pswb_sources
     btk=load(roots['btk']/'btk.py','bench_btk') if a.run_model else None
     result={'schema':'workshop-benchmark/1','sources':{k:git_id(v) for k,v in roots.items()},'environment':yourself.collect(),'spell':spell,'model_status':'not_measured','threshold':.5,'rows':[],'sessions':[]}
     with tempfile.TemporaryDirectory(prefix='buff-bench-') as tmp:
-        root=Path(tmp); pswb.write_js(root)
-        if a.compare_precision:
+        root=Path(tmp); pswb_sources.write_js(root)
+        if comparison_mode:
             runtime = json.loads(a.runtime_json.read_text()) if a.runtime_json else None
             if a.runtime_json and (not isinstance(runtime, dict) or not all(
                 isinstance(runtime.get(k), str) and runtime[k] for k in ('wllama','model'))):
                 p.error('runtime JSON needs wllama and model')
-            conditions = precision_conditions(runtime, a.all_precisions)
-            result.update(schema='workshop-precision/1', source_modules={
+            conditions = evidence_conditions(runtime) if a.runtime_evidence else precision_conditions(runtime, a.all_precisions)
+            result.update(schema='workshop-runtime-evidence/1' if a.runtime_evidence else 'workshop-precision/1', source_modules={
                 name: sha((root/'js'/name).read_bytes()) for name in ('nli-judge.js','local-model.js','async-task.js')},
                 runtime=runtime, runtime_sha256=sha(a.runtime_json.read_bytes()) if a.runtime_json else None,
-                accuracy_scope='existing fictional workshop gold labels; threshold 0.5',
+                accuracy_scope='not compared (runtime evidence only)' if a.runtime_evidence else 'existing fictional workshop gold labels; threshold 0.5',
                 memory_scope='page JS heap plus sampled sum RSS of isolated benchmark descendants; exact total physical peak not measured',
                 runner_sha256=sha(Path(__file__).with_name('workshop_benchmark_runner.mjs').read_bytes()))
             result['rows'] = compare_precisions(root,btk,cases,conditions,a.repeat,a.chromium,a.no_sandbox,yourself) if a.run_model else [

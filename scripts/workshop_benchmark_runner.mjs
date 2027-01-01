@@ -86,7 +86,9 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
     }:null;
     const generate=runtime?makeLocal(runtime,{nCtx,judge:coordinated}):null;
     const plan=generate?.plan()??null;
-    const out={dtype,source,nCtx:nCtx??null,plan,status:'not_measured',rows:[],judge_startup_ms:null,
+    const out={dtype,source,nCtx:nCtx??null,plan,
+        ...(evidenceOnly||!nli?{evidenceOnly:!!evidenceOnly,nli:!!nli}:{}),
+        status:'not_measured',rows:[],judge_startup_ms:null,
         llm_warm_ms:null,combined_warm_ms:null,first_inference_output_chars:null,selective_release:null,cache_files:null,
         // JS heap does not include all native/WASM/worker allocations.
         page_js_heap_bytes:{before:null,resident:null,after_llm:null,after_all:null},

@@ -136,14 +136,53 @@ class TestPrecisionComparison(unittest.TestCase):
         self.assertRaises(ValueError,evidence_conditions,None)
         # Evidence rows must not collide with or pair into precision rows.
         mixed=rows+[dict(c,rep=0,status="not_measured",rows=[]) for c in evidence]
-        self.assertTrue(any(k.endswith("/nli=False/evidence=True")
-                            for k in precision_summary(mixed,cases,metrics)))
+        self.assertEqual(precision_summary(mixed,cases,metrics), precision_summary(rows,cases,metrics))
         comparison=precision_summary(rows,cases,metrics)["None/community:fp32/community:q8"]
         self.assertEqual(comparison["paired_scores"],2)
         self.assertAlmostEqual(comparison["max_absolute_score_delta"],.5)
         rows[1]["rows"][0]["scores"]["a"]=float("nan")
         with self.assertRaises(ValueError):
             precision_summary(rows,cases,metrics)
+
+    def test_runtime_evidence_cli_validation(self):
+        import sys
+        script=Path(__file__).resolve().parents[1]/"scripts"/"workshop_benchmark.py"
+        base=[sys.executable,str(script),"--aoi","unused","--pswb","unused","--btk","unused","--out","unused"]
+        for options in (["--runtime-evidence"], ["--runtime-evidence","--compare-precision"],
+                        ["--runtime-evidence","--runtime-json","unused","--all-precisions"]):
+            result=subprocess.run(base+options,capture_output=True,text=True)
+            self.assertEqual(result.returncode,2)
+            self.assertIn("error:",result.stderr)
+
+    def test_runtime_evidence_cli_dry_run(self):
+        import sys
+        from scripts import workshop_buff
+        aoi=Path(workshop_buff.__file__).resolve().parents[1]
+        script=Path(__file__).resolve().parents[1]/"scripts"/"workshop_benchmark.py"
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            subprocess.run(["git","init","-q",str(root)],check=True)
+            subprocess.run(["git","-C",str(root),"-c","user.name=Fixture","-c","user.email=fixture@example.invalid",
+                            "commit","--allow-empty","-qm","fixture"],check=True)
+            (root/"pswlib").mkdir()
+            (root/"pswlib/__init__.py").write_text("")
+            (root/"pswlib/sources.py").write_text(
+                "def write_js(root):\n"
+                "    (root / 'js').mkdir()\n"
+                "    for name in ('nli-judge.js', 'local-model.js', 'async-task.js'):\n"
+                "        (root / 'js' / name).write_text('// fixture')\n")
+            runtime=root/"runtime.json"; out=root/"out.json"
+            runtime.write_text(json.dumps({"wllama":"https://invalid.example/runtime/",
+                                          "model":"https://invalid.example/full.gguf",
+                                          "lite":"https://invalid.example/lite.gguf"}))
+            subprocess.run([sys.executable,str(script),"--aoi",str(aoi),"--pswb",str(root),"--btk",str(root),
+                            "--runtime-evidence","--runtime-json",str(runtime),"--repeat","1","--out",str(out)],check=True)
+            result=json.loads(out.read_text())
+            self.assertEqual(result["schema"],"workshop-runtime-evidence/1")
+            self.assertEqual(result["model_status"],"not_measured")
+            self.assertEqual(result["summary"],{})
+            self.assertEqual([(r["status"],r["nli"],r["evidenceOnly"]) for r in result["rows"]],
+                             [("not_measured",True,True),("not_measured",False,True)])
 
     @unittest.skipUnless(shutil.which('node'),'Node not available')
     def test_precision_runner_mock_only(self):
@@ -263,8 +302,34 @@ assert.deepEqual(llmOnly.runtime_evidence.stages.map(s=>[s.stage,s.status]),[
  ["memory_guard","ok"],["llm_warm","ok"],["judge_warm","skipped"],["judge_score","skipped"],
  ["first_inference","ok"],["selective_release","skipped"]]);
 assert.deepEqual(events,[["context",1024],"llm warm","all"]);
+assert.equal(Object.hasOwn(row,"evidenceOnly"),false); // legacy shape
+assert.equal(Object.hasOwn(row,"nli"),false);
+console.log(JSON.stringify([liteEvidence,llmOnly]));
 """)
-            subprocess.run(['node',str(root/'test.mjs')],check=True)
+            # Run the actual JS and then the existing Python driver with its actual
+            # responses (offline CDP boundary, no browser/model/network startup).
+            from contextlib import nullcontext
+            from types import SimpleNamespace
+            from scripts.workshop_benchmark import compare_precisions, evidence_conditions, precision_summary
+            from sakalib import metrics
+            proc=subprocess.run(['node',str(root/'test.mjs')],check=True,capture_output=True,text=True)
+            evidence=json.loads(proc.stdout)
+            conditions=evidence_conditions({"lite":"lite.gguf"})
+            self.assertEqual([(r["nli"],r["evidenceOnly"]) for r in evidence],[(True,True),(False,True)])
+            cases=[{"id":"one","premise":"q","gold":{"a":1},"plans":{"100":{"hypotheses":{"a":"h"}}}}]
+            host=SimpleNamespace(process_rss_snapshot=lambda:{"complete":False})
+            def chrome_eval(_url,code,**_kwargs):
+                return {"value":dict(evidence[1 if '"nli": false' in code else 0])}
+            btk=SimpleNamespace(serve_static=lambda _root:nullcontext("http://unused.invalid"),chrome_eval=chrome_eval)
+            received=compare_precisions(root,btk,cases,conditions,1,None,False,host)
+            self.assertEqual({(r["nli"],r["evidenceOnly"],r["status"]) for r in received},
+                             {(True,True,"measured"),(False,True,"measured")})
+            self.assertEqual(precision_summary(received,cases,metrics),{})
+            # A mislabeled response is a failed observation, not a mislabeled measurement.
+            btk.chrome_eval=lambda *args,**kwargs:{"value":dict(evidence[0],nli=False)}
+            invalid=compare_precisions(root,btk,cases,conditions[:1],1,None,False,host)
+            self.assertEqual([(r["status"],r["nli"],r["evidenceOnly"]) for r in invalid],[("failed",True,True)])
+            self.assertIn("condition mismatch",invalid[0]["error"])
 
 
 

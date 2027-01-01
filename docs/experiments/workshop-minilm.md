@@ -154,7 +154,10 @@ Aoi の `inference_ram_budget()` は TalkCompress の推定トークン（o200k 
   PSWB ガードの許可そのもの（`plan.model` 非 null）に従う。ヒント欠測時の明示 lite
   （`level: "none"`）と lean も記録でき、許可モデルは `admitted_model` に残る。
   `nli: false` では judge を作らず、judge 系段階は `skipped` として残る。
-  証跡条件は精度比較へ混ぜない（集計キーも分離）。
+  証跡条件は精度比較から除外する。既存ベンチマーク CLI の `--runtime-evidence --runtime-json PATH`
+  を使うと、NLI 併用と無しの2条件を同じ正規ランナーで記録する。
+  `--run-model` を明示しない場合は計画のみ（`not_measured`）で、モデルの取得・実行は行わない。
+  この CLI の実行先は BTK の Chromium であり、Safari 実機の代わりにはならない。
 - `stages`: `memory_guard`（モデル DL 前拒否は `blocked`）→ `llm_warm`（WASM/Worker/CDN 初期化と
   GGUF 読み込み。内部の切り分けは PSWB の `last_warm_status` 原文）→ `judge_warm` → `judge_score` →
   `first_inference`（初回推論、出力文字数のみ）→ `selective_release` の各段階で

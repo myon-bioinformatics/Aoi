@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (figure_spacing_options, figure_spacing, figure_svg, figure_themed_svg,
                        figure_fence_spec, figure_fence_html, figure_markdown, figure_fence_text,
-                       graph_figure, multi_series_figure, series_figure, spatial_figure)
+                       breakdown_figure, graph_figure, grid_figure, multi_series_figure, series_figure, spatial_figure)
 
 
 def body(kind, **args):
@@ -101,6 +101,41 @@ class FigureSpacingTests(unittest.TestCase):
                             dict(width=240, height=240, font_size=48)):
                 with self.subTest(kind=kind, invalid=invalid), self.assertRaises(ValueError):
                     build(**args, **invalid)
+
+    def test_spatial_title_font_is_local_to_each_figure(self):
+        room = dict(anchors={"入口": [0, 0], "窓": [4, 3]},
+                    elements=[dict(type="polygon", name="部屋",
+                                   points=["入口", [4, 0], "窓", [0, 3]])],
+                    title="部屋の配置", x_title="東西 (m)", y_title="南北 (m)",
+                    margin=dict(l=64, r=16, t=48, b=64), legend_orientation="h")
+        fence = "\n".join(figure_markdown("spatial", to="toon", **room).splitlines()[1:-1])
+        def room_spec():
+            return figure_fence_spec(fence, spacing="narrow")
+        overlap = dict(conditions=[dict(label="A"), dict(label="B")],
+                       regions=[dict(bits=[a, b], name=f"{a}{b}", count=int(a == b == 1),
+                                     unit_index=[0] if a == b == 1 else [])
+                                for a in (0, 1) for b in (0, 1)],
+                       units=[dict(team="A")])
+        build = (room_spec, lambda: grid_figure(overlap), lambda: breakdown_figure(overlap))
+        ordinary = [make() for make in build]
+        snapshots = deepcopy(ordinary)
+        svgs = [figure_svg(spec) for spec in ordinary]
+        self.assertTrue(all(spec["layout"]["title"]["font"]["size"] == 14 for spec in ordinary))
+        # The exact compact phone/detail order must not alter a subsequent
+        # ordinary TOON example, or another figure already returned to a caller.
+        for size in (12, 13, 22, 14):
+            with self.subTest(size=size):
+                compact = spatial_figure(elements=[dict(type="line", name="線", points=[[0, 0], [1, 1]])],
+                                         title="舞台", width=500, height=460, font_size=size, spacing="narrow")
+                self.assertEqual(compact["layout"]["title"]["font"]["size"], size)
+                self.assertEqual(ordinary, snapshots)
+                self.assertEqual([make() for make in build], snapshots)
+                self.assertEqual([figure_svg(make()) for make in build], svgs)
+        # Each of the three constructors owns its returned nested font.
+        for make in build:
+            edited = make()
+            edited["layout"]["title"]["font"]["size"] = 19
+            self.assertEqual([make() for make in build], snapshots)
 
     def test_native_spatial_dimensions_use_the_same_cartesian_contract(self):
         args = dict(elements=[dict(type="line", name="演者の位置", points=[[0, 0], [1, 1]]),

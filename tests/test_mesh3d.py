@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import math
+import re
 import runpy
 import struct
 import unittest
+import zipfile
 from pathlib import Path
 
 from triglib import (
     UNIT_TO_METERS,
     inspect_mesh3d,
     mesh3d_export_payload,
+    mesh3d_scene_to_usdz,
     mesh3d_to_glb,
     mesh3d_to_stl_ascii,
     mesh3d_to_stl_binary,
@@ -275,6 +279,49 @@ class Mesh3DTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             mesh3d_export_payload(pyr, "obj")
+
+    def test_usdz_package_layout_and_scene(self):
+        parts = [{"mesh": _cube(10.0)}, {"mesh": _pyramid() | {"x": [40, 41, 41, 40, 40.5]}, "color_rgba": [1, 0, 0, 1]}]
+        for name in ("mesh3d", "a", "a_rather_longer_name_for_the_same_workspace"):
+            raw = mesh3d_scene_to_usdz(parts, unit="cm", name=name)
+            self.assertEqual(raw, mesh3d_scene_to_usdz(parts, unit="cm", name=name))
+            with zipfile.ZipFile(io.BytesIO(raw)) as package:
+                self.assertIsNone(package.testzip())
+                (entry,) = package.infolist()
+                layer = package.read(entry).decode("ascii")
+            self.assertEqual((entry.filename, entry.compress_type), (f"{name}.usda", zipfile.ZIP_STORED))
+            self.assertEqual(raw.index(b"#usda 1.0") % 64, 0)  # the specification's one layout rule
+        self.assertIn("metersPerUnit = 1", layer)
+        self.assertIn('upAxis = "Y"', layer)
+        self.assertEqual(layer.count('def Mesh "'), 2)
+        self.assertIn("inputs:diffuseColor = (1, 0, 0)", layer)
+
+        def extents(text):
+            return [[float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?", found)] for found in re.findall(r"extent = \[(.*)\]", text)]
+
+        cube, pyramid = extents(layer)
+        for got, want in zip(cube + pyramid, [-0.205, 0, -0.05, -0.105, 0.1, 0.05] + [0.195, 0, 0.04, 0.205, 0.01, 0.05]):
+            self.assertAlmostEqual(got, want, places=7)  # 10 cm and 1 cm tall, 40 cm apart, standing on the floor, centred
+
+        fitted = zipfile.ZipFile(io.BytesIO(mesh3d_scene_to_usdz(parts, unit="mm", fit_m=0.4))).read("mesh3d.usda").decode()
+        boxes = extents(fitted)
+        self.assertAlmostEqual(max(box[3] for box in boxes) - min(box[0] for box in boxes), 0.4, places=7)
+        normals = re.search(r"normals = \[(.*)\]", zipfile.ZipFile(io.BytesIO(
+            mesh3d_scene_to_usdz([{"mesh": _cube(0.01)}], unit="mm"))).read("mesh3d.usda").decode())[1]
+        self.assertEqual(len(set(re.findall(r"\([^)]*\)", normals))), 6)  # a tiny cube keeps its six flat faces
+
+        for bad in ([], [{}], _cube(), [{"mesh": _cube(), "color_rgba": [2, 0, 0, 1]}]):
+            with self.assertRaises(ValueError):
+                mesh3d_scene_to_usdz(bad)
+        for fit in (0, -1, float("nan")):
+            with self.assertRaises(ValueError):
+                mesh3d_scene_to_usdz(parts, fit_m=fit)
+
+        one = mesh3d_export_payload(_cube(), "usdz")
+        many = json.loads(json.dumps(mesh3d_export_payload(parts, "usdz", "cm", True, "room", 0.5)))
+        self.assertEqual((one["type"], one["filename"], many["filename"]), ("model/vnd.usdz+zip", "mesh3d.usdz", "room.usdz"))
+        self.assertEqual(many["inspection"]["triangle_count"], 18)
+        self.assertEqual(len(base64.b64decode(many["base64"])), many["bytes"])
 
     def test_silhouette_edges_cube_axis_and_diagonal_views(self):
         cube = _cube(10.0)

@@ -2074,3 +2074,45 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   nerima-elderly-hall-evening-group-registration-application,練馬区立敬老館 夜間団体登録申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/yakanndanntaitourokusinnsei.pdf",a540f285617a9926145d0fc041e3c996da225f372f7d0b46aba58aa025680f94,3170,1,229,40,57,0,0,254700,8801,true,reference-only; measured 1 blank page(s); blank evening group registration; Japanese glyphs visually checked using local rendering; no full text or geometry distributed; original untouched
   nerima-elderly-hall-evening-group-use-application,練馬区立敬老館 夜間団体利用申請書,"https://www.city.nerima.tokyo.jp/dl/koreisha/keiroukannsinnseisyo.files/yakanndanntairiyousinnsei.pdf",64bbf138db036c32f00da1a1bdf7dd962f94484b4659b0f7f06d4ca8d40c5044,3448,1,360,46,73,0,0,354677,11464,true,reference-only; measured 1 blank page(s); blank evening group use application; Japanese glyphs visually checked using local rendering; no full text or geometry distributed; original untouched
 ```
+
+
+## 日次精度検証 2027-01-01 12:15 JST（文字層・数字前景閾値の追試）
+
+- 12/30の日次記録 #697 および 12/31 の数字候補追試と同じ14原本を公式URLから取得し、既登録SHA256が14/14一致。第1頁のみを対象とし、福祉局原本の別頁・記入例・画像8ブロックは対象外。版の同一性を確認しただけで提出適否・法的効力は判定しない。新しい帳票登録ではない。
+- PyMuPDF 1.26.6のrawdict type=0、ページ寸法、描画辞書を保持。今回の型付き表現はfloat.hex()、tuple、Point/Rect/Quad/Matrixの型と成分を明示しており、過去のTOON容量との直接比較はしない。文字8,169、描画8,924、画像8除外、置換文字0。Aoi現行固定IronmateのTOON 80,069,854 B → CCCC Deflate9 3,317,310 B。14/14で正規JSON解析構造・TOON再符号化バイト列・圧縮復元バイト列とSHAの完全一致を確認した。原PDF合計13,646,783 B（原本全体の容量であり、再構成原稿の元サイズではない）。完全往復は抽出した情報だけの結果で、原PDF・画像・フォント・文字層にない情報の完全再現ではない。
+- 前回と同じ固定英数字CPU経路のreadLatin(number)・latinAlternatives、Node 24.24.0、rawdict順の異なるNd各群最大20種、NFKC正解、余白0・4倍の同一bbox。原条件の灰度128未満でbaseline 14/14、福祉局14/18（未知0）、数字候補を含む和集合は15/18。readLatinの先頭結果でありtop5ではない。事前に単一条件として固定した灰度112未満を全32例に同じように適用するとbaseline 13/14（正→誤1、誤→正0）、福祉局14/18（14正→正、4誤→誤）で改善なし。128を維持する。手書き、画像のみのページ、A3手動クロップの新評価は行っていない。既存固定JS内蔵重み以外のモデル取得・学習・GPU・外部推論なし。
+- 同じ版のprivacy-attorney第1頁の17純塗り矩形について、文字のみを除去し抽出矩形を描画順・塗色・透明度・even-oddで復元。固定BTK dark_foreground_overlap（128）で72dpiのIoU 0.5、144dpi 0.9997654234107436、288dpi 1.0を完全再現した。72dpiは原暗画素1・候補2という小支持数であり、全頁の見た目や文字の精度を示さない。
+- 現行Aoiの独立した合成情報網羅性検査12件（必要な注記・選択肢欠落、未確認候補、ページ物理順、空頁、版SHA不一致等）に成功し、既存の合成TOON原稿と受領記録のcodec往復も確認した。公式帳票全頁の必要項目・注記・読み順・画像内文字を独立目視で網羅して最終出力と照合する検査、印刷・受理可否は未判定のまま。PDF・画像・全文・座標・クロップ・個人情報は保存・配布せず集計のみとする。
+
+```toon
+schema: tokyo-pdf-daily-threshold-v1
+observed_at: "2027-01-01T12:46:00+09:00"
+baseline_receipt: "63585fe1126dfacd0d049ecf64f9b2508ea67bb3"
+aoi_sha: b4eac9a77d72c9434b38a00dc363a8fb7d02bdb7
+extractor: PyMuPDF 1.26.6
+ironmate_codec_blob: b20c414967e304fd6004c2a9a27b3a70524c4194
+cccc_sha: c390b44a2bd54b01730cafef90fa11426742d22d
+cccc_blob: b51f71630b195efa58d300a6e0650c7c4150d277
+ocr_sha: 68e701e70dee8042fdd3ac5bb34bc07bdd3331f5
+latin_blob: a8bf6fdf7d63bf46c8b7a99257ba4b325b59f052
+latin_data_blob: 92859336e7e7e4579a94c0d7149923e71c64e1fa
+btk_sha: 160eeefd8f63b067f8cc8b74457bd06bcb982733
+btk_image_diff_blob: cb241cb55c9f60fb954ebeb1b7d18fe3662aadc8
+source_sha_matches: 14
+source_count: 14
+roundtrip_exact_count: 14
+toon_bytes: 80069854
+compressed_bytes: 3317310
+digits[4]{cohort,gray_threshold,count,top1,unknown}:
+  baseline,128,14,14,0
+  baseline,112,14,13,0
+  welfare-layer,128,18,14,0
+  welfare-layer,112,18,14,0
+threshold_transitions[2]{cohort,correct_to_correct,correct_to_wrong,wrong_to_correct,wrong_to_wrong}:
+  baseline,13,1,0,0
+  welfare-layer,14,0,0,4
+geometry[3]{id,dpi,iou,reference_pixels,candidate_pixels,intersection_pixels,union_pixels}:
+  privacy-attorney,72,0.5,1,2,1,2
+  privacy-attorney,144,0.9997654234107436,4262,4263,4262,4263
+  privacy-attorney,288,1.0,18989,18989,18989,18989
+```

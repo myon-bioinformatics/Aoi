@@ -1227,7 +1227,7 @@
           },
           "dynamic_import_sites": 0,
           "files": 3,
-          "import_sites": 14
+          "import_sites": 15
         },
         "scripts": {
           "attribute_uses": 0,
@@ -1248,7 +1248,7 @@
       "distinct_attributes": 4,
       "dynamic_import_sites": 0,
       "files": 5,
-      "import_sites": 17
+      "import_sites": 18
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -2028,7 +2028,7 @@
       "attributes": {},
       "dynamic_lines": [],
       "file": "dragowing/tests/graph_browser_fixture.py",
-      "import_sites": 10,
+      "import_sites": 11,
       "package": "pswlib",
       "tree": "dragowing"
     },

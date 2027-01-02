@@ -202,12 +202,19 @@ unknown : what matched no category; keep the source text → suspect a notation 
 
 Historical measurements: [Iterative accessible-name DOM traversal](#iterative-accessible-name-dom-traversal).
 
+Prepare independent Aoi and QueRyu checkouts for the local integration tests:
+
 ```bash
-PYTHONPATH=<Aoi root>/queryu uv run pytest -q
+aoi="$(cd ../Aoi && pwd)"
+queryu="$(cd ../QueRyu && pwd)"
+AOI_ROOT="$aoi" QUERYU_ROOT="$queryu" PYTHONPATH="$queryu" uv run --locked pytest -q
 ```
 
-Cache integration tests use QueRyu (`Aoi/queryu`). CI (`.github/workflows/ci.yml`, the newest Python 3.x; older versions get the 3.12 SHA comparison only) resolves Aoi's main at run time, checks it out to `.test-deps/aoi`, and leaves the resolved SHA in the job summary. The ref can be overridden with `aoi_ref` in `workflow_dispatch`.
-Add `queryu` to `PYTHONPATH`. The optional MAKIMONO integration tests are in "Reproducing offline integration with MAKIMONO" later on.
+The [CI workflow](.github/workflows/ci.yml) runs on main pushes, pull requests, and scheduled updates. For applicable product checks, it resolves the verified Aoi and QueRyu main SHAs with `gh_identity` and checks them out separately to `.test-deps/aoi` and `.test-deps/queryu`. MAKIMONO is checked out to `.test-deps/lab` at the fixed revision `8e929d953126378b6400f991f6281a03b1c4b7d6`; `verify-checkouts` checks the observed commits and canonical QueRyu source. Both Python 3.12 and 3.15 execute the locked test suite, including the required lab integration, and a separate job compares the CLI result across versions. For optional local lab setup see "Reproducing offline integration with MAKIMONO" below.
+
+The parent shared Sentinel action fetches its providers under `.test-deps/sentinel` and watches the test process with a 180-second timeout. Its gate requires `timed_out == false` and `hung == false`; `longest_silence_seconds < 60` is reported rather than required. The gate preserves the facts and role report separately from the JUnit report. The JUnit output is `reports/junit.xml`, uploaded as `junit-py<python>` for 14 days and collected by the parent's reusable JUnit identity workflow.
+
+The existing `vendor.lock.json` pins shared sources, with offline checks in `tests/test_fleet.py` and parent follow-main synchronization. There is no separate vendor-dispatch job. Syntax checking uses `compileall`; the runtime uses the standard library only, while the locked dev group contains test dependencies. Earlier CI configuration is [recorded at its historical revision](https://github.com/myon-bioinformatics/BlueProbe/blob/ee6217a946ac6e8bb1d018dfad566e5206e6dfb0/docs/ci/README.md), not the current operating contract.
 
 ### Iterative accessible-name DOM traversal
 

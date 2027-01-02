@@ -244,7 +244,7 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert "python -m pytest" not in text
     assert """uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest""" in text
     job = fleet.workflow_job(WORKFLOWS, "vendor-dispatch")
-    assert "needs: changes" in job
+    assert "needs: [changes, follow-main]" in job
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in job
     assert SETUP_NODE in job
     assert "actions/setup-python" not in text
@@ -257,6 +257,35 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert "python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
     assert "--record" not in job
     assert "repository: myon-bioinformatics/myon-bioinformatics" in job
+
+
+def test_daily_follow_main_checks_the_exact_published_tree_in_both_python_lanes():
+    """Reuse canonical scheduled-checkout identity; hourly drift checks stay lightweight."""
+    checkout = "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}"
+    for name in ("python-result-parity", "test", "vendor-dispatch"):
+        job = fleet.workflow_job(WORKFLOWS, name)
+        assert "needs:" in job and "follow-main" in job.split("name: Verify scheduled checkout tree", 1)[0]
+        assert "needs.follow-main.result == 'success'" in job
+        assert checkout in job
+        assert "name: Verify scheduled checkout tree" in job
+        assert "if: github.event_name == 'schedule'" in job
+        assert "myon-bioinformatics/.github/actions/scheduled-checkout@main" in job
+        assert "commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}" in job
+        assert "tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}" in job
+        assert "continue-on-error" not in job
+    parity = fleet.workflow_job(WORKFLOWS, "python-result-parity")
+    assert "github.event.schedule == '17 7 * * *'" in parity
+    matrix = fleet.workflow_job(WORKFLOWS, "test")
+    assert 'python: ["3.12", "3.15"]' in matrix
+    assert "github.event.schedule != '17 0-6,8-23 * * *'" in matrix
+    assert "needs.resolve-vendor.result == 'success'" in matrix
+    follow = fleet.workflow_job(WORKFLOWS, "follow-main")
+    assert "github.event.schedule == '17 0-6,8-23 * * *'" in follow
+    assert "needs.resolve-vendor.result == 'success'" in follow
+    assert "junit-report: true" in follow
+    assert "check: python3 scripts/ci_checks.py follow-main-check" in follow
+    identity = fleet.workflow_job(WORKFLOWS, "failure-identity")
+    assert "github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha" in identity
 
 
 def test_python_matrix_installs_no_browser():

@@ -7,7 +7,7 @@ import unittest
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from dragowing import (bar_figure, svg_data_uri, figure_css_once, figure_fence_html, figure_fence_spec, figure_fence_text,
+from dragowing import (bar_figure, svg_data_uri, figure_css_once, figure_illumination, spatial_figure, figure_themed_svg, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, pie_figure, series_figure,
                        stacked_bar_figure, _mix, _rgba)
@@ -1198,6 +1198,66 @@ class FigureFenceTests(unittest.TestCase):
         body = self.body("bar", dict(labels=["<script>"], values=[3],
                                     title='"><script>alert(1)</script>'))
         self.assertNotIn("<script", figure_fence_html(body))
+
+
+class IlluminationTest(unittest.TestCase):
+    """💡 One display-only rule for any figure: night page, tube-light colours, own-colour glow, optional hue cycle."""
+
+    def specs(self):
+        return {"bar": bar_figure(["a", "b"], [1, 2]), "pie": pie_figure(["a", "b"], [1, 2]),
+                "series": series_figure([1, 2], [2, 1]),
+                "spatial": spatial_figure(elements=[
+                    {"type": "ellipse", "name": "人", "center": [1, 1], "rx": .3, "color": "#287bdb", "width": 3},
+                    {"type": "polygon", "name": "視野", "points": [[0, 0], [2, 0], [1, 2]], "color": "#287bdb",
+                     "fill": True, "fillcolor": "#287bdb", "opacity": .2},
+                    {"type": "polyline", "name": "線", "points": [[0, 0], [2, 2]], "color": "#d94f3d", "width": 2}])}
+
+    def test_any_kind_is_lit_without_changing_the_input_or_the_data(self):
+        for kind, spec in self.specs().items():
+            with self.subTest(kind=kind):
+                before = json.dumps(spec, sort_keys=True)
+                lit = figure_illumination(spec)
+                self.assertEqual(json.dumps(spec, sort_keys=True), before)
+                self.assertEqual(lit["layout"]["paper_bgcolor"], "#0b1030")
+                self.assertEqual(lit["layout"]["meta"]["illumination"], {"glow": 3, "cycle_s": None})
+                for was, now in zip(spec["data"], lit["data"]):
+                    self.assertEqual({k: was.get(k) for k in ("x", "y", "values", "labels")},
+                                     {k: now.get(k) for k in ("x", "y", "values", "labels")})
+                drawn = figure_svg(lit).decode("utf-8")
+                ET.fromstring(drawn)
+                self.assertIn('<filter id="glow-3"', drawn)
+                self.assertNotIn("@keyframes", drawn)
+
+    def test_colours_take_turns_and_one_colour_stays_one(self):
+        spec = self.specs()["spatial"]
+        lit = figure_illumination(spec, colors=["#ffffff", "#ff9d2e"], glow=0, cycle_s=8)
+        text = json.dumps(lit["data"])
+        self.assertNotIn("#287bdb", text)
+        self.assertNotIn("#d94f3d", text)
+        self.assertIn("#ffffff", text)
+        self.assertIn("#ff9d2e", text)
+        area = lit["data"][1]   # the see-through area keeps its alpha, in its mark's colour
+        self.assertEqual((area["fillcolor"], area["opacity"]), ("#ffffff", .2))
+        written = {"data": [{"type": "scatter", "x": [0], "y": [0], "fillcolor": "rgba(40,123,219,0.2)"}], "layout": {}}
+        self.assertEqual(figure_illumination(written)["data"][0]["fillcolor"], "rgba(51,146,255,0.2)")
+        drawn = figure_themed_svg(lit, label="夜")
+        self.assertNotIn("<filter", drawn)
+        self.assertIn("hue-rotate(360deg)", drawn)
+        self.assertIn("prefers-reduced-motion:reduce", drawn)
+        hue = figure_illumination(spec)   # no palette: the hue stays, as a tube light
+        self.assertIn("#3392ff", json.dumps(hue["data"]))
+
+    def test_fence_option_and_refusals(self):
+        toon = 'kind: bar\nargs:\n  labels[2]: a,b\n  values[2]: 1,2\n'
+        self.assertEqual(figure_fence_spec(toon + "  illumination: true\n")["layout"]["meta"]["illumination"]["glow"], 3)
+        lit = figure_fence_spec(toon + '  illumination:\n    colors[2]: "#ff5db1","#5de0ff"\n    glow: 5\n    cycle_s: 12\n')
+        self.assertEqual(lit["layout"]["meta"]["illumination"], {"glow": 5, "cycle_s": 12})
+        self.assertIn("filter", figure_fence_html(toon + "  illumination: true\n"))
+        for bad in ("  illumination: false\n", "  illumination:\n    speed: 1\n", "  illumination:\n    glow: 99\n",
+                    "  illumination:\n    cycle_s: 0\n", '  illumination:\n    colors[1]: red\n',
+                    '  illumination:\n    night: "#123"\n'):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                figure_fence_spec(toon + bad)
 
 
 if __name__ == "__main__":

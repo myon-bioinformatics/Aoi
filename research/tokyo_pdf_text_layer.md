@@ -3013,3 +3013,26 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-aikids-parental-leave-initial-confirmation,板橋区 あいキッズ産休・育休用確認書（一斉受付から三次受付）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/sanikukyu_1009.pdf",1a7ec7f93f077e26e653eebd15a2bd598b813f5e17e106134c79b41e64266263,227618,1,1361,113,196,0,0,629438,46245,true,"reference-only; measured blank confirmation p1; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
   itabashi-aikids-parental-leave-rolling-statement,板橋区 あいキッズ産休・育休用申立書（随時受付）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/sankyu_zuiji_2026.pdf",7da28594c9790f795a44507cc8d7afa2e8496847e1ba24b2c3795e971f33704f,201364,1,1133,79,147,0,0,395977,32158,true,"reference-only; measured blank p1 with two repeated blank form panels; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 14:15 JST 巡回 — 板橋区 認可外保育施設等の無償化（認定・利用費請求）
+
+既登録493原本のID・公式URL・SHA-256と照合し、板橋区公式「幼児教育・保育無償化（認可外保育施設）」（更新表示2026-11-10）に現に掲載する認定申請書、施設等利用費請求書（償還払い用）、提供に係る領収証、提供証明書、保護者用委任状の5原本を追加参照登録する。認定申請書は以前の令和9年度入所申込原本とはURL・SHA-256が異なる当案内掲載版であり、年度間の適用可否は推定しない。HTTP Last-Modifiedは認定申請2025-10-08、請求2026-11-05、領収証・提供証明2021-06-04、委任状2023-05-19。案内更新・配信日は制度の施行日ではない。全7頁を目視し、委任状の記入例第2頁を除く未記入6頁を測定した。施設等利用費請求書の第2頁は未記入の月別請求欄を含むため対象。
+
+抽出文字2,495・369 span、描画2,145項目、画像ブロック61件（抽出構造から除外）、TOON 11,280,859B→CCZ 824,489B。ページ番号・寸法・rawdict type=0のブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256が完全一致した。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。文字層のある4原本はTOON 1,092,891B→CCZ 91,264B。請求書2頁は抽出文字0・画像ブロック61除外であり、TOON 10,187,968B→CCZ 733,225Bは描画・頁構造だけの往復で、本文・OCR・記入欄復元は未確認。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の応募者・児童・家族・施設・口座情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T14:17:09+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/1039614/1004114.html"
+source_title: 板橋区 幼児教育・保育無償化（認可外保育施設）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-unlicensed-childcare-benefit-certification,板橋区 認可外保育施設等 教育・保育給付認定申請書兼保育施設利用申込書・施設等利用給付認定申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/sinseisyo.pdf",2c2e22d87ef78f6385118905df37f5516e2e8fe596bf35583299d2564e79f94a,172785,1,1422,181,385,0,0,661643,54824,true,"reference-only; measured blank certification/application p1 currently linked for unlicensed facility use; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-unlicensed-childcare-fee-reimbursement,板橋区 施設等利用費請求書（償還払い用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/20261106seikyuusyopdf.pdf",9f51921c2cda42a1820b5ec72edd3d5cb58b055c524c17a55cb414a434ea7aec,380604,2,0,0,1661,61,0,10187968,733225,true,"reference-only; measured blank reimbursement claim pp1-2 including blank monthly detail table; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched; no native text; OCR and label completeness unverified"
+  itabashi-unlicensed-childcare-service-receipt,板橋区 特定子ども・子育て支援の提供に係る領収証,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/20210604_205.pdf",c3f0971e8b6798cd70339aa529d390e37201fc98a3b2ef7015ad3a31113dcd0e,82296,1,298,27,21,0,0,101250,9861,true,"reference-only; measured blank provider receipt p1; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-unlicensed-childcare-service-certificate,板橋区 特定子ども・子育て支援提供証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/20210604_206.pdf",4d1a069ee84689a4c18351805eb82001a7ed7155f7d8da09e238d8ff1c6dcd02,112885,1,458,90,75,0,0,209012,16015,true,"reference-only; measured blank service certificate p1; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-unlicensed-childcare-fee-proxy,板橋区 委任状（施設等利用費請求書・保護者用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/20230519ininjyou.pdf",3c6a60d92902d35e0bffb2e7cb0b14031a02618989beafd271ae92ffeaa975dd,113311,1,317,71,3,0,0,120986,10564,true,"reference-only; measured blank authorization p1; printed example p2 excluded; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched"
+```

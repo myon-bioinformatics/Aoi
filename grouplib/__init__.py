@@ -62,6 +62,15 @@ from grouplib.heisenberg import (
     weyl_heisenberg_mul,
     weyl_operator,
 )
+from grouplib.polyhedral import (
+    ade_mckay_summary,
+    binary_icosahedral_group,
+    binary_octahedral_group,
+    binary_tetrahedral_group,
+    polyhedral_rotation_group,
+    so3_irrep_character,
+    su2_irrep_character,
+)
 from grouplib.quotients import (
     abelianization,
     center,
@@ -214,4 +223,11 @@ __all__ = (
     "character_table",
     "decompose_representation",
     "tensor_product_character",
+    "binary_tetrahedral_group",
+    "binary_octahedral_group",
+    "binary_icosahedral_group",
+    "polyhedral_rotation_group",
+    "ade_mckay_summary",
+    "so3_irrep_character",
+    "su2_irrep_character",
 )

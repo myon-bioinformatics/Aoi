@@ -14,6 +14,16 @@
 
 *Concept image (a figure for sharing the idea; not the actual data or HTML structure)*
 
+## Project artwork
+
+`icon.png` is cropped directly from the user-supplied project artwork sheet (2026-10-23), with its colors and light background preserved. `favicon.png` is `icon.png` resampled to 64x64 px (a multiple of 8) with the same background colour (#fafbf9); it is not a redrawn or AI-generated replacement.
+
+The root README previews the project icon and links to both PNG assets. A README cannot change GitHub’s browser-tab favicon.
+
+♻️ The images themselves now live in [CaChereCyCle](https://github.com/myon-bioinformatics/CaChereCyCle) as `DRAgoWing.icon` / `DRAgoWing.favicon` (the same bytes; the sha256 here still match), and Pages publishes them as [`icon.png`](https://myon-bioinformatics.github.io/DRAgoWing/icon.png) / [`favicon.png`](https://myon-bioinformatics.github.io/DRAgoWing/favicon.png).
+
+Crop coordinates, exact image SHA-256 values, and resampling details: [native artwork manifest](docs/brand/manifest.toon).
+
 ## Overview
 
 DRAgoWing は、渡された数値・節点・辺を図にする標準ライブラリの描画担当です。PNG と APNG の読み書きは [`dragolib/png.py`](docs/png.md) が持ち、`dragowing.png()` から同じ正規モジュールを利用できます。図の SVG 描画経路は引き続き PNG へ変換しません。

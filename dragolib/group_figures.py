@@ -1,0 +1,323 @@
+"""Pure render.curve/1 and accessible static SVG converters for group-symmetry figures (stdlib only).
+
+Consumes caller-supplied coordinates from Aoi (``grouplib``) and FluidFullSpeedSimulation
+(``fluidlib``) without duplicating any group algebra, physics equations, or ODE integration.
+Every stroked hollow SVG shape carries an explicit ``fill="none"`` and every SVG carries
+``role="img"`` + escaped ``aria-label`` (compatible with BlueProbe's static hygiene audit).
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Sequence
+from html import escape
+
+RENDER_CURVE_SCHEMA = "render.curve/1"
+
+__all__ = (
+    "RENDER_CURVE_SCHEMA",
+    "roots_of_unity_curves",
+    "complex_orbit_curves",
+    "nattrans_prism_curves",
+    "render_group_svg",
+)
+
+
+def _zero_clean(val: float) -> float:
+    return 0.0 if val == 0.0 else val
+
+
+def _finite(val: object, name: str) -> float:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise ValueError(f"{name} must be a finite real number, got {val!r}")
+    out = float(val)
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite, got {val!r}")
+    return _zero_clean(out)
+
+
+def _int_min(val: object, name: str, minimum: int) -> int:
+    if type(val) is not int or val < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}, got {val!r}")
+    return val
+
+
+def _pt(x: float, y: float, precision: int) -> list[float]:
+    return [_zero_clean(round(x, precision)), _zero_clean(round(y, precision))]
+
+
+def _circle_points(radius: float, segments: int, precision: int) -> list[list[float]]:
+    pts = [_pt(radius * math.cos(math.tau * i / segments), radius * math.sin(math.tau * i / segments), precision) for i in range(segments)]
+    pts.append(list(pts[0]))
+    return pts
+
+
+def roots_of_unity_curves(
+    points: Sequence[Sequence[float]],
+    *,
+    order: int | None = None,
+    segments: int = 72,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Build render.curve/1 unit circle, orbit polygon, and radial spokes from caller points."""
+    seg = _int_min(segments, "segments", 8)
+    prec = _int_min(precision, "precision", 0)
+    if isinstance(points, (str, bytes)) or not isinstance(points, Sequence):
+        raise ValueError("points must be a sequence of (x, y) pairs")
+
+    parsed: list[list[float]] = []
+    max_r = 1.0
+    for idx, pair in enumerate(points):
+        if isinstance(pair, (str, bytes)) or not isinstance(pair, Sequence) or len(pair) != 2:
+            raise ValueError(f"points[{idx}] must be a (x, y) pair")
+        px = _finite(pair[0], f"points[{idx}][0]")
+        py = _finite(pair[1], f"points[{idx}][1]")
+        max_r = max(max_r, math.hypot(px, py))
+        parsed.append(_pt(px, py, prec))
+
+    curves: list[dict[str, object]] = [
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": "unit_circle",
+            "kind": "ring",
+            "closed": True,
+            "active": True,
+            "points": _circle_points(max_r, seg, prec),
+            "meta": {"radius": _zero_clean(round(max_r, prec))},
+        }
+    ]
+    if len(parsed) >= 2:
+        closed = len(parsed) >= 3
+        poly = list(parsed) + ([list(parsed[0])] if closed else [])
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": "orbit_polygon",
+                "kind": "polygon",
+                "closed": closed,
+                "active": True,
+                "points": poly,
+                "meta": {"vertex_count": len(parsed), "order": order},
+            }
+        )
+    for idx, pt in enumerate(parsed):
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": f"spoke_{idx}",
+                "kind": "spoke",
+                "closed": False,
+                "active": True,
+                "points": [_pt(0.0, 0.0, prec), pt],
+                "meta": {"index": idx},
+            }
+        )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "roots_of_unity",
+        "curves": curves,
+    }
+
+
+def complex_orbit_curves(
+    observations: Iterable[dict[str, object]],
+    *,
+    axis_index: int = 0,
+    segments: int = 72,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Convert FFSS ``simulate_complex_monomial_orbit`` observations into render.curve/1."""
+    axis = _int_min(axis_index, "axis_index", 0)
+    seg = _int_min(segments, "segments", 8)
+    prec = _int_min(precision, "precision", 0)
+
+    pts: list[list[float]] = []
+    steps: list[object] = []
+    max_r = 0.0
+    for idx, obs in enumerate(observations):
+        if not isinstance(obs, dict) or "z" not in obs:
+            raise ValueError(f"observations[{idx}] must be a dict containing 'z'")
+        z_vec = obs["z"]
+        if isinstance(z_vec, (str, bytes)) or not isinstance(z_vec, Sequence) or axis >= len(z_vec):
+            raise ValueError(f"observations[{idx}].z missing axis_index={axis}")
+        pair = z_vec[axis]
+        if isinstance(pair, (str, bytes)) or not isinstance(pair, Sequence) or len(pair) != 2:
+            raise ValueError(f"observations[{idx}].z[{axis}] must be a (re, im) pair")
+        re = _finite(pair[0], f"observations[{idx}].z[{axis}][0]")
+        im = _finite(pair[1], f"observations[{idx}].z[{axis}][1]")
+        max_r = max(max_r, math.hypot(re, im))
+        pts.append(_pt(re, im, prec))
+        steps.append(obs.get("step"))
+
+    curves: list[dict[str, object]] = []
+    if max_r > 0.0:
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": "orbit_radius_ring",
+                "kind": "ring",
+                "closed": True,
+                "active": True,
+                "points": _circle_points(max_r, seg, prec),
+                "meta": {"radius": _zero_clean(round(max_r, prec))},
+            }
+        )
+    curves.append(
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": f"complex_orbit_axis_{axis}",
+            "kind": "trajectory",
+            "closed": False,
+            "active": len(pts) >= 2,
+            "points": pts,
+            "meta": {"axis_index": axis, "point_count": len(pts), "steps": steps},
+        }
+    )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "complex_orbit",
+        "curves": curves,
+    }
+
+
+def nattrans_prism_curves(
+    prism_3d: dict[str, object],
+    *,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Project Aoi ``prism_3d`` natural-transformation coordinates into 2D isometric render.curve/1."""
+    prec = _int_min(precision, "precision", 0)
+    if not isinstance(prism_3d, dict) or "nodes" not in prism_3d or "edges" not in prism_3d:
+        raise ValueError("prism_3d must be a dict with 'nodes' and 'edges'")
+
+    def proj(xyz: Sequence[float]) -> list[float]:
+        if len(xyz) != 3:
+            raise ValueError("node xyz must have 3 coordinates")
+        x = _finite(xyz[0], "x")
+        y = _finite(xyz[1], "y")
+        z = _finite(xyz[2], "z")
+        return _pt(x - 0.5 * y, 0.5 * y + 0.85 * z, prec)
+
+    node_pos: dict[str, list[float]] = {}
+    for node in prism_3d["nodes"]:  # type: ignore[union-attr]
+        nid = str(node["id"])
+        node_pos[nid] = proj(node["xyz"])
+
+    curves: list[dict[str, object]] = []
+    for idx, edge in enumerate(prism_3d["edges"]):  # type: ignore[union-attr]
+        src = str(edge["from"])
+        dst = str(edge["to"])
+        if src not in node_pos or dst not in node_pos:
+            raise ValueError(f"edge {idx} references unknown node ({src!r}, {dst!r})")
+        p0, p1 = node_pos[src], node_pos[dst]
+        if p0 == p1:
+            # Self-loop morphism (e.g. BG single-object category): draw compact loop above/below node.
+            kind = str(edge.get("kind", "F"))
+            offset = 0.28 if kind == "G" else -0.28
+            loop = [p0, _pt(p0[0] + 0.22, p0[1] + offset, prec), _pt(p0[0] - 0.22, p0[1] + offset, prec), p0]
+            curves.append(
+                {
+                    "schema": RENDER_CURVE_SCHEMA,
+                    "id": f"prism_edge_{idx}",
+                    "kind": kind,
+                    "closed": True,
+                    "active": True,
+                    "points": loop,
+                    "meta": {"label": str(edge.get("label", "")), "self_loop": True},
+                }
+            )
+        else:
+            curves.append(
+                {
+                    "schema": RENDER_CURVE_SCHEMA,
+                    "id": f"prism_edge_{idx}",
+                    "kind": str(edge.get("kind", "edge")),
+                    "closed": False,
+                    "active": True,
+                    "points": [p0, p1],
+                    "meta": {"label": str(edge.get("label", "")), "self_loop": False},
+                }
+            )
+
+    squares = prism_3d.get("squares") or []
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "nattrans_prism",
+        "meta": {"node_count": len(node_pos), "square_count": len(squares)},  # type: ignore[arg-type]
+        "curves": curves,
+    }
+
+
+_KIND_STYLES = {
+    "ring": ("#94a3b8", "1.2", ' stroke-dasharray="4 3"'),
+    "polygon": ("#0284c7", "2.0", ""),
+    "spoke": ("#64748b", "1.2", ""),
+    "trajectory": ("#2563eb", "2.0", ""),
+    "F": ("#0284c7", "1.8", ""),
+    "G": ("#7c3aed", "1.8", ""),
+    "component": ("#16a34a", "2.0", ' stroke-dasharray="5 3"'),
+}
+
+
+def render_group_svg(
+    bundle: dict[str, object],
+    *,
+    width: int = 360,
+    height: int = 360,
+    title: str = "Group Symmetry Figure",
+) -> str:
+    """Render a group render.curve/1 bundle as an accessible SVG with explicit fill='none'."""
+    w = _int_min(width, "width", 64)
+    h = _int_min(height, "height", 64)
+    if not isinstance(bundle, dict) or bundle.get("schema") != RENDER_CURVE_SCHEMA:
+        raise ValueError("bundle must be a render.curve/1 dict")
+    curves = bundle.get("curves")
+    if not isinstance(curves, list):
+        raise ValueError("bundle['curves'] must be a list")
+
+    all_pts = [
+        pt
+        for curve in curves
+        if curve.get("active") and isinstance(curve.get("points"), list)
+        for pt in curve["points"]
+    ]
+    if all_pts:
+        xs = [float(p[0]) for p in all_pts]
+        ys = [float(p[1]) for p in all_pts]
+        min_x, max_x = min(xs), max(xs)
+        min_y, max_y = min(ys), max(ys)
+    else:
+        min_x, max_x, min_y, max_y = -1.0, 1.0, -1.0, 1.0
+
+    span_x = max(1e-6, max_x - min_x)
+    span_y = max(1e-6, max_y - min_y)
+    pad = 24.0
+    scale = min((w - 2.0 * pad) / span_x, (h - 2.0 * pad) / span_y)
+    cx = 0.5 * (min_x + max_x)
+    cy = 0.5 * (min_y + max_y)
+
+    def map_pt(pt: Sequence[float]) -> tuple[float, float]:
+        sx = 0.5 * w + (float(pt[0]) - cx) * scale
+        sy = 0.5 * h - (float(pt[1]) - cy) * scale
+        return (sx, sy)
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}" role="img" aria-label="{escape(title, quote=True)}">'
+    ]
+    for curve in curves:
+        if not curve.get("active"):
+            continue
+        pts = curve.get("points") or []
+        if len(pts) < 2:
+            continue
+        kind = str(curve.get("kind", "trajectory"))
+        color, stroke_w, extra = _KIND_STYLES.get(kind, ("#334155", "1.5", ""))
+        coord_str = " ".join(f"{sx:.2f},{sy:.2f}" for sx, sy in (map_pt(p) for p in pts))
+        parts.append(
+            f'<polyline class="{escape(kind, quote=True)}" fill="none" stroke="{color}" '
+            f'stroke-width="{stroke_w}" stroke-linecap="round" stroke-linejoin="round"{extra} '
+            f'points="{coord_str}"/>'
+        )
+    parts.append("</svg>")
+    return "\n".join(parts)

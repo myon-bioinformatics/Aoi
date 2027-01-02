@@ -127,7 +127,7 @@
       "import_sites": 11
     },
     "btklib": {
-      "attribute_uses": 69,
+      "attribute_uses": 70,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
         "page_text.page_text": 6,
@@ -136,12 +136,12 @@
         "platform_adapter.horizontal_scroll_checkpoint": 10,
         "platform_adapter.layout_checkpoint": 10,
         "platform_adapter.temporary_style": 5,
-        "svg_text.evaluate_svg_text": 1,
+        "svg_text.evaluate_svg_text": 2,
         "svg_text.observe_svg_text": 4
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 63,
+          "attribute_uses": 64,
           "attributes": {
             "element_overlay.render_svg_overlay": 1,
             "platform_adapter.contains_box": 8,
@@ -149,12 +149,12 @@
             "platform_adapter.horizontal_scroll_checkpoint": 10,
             "platform_adapter.layout_checkpoint": 10,
             "platform_adapter.temporary_style": 5,
-            "svg_text.evaluate_svg_text": 1,
+            "svg_text.evaluate_svg_text": 2,
             "svg_text.observe_svg_text": 4
           },
           "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 11
+          "import_sites": 12
         },
         "tests": {
           "attribute_uses": 6,
@@ -170,7 +170,7 @@
       "distinct_attributes": 9,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 13
+      "import_sites": 14
     },
     "coverage": {
       "attribute_uses": 1,
@@ -1969,11 +1969,12 @@
         "platform_adapter.evaluate_layout_checkpoint": 2,
         "platform_adapter.horizontal_scroll_checkpoint": 1,
         "platform_adapter.layout_checkpoint": 1,
+        "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 3
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/check_heatmap_png.py",
-      "import_sites": 8,
+      "import_sites": 9,
       "package": "btklib",
       "tree": "dragowing"
     },

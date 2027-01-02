@@ -1256,7 +1256,7 @@ def _observe_url(url: str, cache: Path | None = None, out: Path | None = None, f
 # 保存済みページの供給元（snapshot supplier）の契約と、QueRyu 用アダプタ。
 #
 # この snapshot 供給元の経路では取得もキャッシュもしない。保存済みの本文を受け取り、
-# 読むだけにする。QueRyu はその供給元の一つ。契約は docs/contract/v1/snapshot.md。
+# 読むだけにする。QueRyu はその供給元の一つ。契約は docs/contract/v1/README.md#suppliers-and-snapshot-records-v1。
 #
 # 供給元（SnapshotSupplier）が持つもの:
 #   entries()        -> [entry]  既定で読む行。各 entry は少なくとも key / url / group を持つ
@@ -1385,7 +1385,7 @@ class HtmlSource:
 #
 # どこに（本文・属性・要素）、どの表記で（U+FE0F の有無）、どの文脈で（ボタン・リンク・
 # aria-hidden・ラベルの有無）出ているかを、原文の抜粋とともに記録する。ネットワークにも
-# キャッシュにも触れない。保存本文は QueRyu などの供給元から受け取る（docs/contract/v1/snapshot.md）。
+# キャッシュにも触れない。保存本文は QueRyu などの供給元から受け取る（docs/contract/v1/README.md#suppliers-and-snapshot-records-v1）。
 #
 # 判定の文法は UTS #51 の形（ZWJ・肌の色・国旗・キーキャップ・タグ）と Extended_Pictographic
 # （Unicode 16.0）。文法は同梱の xprobe（vendor/xprobe.py）の emoji_sequences をそのまま使い、

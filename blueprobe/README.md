@@ -389,7 +389,7 @@ Support for all CSS syntax and Python execution on Pages are not guaranteed.
 
 ### Reusing snapshots from a verified cache
 
-The supplier is replaceable (the contract is [docs/contract/v1/snapshot.md](docs/contract/v1/snapshot.md)).
+The supplier is replaceable (the contract is [snapshot contract](docs/contract/v1/README.md#suppliers-and-snapshot-records-v1)).
 Any supplier uses `inspect_snapshots(source, supplier)`; QueRyu uses `inspect_queryu_cache`.
 
 `inspect_queryu_cache(source, cache, entries=None, records_out=None)` reads QueRyu's verified
@@ -516,12 +516,12 @@ the latest run of [PR #15](https://github.com/myon-bioinformatics/Aoi/pull/15).
 | File | Role |
 |---|---|
 | `probelib/npb_calendar.py` | Source: npb.jp's monthly official game calendar; `compare_calendar()` gives structural coverage of saved HTML against its observations (offline) |
-| `docs/npb-calendar.md` | What was checked for which year in that source (observed and unconfirmed kept separate) |
+| `docs/npb-calendar.md` | Source contracts for NPB calendar, team batting/fielding, game line scores and current schedule; observed and unconfirmed kept separate |
 | `probelib/npb_team_annual.py` | Source: npb.jp's annual team tables (summaries from 1950, detailed tables from 2005) |
-| `probelib/npb_team_batting.py` | Source: npb.jp's annual team batting stats ([docs/npb-team-batting.md](docs/npb-team-batting.md)) |
-| `probelib/npb_team_fielding.py` | Source: npb.jp's annual team fielding stats ([docs/npb-team-fielding.md](docs/npb-team-fielding.md)) |
-| `probelib/npb_game_linescore.py` | Source: npb.jp's game page line scores (R, H, E) ([docs/npb-game-linescore.md](docs/npb-game-linescore.md)) |
-| `probelib/npb_schedule_current.py` | Source: npb.jp's current-season monthly schedule and results ([docs/npb-schedule-current.md](docs/npb-schedule-current.md)) |
+| `probelib/npb_team_batting.py` | Source: npb.jp's annual team batting stats ([npb_team_batting contract](docs/npb-calendar.md#npb_team_batting)) |
+| `probelib/npb_team_fielding.py` | Source: npb.jp's annual team fielding stats ([npb_team_fielding contract](docs/npb-calendar.md#npb_team_fielding)) |
+| `probelib/npb_game_linescore.py` | Source: npb.jp's game page line scores (R, H, E) ([npb_game_linescore contract](docs/npb-calendar.md#npb_game_linescore)) |
+| `probelib/npb_schedule_current.py` | Source: npb.jp's current-season monthly schedule and results ([npb_schedule_current contract](docs/npb-calendar.md#npb_schedule_current)) |
 
 ```bash
 uv run python blueprobe.py --source probelib.npb_calendar --cache data/raw/npb_calendar --out observed.md

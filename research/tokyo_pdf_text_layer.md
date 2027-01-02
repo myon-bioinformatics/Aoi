@@ -3323,3 +3323,54 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   itabashi-elderly-hairdresser-dispatch-application-current,板橋区 高齢者理美容師派遣事業利用申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/563/attach_35834_1.pdf",344f617ff294e5406229ecfd1dd1d52647f9baa1f105a4916b2e14c02cec2c6d,129539,1,823,98,219,69,0,375951,28010,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, bank, address or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified; 69 image blocks excluded from extraction"
 ```
+
+
+## 2027-01-02 21:15 板橋区の高齢者理美容師派遣異動・日常生活用具給付・家具転倒防止の現行申請・届出5原本
+
+板橋区公式の[高齢者理・美容サービス](https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003563.html)と[高齢者日常生活用具給付](https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003564.html)（いずれも2026年7月1日更新）、[高齢者家具転倒防止器具取付費用の助成](https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003562.html)の観測時の公式添付欄にある異動届、用具給付利用申請・調査票、家具転倒防止助成申請・家屋所有者承諾書の5原本・6頁を取得。家具転倒防止助成申請書の未記入裏面も含め全6頁を個別確認した。記入例・制度案内・既記入資料は対象外。家具転倒防止助成申請書の取得は一時503後の再試行で成功し、HTTP最終更新観測は2025年5月15日（施行日でない）。残り4原本のHTTP最終更新は記録なし。提出適否・資格・給付額は推定しない。
+
+抽出文字3,993・470 span、描画955項目、画像ブロック69件（理美容師派遣異動届のみ、画像データは測定対象外）、置換文字0。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）でTOON 1,757,216B→CCZ 127,767B、全5原本の抽出構造・復元バイト列・SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素・OCR・ラベルと記入欄の網羅性・原本PDFや画像の復元・提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・個人番号・健康・住所・連絡先・世帯情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+### 板橋区 高齢者理・美容サービス
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T21:22:57+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 9f9a7040182738aa4cb546e3ac19242f0b3abb11
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003563.html"
+source_title: 板橋区 高齢者理・美容サービス
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-hairdresser-dispatch-change-current,板橋区 高齢者理美容師派遣事業異動（変更・消滅）届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/563/attach_35834_2.pdf",5ee06c2d641bc2c623e9a8af57ae9dbacc01e55f8f1e3eb92279b7cc577d7221,119410,1,872,115,233,69,0,407662,29591,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, address, contact or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified; 69 image blocks excluded from extraction"
+```
+
+### 板橋区 高齢者日常生活用具給付
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T21:22:56+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 9f9a7040182738aa4cb546e3ac19242f0b3abb11
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003564.html"
+source_title: 板橋区 高齢者日常生活用具給付
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-daily-living-aid-application-current,板橋区 高齢者日常生活用具給付事業利用申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/564/sinsei.pdf",b2d0eda9aead73a60f93e82e9b81b30284d6cdb450545efc6227ec43a8cc276e,113091,1,960,101,230,0,0,416027,31386,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, address, contact or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+  itabashi-elderly-daily-living-aid-survey-current,板橋区 高齢者日常生活用具給付調査票,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/564/cyousa.pdf",2f62d0987d27f498f55b6e4d5cce95c94695c72c348035c04465534b48e94386,128988,1,726,72,137,0,0,291238,23295,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, address, contact or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+```
+
+### 板橋区 高齢者家具転倒防止器具取付費用の助成
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T21:23:31+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 9f9a7040182738aa4cb546e3ac19242f0b3abb11
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003562.html"
+source_title: 板橋区 高齢者家具転倒防止器具取付費用の助成
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-furniture-fall-prevention-application-current,板橋区 高齢者世帯家具転倒防止器具取付費用助成事業申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/562/r7.sinnseisyo.pdf",6b4234d775f4b46c9f668f4ee7e0c3aa7565a2284cee11249cf0ea6e70ef8ada,102164,2,1232,146,351,0,0,569855,38265,true,"reference-only; reviewed blank form pp1-2 with blank applicant and processing fields; no actual applicant, personal number, health, address, contact or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+  itabashi-elderly-furniture-fall-prevention-owner-consent-current,板橋区 家屋所有者承諾書（家具転倒防止器具）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/562/kaokusyoudakusyo.pdf",25ce1b5a8c77754263812039b920ea69655cc16ff15255d24c75c5767615f903,56783,1,203,36,4,0,0,72434,5230,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, address, contact or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+```

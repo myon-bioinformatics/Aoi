@@ -15,6 +15,7 @@ math-buff の提供元 `Aoi` として使う、stdlib のみの三角関数 API�
 | `degenerate_extent` | 幅・高さのうち `<= eps` の辺（`0×0` 等の退化寸法）を返す。負の寸法はエラー |
 | `normalize_angle_deg` / `normalize_angle_rad` / `angle_diff_deg` / `magsafe_potential` / `magsafe_force_2d` / `classify_magsafe_state` | MagSafe 磁気リングの周期角度正規化 `(-180°, 180°]`、有効ポテンシャル `U(r, Δθ)` と解析勾配・トルク（`1/r` なし）、捕捉・`snapped` の `ε` 判定（`triglib/magsafe.py`） |
 | `magsafe_gap_attenuation` / `magsafe_gap_state` / `magsafe_gap_curve` | MagSafe ケース厚み（z方向ギャップ）の減衰 `(g0/(g0+g))**p` と捕捉／剥離ヒステリシス（捕捉閾値≤剥離閾値、帯域内は履歴依存）。既定値は模式スケールで実測・仕様値ではない（`triglib/magsafe_gap.py`、github.io #1103 Phase 2 の Aoi 層） |
+| `snap_to_grid_cell` / `grid_cell_center` / `classify_grid_placement` / `nearest_free_grid_cell` / `clamp_point_to_bounds` | 部屋・仮想盤面の配置判定: グリッド吸着（境界は右／下セル、盤面右端・下端は範囲外 reject）・占有 reject と最寄り空きセル提案（自動配置しない）・自由配置の境界クランプ（`triglib/grid_placement.py`、github.io #1174 の Aoi 層。状態・履歴・保存は組み立て側） |
 | `polar_angle_deg` / `forward_rotation_deg` / `clamp_forward_rotation` / `stopper_reached` / `classify_stash_drop` / `equal_spacing_positions` | 3D工房（AR作業空間）の感覚的操作判定: 真上から時計回りの極座標角・順方向回転クランプ・ストッパー到達ε判定・視界外/フリック退避判定・等間隔整列座標（`triglib/workspace_geometry.py`、UI/描画非依存の純粋関数） |
 
 視線などの CSS 変数は `normalize_2d` → 倍率 → `clamp` → `quantize` の順に組む（例: `--gaze-x`）。`eps` は呼び出し側が決め、ここでは定数を持たない。

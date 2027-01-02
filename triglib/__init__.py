@@ -4,6 +4,13 @@ Stdlib only. Does not reimplement SSIS physics sampling ownership; wave
 round-trip here is the reversible math transform (synthesize → recover).
 """
 
+from triglib.grid_placement import (
+    clamp_point_to_bounds,
+    classify_grid_placement,
+    grid_cell_center,
+    nearest_free_grid_cell,
+    snap_to_grid_cell,
+)
 from triglib.magsafe import (
     angle_diff_deg,
     classify_magsafe_state,
@@ -126,4 +133,9 @@ __all__ = (
     "stopper_reached",
     "classify_stash_drop",
     "equal_spacing_positions",
+    "snap_to_grid_cell",
+    "grid_cell_center",
+    "classify_grid_placement",
+    "nearest_free_grid_cell",
+    "clamp_point_to_bounds",
 )

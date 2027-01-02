@@ -1,5 +1,5 @@
 """Synthetic fixtures only. Exhaustion is independent of the constraint model."""
-import json, random, sys
+import hashlib, json, random, sys
 from dataclasses import replace; from importlib.util import find_spec; from itertools import product; from pathlib import Path
 
 import pytest
@@ -392,3 +392,24 @@ def test_forecast_does_not_treat_near_certainty_as_certainty(monkeypatch):
     monkeypatch.setattr(sim, "ranking", count)
     forecast(s, rules, trials=11, probabilities=probs)
     assert len(calls) == 11
+
+
+
+def test_historical_season_validation_receipt_restores_exact_computed_json(tmp_path):
+    from scripts import ci_checks
+
+    root = Path(__file__).resolve().parents[1]
+    archived = root / "docs/season-simulator.md"
+    source = archived.read_text(encoding="utf-8")
+    output = tmp_path / "season-validation-2022.json"
+    assert ci_checks.main(["restore-season-validation", "--output", str(output)]) == 0
+    raw = output.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == "231ab7a9649c0dc892a822baca7abeaffd011a91a655c6f0ad7f343ff44b71fb"
+    report = json.loads(raw)
+    assert report["games"] == 858
+    assert report["schedule_basis"] == "retrospective actual played schedule; not an archived as-of schedule"
+    assert not (root / "npb/season-validation-2022.json").exists()
+    with pytest.raises(ValueError):
+        ci_checks._restore_season_validation(source.replace("source_sha256:", "bad_sha256:", 1))
+    with pytest.raises(ValueError):
+        ci_checks._restore_season_validation(source + source)

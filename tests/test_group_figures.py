@@ -10,8 +10,10 @@ from dragolib.group_figures import (
     RENDER_CURVE_SCHEMA,
     complex_orbit_curves,
     nattrans_prism_curves,
+    quotient_coset_curves,
     render_group_svg,
     roots_of_unity_curves,
+    weyl_holonomy_curves,
 )
 
 
@@ -77,6 +79,54 @@ def test_invalid_inputs_rejected():
     with pytest.raises(ValueError):
         complex_orbit_curves([{"step": 0, "z": [[1.0, 0.0]]}], axis_index=2)
     with pytest.raises(ValueError):
+        quotient_coset_curves([])
+    with pytest.raises(ValueError):
+        quotient_coset_curves([(0, 1), (2,)])
+    with pytest.raises(ValueError):
+        weyl_holonomy_curves([{"gate": "init", "psi": [[1.0, 0.0]]}], axis_index=1)
+    with pytest.raises(ValueError):
+        weyl_holonomy_curves([{"gate": "init", "psi": [[math.inf, 0.0]]}])
+    with pytest.raises(ValueError):
         render_group_svg({"schema": "wrong/1", "curves": []})
     with pytest.raises(ValueError):
         render_group_svg({"schema": RENDER_CURVE_SCHEMA, "curves": []}, width=10)
+
+
+def test_quotient_coset_curves_and_svg_hygiene():
+    cosets = [
+        ((0, 1, 2, 3), (1, 0, 3, 2), (2, 3, 0, 1)),
+        ((0, 2, 1, 3), (1, 2, 0, 3), (2, 0, 3, 1)),
+    ]
+    bundle = quotient_coset_curves(cosets)
+    assert bundle["schema"] == RENDER_CURVE_SCHEMA
+    assert bundle["meta"] == {"quotient_order": 2, "subgroup_order": 3}
+    by_kind = [c["kind"] for c in bundle["curves"]]
+    assert by_kind.count("coset") == 2
+    assert by_kind.count("spoke") == 2
+    svg = render_group_svg(bundle, title="S4 / A4 Cosets")
+    assert 'role="img"' in svg
+    assert 'aria-label="S4 / A4 Cosets"' in svg
+    assert svg.count("<polyline") == svg.count('fill="none"')
+
+
+def test_weyl_holonomy_curves_and_svg_hygiene():
+    obs = [
+        {"step": 0, "gate": "init", "psi": [[0.5, 0.0], [0.5, 0.0]]},
+        {"step": 1, "gate": "X^1", "psi": [[0.5, 0.0], [0.5, 0.0]]},
+        {"step": 2, "gate": "Z^1", "psi": [[0.5, 0.0], [0.0, 0.5]]},
+        {"step": 3, "gate": "X^-1", "psi": [[0.0, 0.5], [0.5, 0.0]]},
+        {"step": 4, "gate": "Z^-1", "psi": [[0.0, 0.5], [0.0, 0.5]]},
+    ]
+    bundle = weyl_holonomy_curves(obs, axis_index=0)
+    assert bundle["schema"] == RENDER_CURVE_SCHEMA
+    ids = {c["id"] for c in bundle["curves"]}
+    assert {"orbit_radius_ring", "holonomy_path", "holonomy_init_spoke", "holonomy_final_spoke"} <= ids
+    svg = render_group_svg(bundle, title="Weyl Holonomy Loop")
+    assert 'role="img"' in svg
+    assert 'aria-label="Weyl Holonomy Loop"' in svg
+    assert svg.count("<polyline") == 4
+    assert svg.count('fill="none"') == 4
+
+    empty = weyl_holonomy_curves([])
+    path = next(c for c in empty["curves"] if c["id"] == "holonomy_path")
+    assert path["active"] is False and path["points"] == []

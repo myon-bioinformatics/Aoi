@@ -19,6 +19,8 @@ __all__ = (
     "roots_of_unity_curves",
     "complex_orbit_curves",
     "nattrans_prism_curves",
+    "quotient_coset_curves",
+    "weyl_holonomy_curves",
     "render_group_svg",
 )
 
@@ -248,9 +250,171 @@ def nattrans_prism_curves(
     }
 
 
+def quotient_coset_curves(
+    cosets: Sequence[Sequence[object]],
+    *,
+    segments: int = 72,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Build render.curve/1 unit-circle partition polygons and spokes from caller cosets."""
+    seg = _int_min(segments, "segments", 8)
+    prec = _int_min(precision, "precision", 0)
+    if isinstance(cosets, (str, bytes)) or not isinstance(cosets, Sequence) or not cosets:
+        raise ValueError("cosets must be a non-empty sequence of non-empty sequences")
+
+    sub_order: int | None = None
+    for idx, coset in enumerate(cosets):
+        if isinstance(coset, (str, bytes)) or not isinstance(coset, Sequence) or not coset:
+            raise ValueError(f"cosets[{idx}] must be a non-empty sequence")
+        if sub_order is None:
+            sub_order = len(coset)
+        elif len(coset) != sub_order:
+            raise ValueError("all cosets must share the same size (Lagrange check)")
+
+    assert sub_order is not None
+    q_order = len(cosets)
+    total = q_order * sub_order
+    curves: list[dict[str, object]] = [
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": "unit_circle",
+            "kind": "ring",
+            "closed": True,
+            "active": True,
+            "points": _circle_points(1.0, seg, prec),
+            "meta": {"radius": 1.0},
+        }
+    ]
+    for c_idx in range(q_order):
+        pts = [
+            _pt(
+                math.cos(math.tau * (c_idx * sub_order + e_idx) / total),
+                math.sin(math.tau * (c_idx * sub_order + e_idx) / total),
+                prec,
+            )
+            for e_idx in range(sub_order)
+        ]
+        closed = len(pts) >= 3
+        poly = list(pts) + ([list(pts[0])] if closed else [])
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": f"coset_{c_idx}",
+                "kind": "coset",
+                "closed": closed,
+                "active": len(pts) >= 2,
+                "points": poly,
+                "meta": {"coset_index": c_idx, "size": sub_order},
+            }
+        )
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": f"coset_spoke_{c_idx}",
+                "kind": "spoke",
+                "closed": False,
+                "active": True,
+                "points": [_pt(0.0, 0.0, prec), pts[0]],
+                "meta": {"coset_index": c_idx},
+            }
+        )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "quotient_cosets",
+        "meta": {"quotient_order": q_order, "subgroup_order": sub_order},
+        "curves": curves,
+    }
+
+
+def weyl_holonomy_curves(
+    loop_observations: Iterable[dict[str, object]],
+    *,
+    axis_index: int = 0,
+    segments: int = 72,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Convert FFSS ``simulate_weyl_holonomy_loop`` observations into render.curve/1."""
+    axis = _int_min(axis_index, "axis_index", 0)
+    seg = _int_min(segments, "segments", 8)
+    prec = _int_min(precision, "precision", 0)
+
+    pts: list[list[float]] = []
+    gates: list[object] = []
+    max_r = 0.0
+    for idx, obs in enumerate(loop_observations):
+        if not isinstance(obs, dict) or "psi" not in obs:
+            raise ValueError(f"loop_observations[{idx}] must be a dict containing 'psi'")
+        psi = obs["psi"]
+        if isinstance(psi, (str, bytes)) or not isinstance(psi, Sequence) or axis >= len(psi):
+            raise ValueError(f"loop_observations[{idx}].psi missing axis_index={axis}")
+        pair = psi[axis]
+        if isinstance(pair, (str, bytes)) or not isinstance(pair, Sequence) or len(pair) != 2:
+            raise ValueError(f"loop_observations[{idx}].psi[{axis}] must be a (re, im) pair")
+        re = _finite(pair[0], f"loop_observations[{idx}].psi[{axis}][0]")
+        im = _finite(pair[1], f"loop_observations[{idx}].psi[{axis}][1]")
+        max_r = max(max_r, math.hypot(re, im))
+        pts.append(_pt(re, im, prec))
+        gates.append(obs.get("gate"))
+
+    curves: list[dict[str, object]] = []
+    if max_r > 0.0:
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": "orbit_radius_ring",
+                "kind": "ring",
+                "closed": True,
+                "active": True,
+                "points": _circle_points(max_r, seg, prec),
+                "meta": {"radius": _zero_clean(round(max_r, prec))},
+            }
+        )
+    curves.append(
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": "holonomy_path",
+            "kind": "trajectory",
+            "closed": False,
+            "active": len(pts) >= 2,
+            "points": pts,
+            "meta": {"axis_index": axis, "point_count": len(pts), "gates": gates},
+        }
+    )
+    if pts:
+        origin = _pt(0.0, 0.0, prec)
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": "holonomy_init_spoke",
+                "kind": "F",
+                "closed": False,
+                "active": True,
+                "points": [origin, pts[0]],
+                "meta": {"gate": gates[0]},
+            }
+        )
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": "holonomy_final_spoke",
+                "kind": "G",
+                "closed": False,
+                "active": True,
+                "points": [origin, pts[-1]],
+                "meta": {"gate": gates[-1]},
+            }
+        )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "weyl_holonomy",
+        "curves": curves,
+    }
+
+
 _KIND_STYLES = {
     "ring": ("#94a3b8", "1.2", ' stroke-dasharray="4 3"'),
     "polygon": ("#0284c7", "2.0", ""),
+    "coset": ("#0d9488", "2.0", ""),
     "spoke": ("#64748b", "1.2", ""),
     "trajectory": ("#2563eb", "2.0", ""),
     "F": ("#0284c7", "1.8", ""),

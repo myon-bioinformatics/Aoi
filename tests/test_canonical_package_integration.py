@@ -642,6 +642,123 @@ for record in data["bloch"]:
         assert all(abs(a-b)<1e-8 for a,b in zip(walk["final_probabilities"], (c**4,c*c*s*s,s**4,c*c*s*s), strict=True))
 """, str(ROOT), ssis, ffss)
 
+    def test_serial_transfer_provider_precision_matrix(self):
+        """Broad FFSS/SSIS numerical integration, independent of Portfolio UI and authored prose."""
+        ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
+        ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")
+        if not ssis and not ffss:
+            self.skipTest("set both reviewed rotor provider checkouts")
+        self.assertTrue(ssis and ffss, "serial transfer integration needs both reviewed providers")
+        result = _isolated_python(self, "-c", r'''
+import hashlib, math, sys
+from decimal import Decimal, localcontext
+from itertools import product
+from pathlib import Path
+ssis, ffss = map(lambda value: Path(value).resolve(), sys.argv[1:])
+# These are the actual transitive files used by the Portfolio lock; the
+# already-reviewed Aoi checkout contains the identical bytes.
+for provider, relative, expected in (
+    (ffss, "fluidlib/three_box_sim.py", "cfe1ffa16d9f81520bbae4f8341799b556c7b4e87441c0889bbe9c5a57aa82cb"),
+    (ffss, "fluidlib/rk4.py", "0484a3b8d9d1b8440f936ce10c1ad9876188ea209323c5cc5e1733ec7845748d"),
+    (ffss, "fluidlib/observation_axis.py", "18367c6595e12b756aa0c246aa6f83e6b84e313913ef161a672438172de23d7b"),
+    (ffss, "fluidlib/simulation_inputs.py", "be51c93732423d64250fdfdb39df05539c0fb672a979c83242af8704e405c690"),
+    (ffss, "fluidlib/__init__.py", "7fdbe9de6a9706ba5aad6bf5d19664d1e7d62e90808d0fa85fbfceea12f10a1e"),
+    (ssis, "ssislib/math_primitives.py", "253a5eaa519f7881c9805b29dd6cef4b5794c3808ef4c152350b345c8bc9744e"),
+    (ssis, "ssislib/vacuum_validation.py", "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"),
+    (ssis, "ssislib/__init__.py", "b0305d1e8e0f522d586975e1f7bb9e53d26ac146518a14f31c06cb36c1195125"),
+):
+    assert hashlib.sha256((provider / relative).read_bytes()).hexdigest() == expected, relative
+sys.path[:0] = [str(ssis), str(ffss)]
+from fluidlib import three_box_sim as sim
+from ssislib import math_primitives as ref
+assert Path(sim.__file__).resolve() == ffss / "fluidlib/three_box_sim.py"
+assert Path(ref.__file__).resolve() == ssis / "ssislib/math_primitives.py"
+
+def run(a, b, end, initial=100):
+    data = sim.simulate_three_box(duration=end, steps=9600, a0=initial,
+                                  k_ab=a, k_bc=b, sample_count=241)
+    rows = data["samples"]
+    assert len(rows) == 241 and data["initial_total"] == initial
+    assert rows[0]["t"] == 0 and rows[-1]["t"] == end
+    assert data["max_total_error"] <= 1e-8
+    for i, row in enumerate(rows):
+        assert abs(row["t"] - i * end / 240) <= 1e-10
+        assert abs(sum(row[key] for key in ("a", "b", "c")) - initial) <= 1e-8
+    return rows
+
+# All previously exercised boundary/equal/interior conditions, at all 241
+# displayed samples. This reference does not call SSIS's divided difference.
+grid = set(product((1, 2, 6, 48, 66, 100), (.5, 1, 3, 6, 47.5, 48), (12, 96, 180, 240)))
+grid.update((half, half, 240) for half in (1, 2, 6, 24, 48))
+grid.add((1, 3, 180))
+assert len(grid) == 146
+for ta, tb, end in sorted(grid):
+    a, b = math.log(2)/ta, math.log(2)/tb
+    peak_t = ref.log_ratio_over_diff(b, a)
+    peak_y = 100 * math.exp(-b*peak_t)
+    assert math.isfinite(peak_t) and math.isfinite(peak_y)
+    for i,row in enumerate(run(a,b,end)):
+        t = row["t"]
+        parent = 100 * math.exp(-a*t)
+        daughter = (100*a*t*math.exp(-a*t) if a == b else
+                    100*a*math.exp(-min(a,b)*t)*(-math.expm1(-abs(b-a)*t))/abs(b-a))
+        stable = 100*a*ref.exp_diff_ratio(a,b,t)
+        assert abs(stable - daughter) <= 1e-10, (ta,tb,end,i)
+        for field, target in zip(("a","b","c"),(parent,daughter,100-parent-daughter), strict=True):
+            assert abs(row[field] - target) <= 1e-6, (ta,tb,end,i,field,row[field],target)
+        assert abs(row["b"]-stable) <= 1e-6, (ta,tb,end,i)
+
+# Adjacent floats, near-equal values, and scaled educational transfer model.
+# Decimal independently evaluates the textbook quotient at 80 digits, with
+# no dependence on SSIS's Taylor/expm1 algorithm or Portfolio's chart code.
+close = [(math.log(2)/6, math.log(2)/h, 96,100,1,1e-6)
+         for h in (6, math.nextafter(6.,0.),math.nextafter(6.,math.inf),6*(1-1e-10),6*(1+1e-10),
+                   6*(1-1e-6),6*(1+1e-6),1,48)]
+close += [(math.log(2)/48,math.log(2)/48,12,100,1,1e-6)]
+k=math.log(2)
+close += [(rate,k,96,100,40,1e-5)
+          for rate in (k,math.nextafter(k,0.),math.nextafter(k,math.inf),k*(1-1e-10),k*(1+1e-10),
+                       k*(1-1e-6),k*(1+1e-6),.3,5)]
+close += [(rate,k/half,end,500,5,1e-5) for rate,half,end in product((.3,5),(1,24),(12,96))]
+assert len(close)==27
+with localcontext() as ctx:
+    ctx.prec=80
+    for a,b,end,initial,volume,limit in close:
+        da,db=map(Decimal.from_float,(a,b))
+        t_ref=1/da if da==db else (db/da).ln()/(db-da)
+        y_ref=Decimal(initial)/Decimal(volume)*(-db*t_ref).exp()
+        t=ref.log_ratio_over_diff(a,b); y=initial/volume*math.exp(-b*t)
+        assert math.isclose(t,float(t_ref),rel_tol=2e-13,abs_tol=0)
+        assert math.isclose(y,float(y_ref),rel_tol=2e-13,abs_tol=0)
+        rows=run(a,b,end,initial)
+        exact=[]
+        for row in rows:
+            dt=Decimal.from_float(row["t"])
+            parent=Decimal(initial)*(-da*dt).exp()
+            daughter=Decimal(initial)*da*(dt*(-da*dt).exp() if da==db else ((-da*dt).exp()-(-db*dt).exp())/(db-da))
+            concentration=float(daughter/Decimal(volume)); exact.append(concentration)
+            assert math.isclose(initial/volume*a*ref.exp_diff_ratio(a,b,row["t"]),concentration,rel_tol=2e-13,abs_tol=1e-12)
+            assert abs(row["a"]-float(parent)) <= limit*volume
+            assert abs(row["b"]/volume-concentration) <= limit
+            assert abs(row["c"]-float(Decimal(initial)-parent-daughter)) <= 2*limit*volume
+        sampled=max(row["b"]/volume for row in rows)
+        assert abs(sampled-max(exact))<=limit and sampled<=y+limit
+
+# Fail closed on invalid provider domains; no UI-specific conditions here.
+for args in ({"duration":-1},{"duration":float("nan")},{"steps":0},{"sample_count":-1},
+             {"k_ab":-1},{"k_bc":float("inf")},{"a0":-1},{"duration":24,"steps":1}):
+    try: sim.simulate_three_box(**args)
+    except ValueError: pass
+    else: raise AssertionError(args)
+for fn,args in ((ref.exp_diff_ratio,(1,2,-1)),(ref.exp_diff_ratio,(float("nan"),2,1)),
+                (ref.log_ratio_over_diff,(0,1)),(ref.log_ratio_over_diff,(1,float("inf")))):
+    try: fn(*args)
+    except ValueError: pass
+    else: raise AssertionError((fn,args))
+print("serial-transfer: 146 boundary + 27 near-equal/scaled = 173 cases, 41693 samples, 12 invalid inputs")
+''', ssis, ffss, timeout=180)
+        self.assertIn("173 cases, 41693 samples, 12 invalid inputs", result)
+
     def test_rotor_replay_uses_actual_ffss_ssis_toon_and_draw(self):
         ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
         ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")

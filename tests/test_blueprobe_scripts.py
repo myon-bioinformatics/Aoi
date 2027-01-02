@@ -398,3 +398,58 @@ def test_hygiene_cli_comparison_option_is_not_silently_ignored(tmp_path):
     assert json.loads(result.stdout) == blueprobe.compare_hygiene(
         before.read_text(encoding="utf-8"), after.read_text(encoding="utf-8")
     )
+
+
+def test_nano_harness_canonical_pytest_plugin_receipts(tmp_path):
+    import os
+
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    sample = tmp_path / "test_receipt.py"
+    sample.write_text(
+        "import os\ndef test_first(): pass\ndef test_second():\n"
+        "    assert os.environ['SAMPLE_FAIL'] == '0'\n", encoding="utf-8"
+    )
+    for failure in (0, 1):
+        receipt = tmp_path / f"receipt-{failure}.json"
+        env = dict(os.environ, PYTHONPATH=str(ROOT), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
+                   RECEIPT_PATH=str(receipt), SAMPLE_FAIL=str(failure))
+        ran = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p",
+             "scripts.nano_observation.run", sample.name],
+            cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+        )
+        assert ran.returncode == failure, ran.stdout + ran.stderr
+        names = ["test_receipt.py::test_first", "test_receipt.py::test_second"]
+        expected = {"nodeids": names, "plugins": [], "config": "pytest.ini",
+                    "exitstatus": failure, "phases": [
+                        [name, phase, "failed" if failure and name == names[1]
+                         and phase == "call" else "passed"]
+                        for name in names for phase in ("setup", "call", "teardown")]}
+        assert receipt.read_bytes() == json.dumps(expected, sort_keys=True).encode()
+
+
+def test_nano_harness_output_parity_command(tmp_path):
+    import os
+
+    page = tmp_path / "tests/cases/pages/sample.json"
+    page.parent.mkdir(parents=True)
+    html = "<h1>Example</h1><button aria-label='Save'>Save</button>"
+    url = "https://example.invalid/"
+    page.write_text(json.dumps({"html": html, "url": url}), encoding="utf-8")
+    cmd = [sys.executable, str(ROOT / "scripts/nano_observation/run.py"), "--output-parity"]
+    env = dict(os.environ, PYTHONPATH=str(ROOT), PYTHONUTF8="1")
+    ran = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, check=False)
+    assert ran.returncode == 0, ran.stderr
+    expected = [
+        {"input": str(Path("tests/cases/pages/sample.json")), "observer": label,
+         "output": module.observe(html, url)}
+        for label, module in (("accessible_names", blueprobe.names),
+                              ("emoji_observations", blueprobe.emoji),
+                              ("heading_observations", blueprobe.headings))
+    ]
+    assert ran.stdout.decode().splitlines() == [
+        json.dumps(expected, sort_keys=True, ensure_ascii=False, allow_nan=False)]
+    page.write_text("{}", encoding="utf-8")
+    rejected = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, check=False)
+    assert rejected.returncode == 1
+    assert b"RuntimeError: missing html in " in rejected.stderr

@@ -98,16 +98,13 @@ implementation.
 
 ## Measurement harness
 
-The small [measurement runner](../scripts/nano_observation/run.py),
-[receipt plugin](../scripts/nano_observation/receipt_plugin.py) and
-[output comparison input](../scripts/nano_observation/output_parity.py) preserve
-how the local evidence was collected. From a fresh checkout with uv on PATH:
+The [measurement runner](../scripts/nano_observation/run.py) now also contains the receipt plugin hooks and the output comparison entry point. The plugin is imported only in the pytest child process; importing it does not run measurements. These retain how the historical local evidence was collected. From a fresh checkout with uv on PATH:
 
 ```sh
 python scripts/nano_observation/run.py
 for sample in build/experiment/[1-6]-*; do
   PYTHONPATH="$PWD" "$sample/venv/bin/python" \
-    scripts/nano_observation/output_parity.py > "$sample/outputs.json"
+    scripts/nano_observation/run.py --output-parity > "$sample/outputs.json"
 done
 sha256sum build/experiment/[1-6]-*/outputs.json
 for sample in build/experiment/[2-6]-*; do

@@ -3081,3 +3081,48 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   itabashi-enrolled-care-suspension,板橋区 保育所入所停止申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/027/119/teisi.pdf",bb7393910b76e782dfb6daab2375a960c7c5936178cdafc717dad320c12e6fa4,86848,1,377,75,62,0,0,169140,14205,true,"reference-only; reviewed blank form pp1-1 including blank fields and printed instructions; no actual applicant, child, household, provider, account or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
 ```
+
+
+## 2027-01-02 16:15 JST 巡回 — 板橋区 私立幼稚園保護者補助金・病児病後児保育利用登録
+
+既登録503原本のID・公式URL・SHA-256と照合し、板橋区公式の私立幼稚園補助制度（移行園・現行園、両ページ更新表示2026-12-11）と病児・病後児保育利用登録（更新表示2026-11-06）に現に掲載する、移行園と現行園の令和8・9年度の手書き用認定申請兼補助金交付申請4原本、病児・病後児保育事業利用登録書・児童票1原本を参照登録する。幼稚園の別年度・別制度様式は別URL・別SHA-256で、公式の併記を維持する。記入例・案内のみ・必要書類一覧・フローチャートは含めない。HTTP Last-Modifiedは移行園／現行園の令和8年度版2025-09-29、令和9年度版は移行園2026-10-27・現行園2026-10-26、病児登録2024-12-02。掲載・配信日は制度の施行日ではなく、申請時の適用可否は推定しない。全10頁を目視し、記入欄が空欄の様式と印刷済み説明であることを確認した。児童票は健康情報等の記入欄を含むが、実際の児童情報は取得していない。
+
+抽出文字19,357・2,133 span、描画2,813項目、画像ブロック0件、置換文字0。TOON 7,445,831B→CCZ 573,410B。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・児童・健康・家族・施設・勤務先・口座情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T16:16:19+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kyoikuiinkai/youchien/shiritsu/1034499.html"
+source_title: 板橋区 子ども・子育て支援新制度へ移行している私立幼稚園（移行園）の補助制度
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-kindergarten-new-system-certification-r8,板橋区 移行園 認定申請書兼保護者補助金交付申請書（令和8年度・手書き用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/034/499/r8sinseisyotegaki.pdf",72a1888064b5a6f95c54d4665800eb47be505cbcda9d9b98e623f4795d6e18f5,367795,2,4337,410,505,0,0,1563607,122593,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-kindergarten-new-system-certification-r9,板橋区 移行園 認定申請書兼保護者補助金交付申請書（令和9年度・手書き用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/034/499/r9shinseisyo.pdf",4bafbdaea7a30fe55f412db3836e72f58d5e9e150e1af909e59496864875b130,367289,2,4310,408,505,0,0,1556260,121729,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T16:16:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kyoikuiinkai/youchien/shiritsu/1013100.html"
+source_title: 板橋区 子ども・子育て支援新制度へ移行していない私立幼稚園（現行園）の補助制度
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-kindergarten-existing-system-certification-r8,板橋区 現行園 施設等利用給付認定申請書兼私立幼稚園保護者補助金交付申請書（令和8年度・手書き用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/013/100/r8sinseisyotegaki.pdf",ba99f0d423fee66e1c1c57994c80480f280efd67c2188aa0858e0dbf7aa71274,352972,2,4230,476,524,0,0,1589024,121835,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-kindergarten-existing-system-certification-r9,板橋区 現行園 施設等利用給付認定申請書兼私立幼稚園保護者補助金交付申請書（令和9年度・手書き用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/013/100/r9shinsei.pdf",c92624bacb3175df77eb6d6cd94175031f54688dff40ac6dab46eb76606f2c71,352519,2,4203,474,524,0,0,1581760,121426,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T16:16:21+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/myouni/1055493.html"
+source_title: 板橋区 病児・病後児保育のご案内（利用登録）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-sick-childcare-registration-child-sheet-r8,板橋区 病児・病後児保育事業利用登録書・児童票（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/055/493/0.pdf",5f6fbc416451f34ad91e24f1696e2bf97c9ca7f87302275c905c161f6da0124e,235480,2,2277,365,755,0,0,1155180,85827,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```

@@ -2817,3 +2817,26 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-childcare-move-in-pledge-r9,板橋区 令和9年度 転入に関する誓約書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/tennyuu.pdf",ae0d3bb94c50836a5346fe9676197976fa4f860a77de6cd3e1d0798dd95a649c,158624,1,449,36,23,0,0,143344,10318,true,reference-only; measured 1 blank move-in pledge; no address or household values acquired; no full text or geometry distributed; original untouched
   itabashi-childcare-cohabitation-statement-r9,板橋区 令和9年度 同居予定申立書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/doukyo.pdf",30b36d6b4a7aac679628899f4a6c5d07a38bf61d8eedf8e0364f3c0d7aa75370,123669,1,246,27,26,3,0,88512,6846,true,"reference-only; measured 1 blank cohabitation statement; 3 image blocks excluded; no applicant, child, relative or address values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 09:15 JST 巡回 — 板橋区 令和9年度 保育施設申込み（在園・住宅契約・就労関係）
+
+既登録468原本のID・公式URL・SHA-256と照合し、板橋区公式の「申込み手続きに必要な書類一覧 (令和9年度)」（案内更新表示2026-10-07）から、新規5原本の保育施設等在園証明書、売買契約書・賃貸契約書等の提出不可理由申立書、育児休業復職証明書、転職に関する誓約書、勤務実績証明書を選定した。全5頁を目視し、実際の児童・世帯・就労先等の記入値はない提出用未記入様式と確認した。公式添付のHTTP Last-Modifiedは在園・転職・勤務実績2026-09-09、住宅契約・復職2026-09-10。サイト更新・配信日は制度の施行日ではない。
+
+公式著作権案内に従い、出典メタデータと集計値のみ参照登録する。文字層のある4原本は文字1,798・172 span、描画203項目、画像ブロック0件（抽出構造から除外）、TOON 651,431B→CCZ 47,197B。抽出文字層なしの1原本は文字0・0 span、描画56項目、画像ブロック0件（抽出構造から除外）、TOON 3,450,475B→CCZ 488,042Bの構造往復のみ。文字認識・原本復元は未検証。 ページ寸法・rawdict type=0・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー比較は整列）に正規化し、固定版Ironmate TOON・CaChereCyCle CCZ経路で全5原本の抽出構造、復元バイト列とSHA-256が完全一致した。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。OCR、ラベル・記入欄の網羅性、原本画像・PDFそのものの復元、提出適否は未検証。原PDF、全文、座標、画像、フォント、実際の児童・家族・就労情報は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T09:16:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1064903/1065165.html"
+source_title: 板橋区 申込み手続きに必要な書類一覧 (令和9年度)
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-childcare-facility-enrollment-certificate-r9,板橋区 令和9年度 保育施設等在園証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/zaiennsyou.pdf",a5510bfc70a3a9f7289100224c25d4f08bc76f00e46d5fbfb2c5194a2a147ca0,210891,1,873,82,118,0,0,323870,23503,true,"reference-only; measured 1 blank enrollment certificate; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-housing-contract-unavailable-statement-r9,板橋区 令和9年度 売買契約書・賃貸契約書等の提出不可理由申立書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/baibaikeiyaku.pdf",31068f9bdb1c6462fc0f942917c2e4ba47f991859bf2b6039a1a1e509a1477ed,123562,1,243,17,12,0,0,76127,5768,true,"reference-only; measured 1 blank housing-contract unavailability statement; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-return-to-work-certificate-r9,板橋区 令和9年度 育児休業復職証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/fukusyoku.pdf",1d79bbdf9626328cdd54bfa51ce893c508ea2d8081cfe86744328910273f8e7d,274212,1,0,0,56,0,0,3450475,488042,true,"reference-only; measured 1 blank return-to-work certificate; no extractable text layer, vector structure only; OCR and label completeness unverified; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-job-change-pledge-r9,板橋区 令和9年度 転職に関する誓約書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/tennsyoku.pdf",7df3d8d65d297ad954666ff6ecd4583daae3147b713d224427c21445fd74f898,141180,1,356,26,19,0,0,113060,8237,true,"reference-only; measured 1 blank job-change pledge; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-work-record-certificate-r9,板橋区 令和9年度 勤務実績証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/kinnmujisseki.pdf",399940b0fb13fbb6e856d7d424e7b6e3d16dc3851d9722456bfb4b18eb9bac55,140736,1,326,47,54,0,0,138374,9689,true,"reference-only; measured 1 blank work-record certificate; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
+```

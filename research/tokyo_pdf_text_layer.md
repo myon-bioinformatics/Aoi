@@ -2902,3 +2902,26 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   itabashi-childcare-facility-withdrawal-notice,板橋区 保育施設退園届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/027/120/taienn8.pdf",5420a25cfbeffada70acf29a22694a6388f8eb36ddc001e0e4064b641120bef3,114747,1,560,102,123,0,0,256504,19713,true,"reference-only; measured 1 blank withdrawal notice after enrollment; distinct from admission decline and application withdrawal; no applicant, child, household or address values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 12:15 JST 巡回 — 板橋区 あいキッズ（利用登録・変更・休止・辞退・取下げ）
+
+既登録483原本のID・公式URL・SHA-256と照合し、板橋区公式「あいキッズきらきらタイム利用申請」（案内更新表示2026-11-02）から5原本の新規提出様式を参照登録する。公式添付HTTP Last-Modifiedは登録申請2026-10-14、変更・休止・辞退・取下げ2026-10-29。案内更新・配信日は制度の施行日ではない。利用登録申込書兼利用申請書の第3・4頁は印刷済み記入例のため除外し、未記入2頁のみ測定した。他4原本を含む全8頁を目視し、記入例以外の未記入6頁を対象とした。
+
+抽出文字3,956・792 span、描画677項目、画像ブロック44件（抽出構造から除外）、TOON 3,411,844B→CCZ 269,761B。ページ番号・寸法・rawdict type=0のブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256が完全一致した。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。画像ブロック数が0でも視覚要素がないことを意味しない。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の応募者・児童・家族情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T12:20:32+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kyoikuiinkai/houkago/aikids/1036388.html"
+source_title: 板橋区 あいキッズきらきらタイム利用申請
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-aikids-registration-application-r9,板橋区 令和9年度 あいキッズ利用登録申込書兼利用申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/sinsei_2026.pdf",a4936706f29a3235603995e9308dd5c5e65df7b6c356106ab980a5cc25f061f5,804713,2,1813,328,394,0,0,1276352,111822,true,"reference-only; measured blank submission pp1-2; printed sample pp3-4 excluded; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-change-notice,板橋区 あいキッズ申請事項変更届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/henkou_2026.pdf",ad6c78822787905c77e9ba33302ec3a4915b47515db027c4a2807e3f56b2b268,179770,1,618,113,82,11,0,519765,39645,true,"reference-only; measured blank change notice; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-kirakira-suspension,板橋区 あいキッズきらきらタイム利用休止届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/kyusi_2026.pdf",309b54cda833f003961549fe0a72f8828ecde4896ae5967b7016aaee6d12e614,172220,1,566,138,80,11,0,582207,42270,true,"reference-only; measured blank suspension notice; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-decline-notice,板橋区 あいキッズ利用辞退届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/jitai_2026.pdf",5a111c8aaa6f617b78d28d8735c5ab2ffea640d1f268512cde614e589fa6064c,167258,1,529,114,62,11,0,532578,39509,true,"reference-only; measured blank decline notice; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-application-withdrawal,板橋区 あいキッズ申請取下届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/torisage_2026.pdf",de7fec8bb62560c0571417afcabb3c1cbfa83f42dbf0d1590ac2399ee05088d6,162519,1,430,99,59,11,0,500942,36515,true,"reference-only; measured blank withdrawal notice; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+```

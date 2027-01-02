@@ -3227,3 +3227,48 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   itabashi-multiple-pregnancy-exam-grant-claim-current,板橋区 多胎妊娠の妊婦健康診査支援事業助成金交付申請書兼請求書（現行案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/056/548/shinseisyokenseikyuusyo.pdf",ba4e0f4d64f2b9d7779b25c9d34f68717d2b6c6d28edd4273705427015bcd476,114462,1,960,119,186,0,0,410062,34564,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual personal, household, health, medical provider or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
 ```
+
+
+## 2027-01-02 19:15 JST 巡回 — 板橋区 高齢者緊急通報・住宅改修／区域外就学援助
+
+既登録518原本のID・公式URL・SHA-256と照合し、板橋区公式の高齢者緊急通報システム（ページ更新表示2026-07-01）、高齢者の住宅改修費助成事業（2026-09-08）、区域外就学者申請書（2026-04-01）に現に掲載する、高齢者緊急通報システム利用申請書、添付就労証明書、機器設置承諾書、高齢者住宅設備改修費助成申請書、令和8年度区域外就学援助費受給申請書兼委任状及び同意書の5原本を参照登録する。HTTP Last-Modifiedは緊急通報利用申請・機器設置承諾2023-03-29、就労証明2021-03-29、住宅改修2025-04-01、区域外就学援助2026-03-23。これは配信日であり制度施行日・適用可否・支給額を推定しない。全7頁を目視し、申請記入欄・チェック欄・署名欄が空欄であること及び印刷済みの説明を確認した。住宅改修の付属申請事項・添付書類表は原本第2頁の一部で、単独案内・記入例を別原本として加えない。利用者、家族、緊急連絡先、就労先、健康、所得、口座及び児童に関する記入欄はあるが、実際の情報値は取得していない。
+
+抽出文字4,235・683 span、描画2,017項目、画像ブロック0件、置換文字0。TOON 2,513,391B→CCZ 169,536B。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・児童・健康・所得・緊急連絡先・就労先・口座情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T19:15:54+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003556.html"
+source_title: 板橋区 高齢者緊急通報システム
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-emergency-system-application-current,板橋区 高齢者緊急通報システム申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/556/kintuusinsei.pdf",ad62305bdd6975a521f5af68fa65549b2a6a919dfedaacbd9cf3b801830cb0f8,199532,2,1730,127,926,0,0,996358,62609,true,"reference-only; reviewed blank form pp1-2 with blank applicant fields and printed instructions; no actual applicant, child, household, health, emergency contact, employer, income or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-elderly-emergency-system-employment-certificate-current,板橋区 高齢者緊急通報システム就労証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/556/2_syurosyomeisyo.pdf",29d1949e3dbfa6ac45dd1096759fbf0b1f869ebeab094922fb8c79d80ffdaf52,89297,1,514,78,427,0,0,393041,24474,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual applicant, child, household, health, emergency contact, employer, income or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-elderly-emergency-system-installation-consent-current,板橋区 高齢者緊急通報システム機器設置承諾書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/556/yatinsyoyuusya.pdf",12d79552b3b7a1ea7411abf1c2a1cf282ed7bbbc13480234a6296d7296481b36,54405,1,197,35,4,0,0,70555,5201,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual applicant, child, household, health, emergency contact, employer, income or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T19:15:54+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003554.html"
+source_title: 板橋区 高齢者の住宅改修費助成事業
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-housing-renovation-grant-current,板橋区 高齢者住宅設備改修費助成申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/554/sinseisyo.pdf",5dbfbb1ec07f7f46c37b5e39f0a94fd14cb2b94cd11152acc651e2a9b35e6924,186138,2,952,293,355,0,0,589195,41825,true,"reference-only; reviewed blank form pp1-2 with blank applicant fields and printed instructions; no actual applicant, child, household, health, emergency contact, employer, income or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T19:15:55+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kyoikuiinkai/shugakuenjo/1044885/1012233.html"
+source_title: 板橋区就学援助 区域外就学者申請書
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-school-expense-aid-outside-district-r8,板橋区 区域外就学援助費受給申請書兼委任状及び同意書（令和8年度）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/012/233/r8_kuikigai_shinseisyo.pdf",6a73ff2de999f00619dac20e3ef21f2bd0ad2fc67d89c78af2e7b5ca76833bb8,181850,1,842,150,305,0,0,464242,35427,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual applicant, child, household, health, emergency contact, employer, income or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```

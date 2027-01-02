@@ -320,3 +320,15 @@ def test_historical_nano_localci_receipt_is_frozen():
     assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
         "4ce4bc3a26f8a0e92b9f70e08cb220431c2e804e6e7bac744bd6410e690a618f"
     )
+
+
+def test_project_artwork_provenance_lives_once_in_readme():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert not (ROOT / "docs/brand/README.md").exists()
+    assert readme.count("## Project artwork") == 1
+    assert "docs/brand/manifest.toon" in readme
+    for claim in ("cropped directly from the user-supplied project artwork sheet (2026-10-23)",
+                  "same background colour (#fafafa)",
+                  "A README cannot change GitHub’s browser-tab favicon",
+                  "NagoyAction.icon", "NagoyAction.favicon"):
+        assert claim in readme

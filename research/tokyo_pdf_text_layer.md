@@ -3182,3 +3182,48 @@ forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-babysitter-fee-grant-claim-r8,板橋区 ベビーシッター利用料助成事業 補助金交付申請書兼請求書（令和8年度・郵送用PDF）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/048/822/08sinseisho.pdf",2f6e08bb87a725f2bb80b55df4df5d3db3f02494de8a844ec8cc75cf09544fc8,282845,2,1028,76,468,4,0,544189,41673,true,"reference-only; reviewed blank form pp1-2 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
   itabashi-babysitter-fee-use-details-r8,板橋区 ベビーシッター利用支援事業（一時預かり利用支援）利用内訳表（令和8年度・郵送用PDF）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/048/822/08uchiwake.pdf",845a7a8f76d5bbe3ba4edd2ecef892d63b0b2dfa7feacacef76f253a51a16493,241477,1,609,152,309,0,0,413940,28183,true,"reference-only; reviewed blank form pp1-1 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
 ```
+
+
+## 2027-01-02 18:15 JST 巡回 — 板橋区 産後ケア／妊婦健康診査等助成金
+
+既登録513原本のID・公式URL・SHA-256と照合し、板橋区公式の産後ケア事業（ページ更新表示2026-11-26）、里帰り出産等による妊婦健康診査等助成金（2026-12-14）、多胎妊娠の妊婦健康診査支援事業（2025-04-01）に現に掲載する、産後ケア事業利用登録申請・承認決定通知再交付申請・利用登録変更届の3原本と、里帰り出産等による妊婦健康診査等助成金、多胎妊娠の妊婦健康診査支援事業助成金の各交付申請兼請求書2原本を参照登録する。HTTP Last-Modifiedは産後ケア3原本2025-03-19、多胎妊娠2025-03-27、里帰り出産2026-03-24。掲載・配信日は制度の施行日ではなく、個別の適用可否・支給額は推定しない。全5頁を目視し、申請記入欄・チェック欄が空欄の様式と印刷済みの説明であることを確認した。記入例、案内、施設・助産師一覧、チェック質問票は含めない。妊産婦・児童・健康・所得・受診・口座情報等の記入欄があるが、実際の個人情報は取得していない。
+
+抽出文字4,663・569 span、描画845項目、画像ブロック0件、置換文字0。TOON 1,940,588B→CCZ 155,944B。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・児童・健康・所得・受診・口座情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T18:20:44+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/ninshin/ninshin/1051233.html"
+source_title: 板橋区 産後ケア事業
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-postpartum-care-registration-current,板橋区 産後ケア事業利用登録申請書（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/051/233/r7touroku.pdf",eddb3c26bbd5a064b9e942e1cb303da71b5751736658b01304fa1689f178d1bf,272613,1,1217,91,77,0,0,388269,32558,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual personal, household, health, medical provider or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-postpartum-care-approval-reissue-current,板橋区 産後ケア事業利用登録承認決定通知再交付申請書（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/051/233/r7kettei.pdf",4a77f528fe202a24ddcf74a558c6fe48018ed7f292327b30845f13c9d6e042e7,57434,1,253,34,26,0,0,96432,8442,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual personal, household, health, medical provider or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-postpartum-care-registration-change-current,板橋区 産後ケア事業利用登録変更届（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/051/233/r7henko.pdf",77d6e1be88efbdcc8df79aa05d2131d0d8d19e7249e52bec53bead8b9a3a2747,218028,1,458,76,54,0,0,188536,16531,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual personal, household, health, medical provider or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T18:20:45+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/teate/ninshin/1004615.html"
+source_title: 板橋区 里帰り出産等による妊婦健康診査等助成金
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-return-birth-prenatal-exam-grant-claim-r8,板橋区 里帰り出産等による妊婦健康診査等助成金交付申請書兼請求書（令和8年度掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/615/20260324_shinnseisyokennseikyuusyo.pdf",50d2ab88136a09559487da10058cb59af8ab878abf4b8604b0eb43a9206da1f1,306130,1,1775,249,502,0,0,857289,63849,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual personal, household, health, medical provider or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T18:20:45+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/ninshin/ninshin/1056548.html"
+source_title: 板橋区 多胎妊娠の妊婦健康診査支援事業
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-multiple-pregnancy-exam-grant-claim-current,板橋区 多胎妊娠の妊婦健康診査支援事業助成金交付申請書兼請求書（現行案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/056/548/shinseisyokenseikyuusyo.pdf",ba4e0f4d64f2b9d7779b25c9d34f68717d2b6c6d28edd4273705427015bcd476,114462,1,960,119,186,0,0,410062,34564,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual personal, household, health, medical provider or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```

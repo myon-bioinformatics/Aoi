@@ -289,7 +289,7 @@ Tests are in `tests/test_llama_container.py` (no network).
 
 [Historical performance evidence: Case-mismatch link lookup](#case-mismatch-link-lookup).
 
-For the independent localci self-tests only, an [optional locked pytest-only environment](docs/nano-localci-tests.md) avoids installing Aoi research dependencies. It does not replace the complete Aoi-integrated suite below.
+For the independent localci self-tests only, an [optional locked pytest-only environment](docs/ci-environments.md#optional-locked-localci-self-test-environment) avoids installing Aoi research dependencies. It does not replace the complete Aoi-integrated suite below.
 
 Steps and tests use Aoi's top level (`cycles/`, `queryu/`, `sakanalytics/`, `blueprobe/`, `vendor/`, `scripts/`, `docs/`) by relative path. They are not tested standalone. On every run CI resolves main's SHA with `git ls-remote https://github.com/myon-bioinformatics/Aoi refs/heads/main`, checks it out, replaces its `nagoyaction/` with this repository's tree, and runs `nagoyaction/tests` with Aoi's settings. The resolved SHA is left in the job summary. With the same SHA, the bytes of `vendor/aoi/` are checked against Aoi's originals. A mismatch is a warning on pull requests and a failure on push to main and on schedule.
 
@@ -303,7 +303,7 @@ cd ../Aoi && uv run --locked pytest -q -c pyproject.toml nagoyaction/tests
 
 CI does the same on the newest Python (older versions get the 3.12 SHA comparison only). Python is provisioned with `astral-sh/setup-uv` (not `actions/setup-python`); fixed lanes run on 3.15.
 
-The existing real/minimal Polars comparison job uses a [smaller locked environment](docs/polars-min-ci-environment.md), while retaining the real baseline and byte-comparison gates. The full matrix above is unchanged.
+The existing real/minimal Polars comparison job uses a [smaller locked environment](docs/ci-environments.md#smaller-dependencies-for-the-existing-polars-comparison-job), while retaining the real baseline and byte-comparison gates. The full matrix above is unchanged.
 
 ## Relationship with Aoi
 

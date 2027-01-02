@@ -1,4 +1,4 @@
-"""Preserve the exact recorded, generated report bytes without retaining duplicate Markdown."""
+"""Preserve exact recorded native results and generated report bytes without duplicate files."""
 import hashlib
 import json
 from pathlib import Path
@@ -6,58 +6,71 @@ import subprocess
 import sys
 
 from aoi_paths import parse_toon
+from research.eps_generality import dumps
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "research/epsilon-generality"
 SCRIPT = ROOT / "research/eps_generality.py"
 
 
+ARCHIVE = DIR / "saved-summaries.toon"
+ARCHIVE_SHA = "a008cad705feefaac1acf0957d9d624421c16bf601b676585d2311023b39728a"
+
+
+def _codec():
+    from aoi_paths import load_cli_args
+    return load_cli_args().load_vendored("aoi_json_structure", ROOT / "vendor/json_structure.py")
+
+
+def _saved_original(record):
+    codec = _codec()
+    value = codec.restore_typed_json(record["projection"])
+    raw = (dumps(value) + "\n").encode("utf-8")
+    assert len(raw) == record["bytes"]
+    assert hashlib.sha256(raw).hexdigest() == record["projection"]["source_sha256"]
+    assert codec.verify_projected_json(record["projection"], raw)
+    return raw
+
+
 def test_all_saved_epsilon_markdown_reports_match_historical_bytes(tmp_path):
-    doc = parse_toon((DIR / "derived-reports.toon").read_bytes())
-    assert doc["schema"] == "aoi-eps-derived-reports/1"
-    assert doc["archive_commit"] == "272decf3f7d5604fc837423653681343ad6d5343"
-    expected = sorted(p.relative_to(DIR).as_posix() for p in DIR.rglob("eps_generality.json"))
-    assert len(expected) == 18 and [row["summary"] for row in doc["rows"]] == expected
-    for pos, row in enumerate(doc["rows"]):
-        source = DIR / row["summary"]
-        raw = source.read_bytes()
-        assert hashlib.sha256(raw).hexdigest() == row["summary_sha256"]
-        assert not source.with_suffix(".md").exists()
+    doc = parse_toon(ARCHIVE.read_bytes())
+    assert doc["schema"] == "aoi-epsilon-summary-archive/1"
+    assert doc["history_commit"] == "272decf3f7d5604fc837423653681343ad6d5343"
+    assert len(doc["records"]) == 18
+    assert not (DIR / "derived-reports.toon").exists()
+    assert not list(DIR.rglob("eps_generality.json"))
+    for pos, record in enumerate(doc["records"]):
+        original = ROOT / record["path"]
+        assert not original.exists() and not original.with_suffix(".md").exists()
+        raw = _saved_original(record)
+        source = tmp_path / f"{pos}.json"
+        source.write_bytes(raw)
         out = tmp_path / str(pos)
         subprocess.run([sys.executable, "-S", str(SCRIPT), "--render-saved-json", str(source),
                         "--outdir", str(out)], check=True)
         assert sorted(p.name for p in out.iterdir()) == ["eps_generality.md"]
-        assert hashlib.sha256((out / "eps_generality.md").read_bytes()).hexdigest() == row["markdown_sha256"]
+        assert hashlib.sha256((out / "eps_generality.md").read_bytes()).hexdigest() == record["markdown_sha256"]
         assert source.read_bytes() == raw
 
 
-def test_native_saved_summaries_match_all_still_tracked_historical_originals(tmp_path):
-    from aoi_paths import load_cli_args
-    codec = load_cli_args().load_vendored("aoi_json_structure", ROOT / "vendor/json_structure.py")
-    archive = DIR / "saved-summaries.toon"
-    raw = archive.read_bytes()
-    doc = codec.parse_toon(raw)
-    previous = parse_toon((DIR / "derived-reports.toon").read_bytes())
-    assert doc["history_commit"] == previous["archive_commit"]
-    assert len(doc["records"]) == len(previous["rows"]) == 18
-    for i, (record, old) in enumerate(zip(doc["records"], previous["rows"])):
-        assert record["path"] == "research/epsilon-generality/" + old["summary"]
-        source = ROOT / record["path"]
-        original = source.read_bytes()
-        assert len(original) == record["bytes"]
-        assert record["projection"]["source_sha256"] == old["summary_sha256"]
-        assert record["markdown_sha256"] == old["markdown_sha256"]
-        assert codec.verify_projected_json(record["projection"], original)
+def test_native_saved_summaries_match_all_historical_originals(tmp_path):
+    raw = ARCHIVE.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == ARCHIVE_SHA
+    doc = _codec().parse_toon(raw)
+    assert len(doc["records"]) == 18
+    for i, record in enumerate(doc["records"]):
+        _saved_original(record)
         out = tmp_path / str(i)
-        subprocess.run([sys.executable, "-S", str(SCRIPT), "--render-saved-toon", str(archive),
+        subprocess.run([sys.executable, "-S", str(SCRIPT), "--render-saved-toon", str(ARCHIVE),
                         "--member", record["id"], "--outdir", str(out)], check=True)
         assert sorted(p.name for p in out.iterdir()) == ["eps_generality.md"]
-        assert hashlib.sha256((out / "eps_generality.md").read_bytes()).hexdigest() == old["markdown_sha256"]
-        assert source.read_bytes() == original and archive.read_bytes() == raw
+        assert hashlib.sha256((out / "eps_generality.md").read_bytes()).hexdigest() == record["markdown_sha256"]
+        assert ARCHIVE.read_bytes() == raw
 
 
 def _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, problem):
-    raw = (DIR / "results/eps_generality.json").read_bytes()
+    record = next(row for row in parse_toon(ARCHIVE.read_bytes())["records"] if row["id"] == "results")
+    raw = _saved_original(record)
     obj = json.loads(raw)
     source = tmp_path / "summary.json"
     flags = []

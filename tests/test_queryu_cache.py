@@ -1,7 +1,7 @@
 """🗃️ キャッシュ: 元のバイトの照合と不変の履歴、標準ライブラリの urllib クライアント、
 share（query・bundle・snapshot・fetch_many・verify）、最新だけを持つ query の保持（計測スクリプトの検査は tests/test_fleet.py）。
 
-ネットワークは 127.0.0.1 の一時サーバーだけ。NumPy も取得元のページも使わない（cache-test: docs/nano-cache-tests.md）。
+ネットワークは 127.0.0.1 の一時サーバーだけ。NumPy も取得元のページも使わない（cache-test: README.md#optional-cache-test-environment）。
 `python -S -m unittest discover -s tests -p test_queryu_cache.py` では unittest.TestCase のクラスだけが動く。
 """
 import asyncio, gzip, hashlib, io, json, os, shutil, subprocess, sys, tarfile, threading, time, unittest, urllib.request

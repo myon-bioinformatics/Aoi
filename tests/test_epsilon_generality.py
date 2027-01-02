@@ -2337,7 +2337,7 @@ def test_fourth_round_results_record_the_registered_values_and_range_and_match_t
             if any(f"ε={region_gen.elabel(e)} " in c["text"] for e in REGISTERED_4[mode]):
                 rnd_total += 1
                 rnd_bad += c["ok"] is not True
-        md = (R / mode / k / "eps_generality.md").read_text(encoding="utf-8")
+        md = region_gen.render(j)
         assert f"- εを選んだ範囲: {mode}（8.14×10^-13 〜 2.22×10^-3" in md
     assert rnd_total == 280 and rnd_bad == {"inside": 0, "above": 11, "below": 0}[mode]
     assert f"| {mode} | 主食価格 |" in text and "全基準を満たした回はないので、「矛盾する材料はなかった」とは書きません" in text
@@ -2441,7 +2441,7 @@ def test_results_record_the_registered_scales_seed_and_range_with_a_passed_contr
     assert rc["seed"] == SCALEBAND_SEED and rc["eps"] == [] and [d["value"] for d in rc["scales"]] == REGISTERED_5
     assert rc["regions"] == {"scales": {"mode": "inside", "lo": SCALEBAND_LO, "hi": SCALEBAND_HI}} and "regions" not in j
     assert j["control"]["pass"] and j["repeat_identical"]
-    assert "- 倍率を選んだ範囲: inside（1.00×10^-7 〜 1.00×10^-4" in (RES / k / "eps_generality.md").read_text(encoding="utf-8")
+    assert "- 倍率を選んだ範囲: inside（1.00×10^-7 〜 1.00×10^-4" in scaleband_gen.render(j)
 
 
 @pytest.mark.parametrize("k", [k for k, _ in NAMES])

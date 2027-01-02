@@ -4,7 +4,7 @@
 
 最初の版（A は小数 1 桁、N = 4〜8、倍率の e = -8〜0。コミット 2dfb881・4ac42c3）の結果は、この版で置き換えました（PR #122 の履歴には残っています）。最初の版は ε の範囲が 1e-3 未満だったので、下の「満たさなかった基準」が出る領域に入っていませんでした。
 
-`staple/`・`monthly/`・`daily/` の `eps_generality.md` 冒頭の「[README.md](../README.md)」は、このファイルを指します（基準は上の階層の README.md）。単位ごとの行（`eps_generality_units_n24.jsonl`、主食価格だけで約 6 MB）は置いていません。種が結果に書いてあるので、下の「再現」で作り直せます。`posthoc_eps_ladder.{json,md}` は事後の梯子、`eps_range_profile.{json,md}` は ε が動いた範囲の記録です（どちらも登録した基準の外）。
+`staple/`・`monthly/`・`daily/` の生成した `eps_generality.md` 冒頭の「[README.md](../README.md)」は、このファイルを指します（基準は上の階層の README.md）。単位ごとの行（`eps_generality_units_n24.jsonl`、主食価格だけで約 6 MB）は置いていません。種が結果に書いてあるので、下の「再現」で作り直せます。`posthoc_eps_ladder.{json,md}` は事後の梯子、`eps_range_profile.{json,md}` は ε が動いた範囲の記録です（どちらも登録した基準の外）。
 
 選ばれた値（種と規則だけで決まる。走らせる前に上の README に書いたものと同じ）:
 

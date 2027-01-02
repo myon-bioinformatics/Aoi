@@ -12,6 +12,11 @@ from triglib.magsafe import (
     normalize_angle_deg,
     normalize_angle_rad,
 )
+from triglib.magsafe_gap import (
+    magsafe_gap_attenuation,
+    magsafe_gap_curve,
+    magsafe_gap_state,
+)
 from triglib.mesh3d import (
     UNIT_TO_METERS,
     inspect_mesh3d,
@@ -86,6 +91,9 @@ __all__ = (
     "magsafe_potential",
     "magsafe_force_2d",
     "classify_magsafe_state",
+    "magsafe_gap_attenuation",
+    "magsafe_gap_state",
+    "magsafe_gap_curve",
     "regular_polygon_geometry",
     "spherical_meridian_point",
     "double_shell_section",

@@ -33,5 +33,5 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-# JUnit の出力先は CI で指定する（docs/ci/）
+# JUnit の出力先は CI で指定する（reports/junit.xml）
 norecursedirs = [".test-deps", ".vendor-dispatch-tools", "build"]

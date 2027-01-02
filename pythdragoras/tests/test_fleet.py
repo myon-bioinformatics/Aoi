@@ -410,3 +410,13 @@ def test_historical_nano_audit_receipt_is_frozen():
     assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
         "c716b1059e030fb808be69a3b806977fe5f4eb643ab0a5a9f0024e0f61b33acc"
     )
+
+
+def test_brand_manifest_retains_exact_provenance_and_prior_fields():
+    from hashlib import sha256
+    codec = load_cli_args().load_vendored("pythdragoras_json_structure", ROOT / "vendor/json_structure.py")
+    data = codec.parse_toon((ROOT / "docs/brand/manifest.toon").read_text(encoding="utf-8"))
+    assert sha256(data.pop("provenance_markdown").encode("utf-8")).hexdigest() == (
+        "22b6da5d6a6dbb786aa743cfb76d1bbbac67bdb505a2577900e919a03e83e439")
+    prior = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    assert sha256(prior).hexdigest() == "a441b6a15dc65b3c1b4ba9121653803c359e19db8e6c172576cfad6959b91e76"

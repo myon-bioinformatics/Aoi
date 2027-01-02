@@ -698,7 +698,9 @@ def jsonl(rows: list[dict]) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--csv", type=Path, required=True, help="staple_survey_vertical.csv（物理量の回は fetch_physical.py の出力）")
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--csv", type=Path, help="staple_survey_vertical.csv（物理量の回は fetch_physical.py の出力）")
+    source.add_argument("--render-saved-json", type=Path, help="保存済み eps_generality.json だけから読みやすい表を再生成する（再計算なし）")
     ap.add_argument("--profile", choices=sorted(PROFILES), default="staple")
     ap.add_argument("--outdir", type=Path, required=True)
     ap.add_argument("--repo", type=Path, default=Path.cwd())
@@ -710,6 +712,21 @@ def main(argv=None) -> int:
                         help=f"乱数の{what}を選ぶ範囲。MODE は inside（LO 以上 HI 以下）/ above（HI より大きい）/ below（LO より小さい）。"
                              "LO・HI は 2.22e-3 でも 2.22×10^-3 でも書ける。--random-" + ("eps" if name == "eps" else "scales") + " K と一緒に使う。省略は範囲なし（今までと同じ値）")
     args = ap.parse_args(argv)
+    if args.render_saved_json is not None:
+        if (args.profile != "staple" or args.random_eps or args.random_scales or args.coef_seed is not None
+                or args.eps_range or args.scale_range):
+            ap.error("保存済み結果の再生成では計算条件を指定しない")
+        try:
+            result = json.loads(args.render_saved_json.read_bytes())
+            if type(result) is not dict or result.get("control", {}).get("pass") is not True or result.get("repeat_identical") is not True:
+                raise ValueError("対照（C4）と再実行一致が確認された保存済み結果が必要")
+            dumps(result)  # Refuse non-finite values without changing numerical spelling in the stored JSON.
+            markdown = render(result)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            ap.error(str(error))
+        args.outdir.mkdir(parents=True, exist_ok=True)
+        (args.outdir / "eps_generality.md").write_text(markdown, encoding="utf-8")
+        return 0
     draws = None
     for name, count in (("eps", args.random_eps), ("scale", args.random_scales)):
         if getattr(args, f"{name}_range") and not count:

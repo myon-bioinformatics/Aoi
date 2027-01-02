@@ -2,7 +2,7 @@
 
 事前登録は [../README.md](../README.md) の「乱数の ε を範囲から選ぶ確認（第 4 回）: 事前登録」（コミット c1f821a。ソースは `eps_generality.py` の `--eps-range`、コミット dc9b2f5）。範囲は 8.14×10^-13〜2.22×10^-3（第 3 回で選ばれた ε の最小と最大）、種 `20261026`、各範囲 10 個、基準は第 3 回と同じで、走らせる前に書いたとおりです。**結果を見て変えていません。** 入力は第 1〜3 回と同じ（主食価格の月次、物理量の月次・日次）。ε の値と範囲は暫定で、結論には使いません。
 
-`inside/`・`above/`・`below/` のそれぞれに `staple/`・`monthly/`・`daily/` の `eps_generality.{json,md}` があります。単位ごとの行（`eps_generality_units_n24.jsonl`）は置いていません。種と範囲が結果に書いてあるので、下の「再現」で作り直せます。
+`inside/`・`above/`・`below/` のそれぞれに `staple/`・`monthly/`・`daily/` の `eps_generality.json` があり、同じ内容の `eps_generality.md` は保存済み JSON から再生成できます。単位ごとの行（`eps_generality_units_n24.jsonl`）は置いていません。種と範囲が結果に書いてあるので、下の「再現」で作り直せます。
 
 ## 要点
 

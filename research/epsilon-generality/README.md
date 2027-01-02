@@ -400,3 +400,15 @@ uv run --locked python research/eps_generality.py --csv <入力> [--profile ...]
 - ε の値・範囲・倍率は暫定で、定数や既定値にしない。上の「基準を満たさなかったもの」は外れを拾っただけで、ε をどこに置くかの判断は含まない
 - `wave_decay = 0`（今のコードが減衰 0 の式を選ぶ単位）を ε で有限にする件は、ε の扱いが決まってから。それまでは今のまま
 - 第 4 回の上を別の種で選び直すこと、許容 `EPS_WAVE_TIE` の見直し、PR #24 は、まだ着手していない（それぞれ合図を待つ）
+
+## 保存済み結果の表を読む（再計算不要）
+
+18 件の `eps_generality.json` を正規の観測として保持し、重複する Markdown 表は既存の `render()` で再生成する。この表の取り除きは観測・事前登録・判定・数値の変更ではない。全18件の原本と生成表の SHA-256 は [derived-reports.toon](derived-reports.toon) に記録した。過去の Markdown 表は [固定された履歴](https://github.com/myon-bioinformatics/Aoi/tree/272decf3f7d5604fc837423653681343ad6d5343/research/epsilon-generality) で閲覧できる。
+
+リポジトリ直下で、データやモデルを再取得せずに、例えば次のように出力先を指定する。
+
+```sh
+python research/eps_generality.py --render-saved-json research/epsilon-generality/results/eps_generality.json --outdir /tmp/eps-report
+```
+
+出力は `/tmp/eps-report/eps_generality.md` のみである。保存済み JSON と計算条件は変更しない。

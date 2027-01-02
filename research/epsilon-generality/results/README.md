@@ -35,7 +35,7 @@
 - C5(c) 減衰する波 600 本（λ = 1, 3, 8）で、ε を入れても選ばれる式が変わる割合: 0（ε=1e-3 / 1e-6 / 1e-9 のすべて）
 - 参考: 減衰する波は、真の減衰と周期がそのまま選ばれた（600 本すべて）。傾き一定の系列（`linear`）は減衰 0.5・波なしが選ばれ、境界にはならない。雑音だけの系列（`noise`）は式がばらける
 
-全体の表は [eps_generality.md](eps_generality.md)、集合ごとの数・τ・合成の式は [eps_generality.json](eps_generality.json)、24 か月の窓ごとの当てはめは [eps_generality_units_n24.jsonl](eps_generality_units_n24.jsonl)（`unit` と `series_index` で系列を特定できる）。
+全体の表は [eps_generality.md](https://github.com/myon-bioinformatics/Aoi/blob/272decf3f7d5604fc837423653681343ad6d5343/research/epsilon-generality/results/eps_generality.md)、集合ごとの数・τ・合成の式は [eps_generality.json](eps_generality.json)、24 か月の窓ごとの当てはめは [eps_generality_units_n24.jsonl](eps_generality_units_n24.jsonl)（`unit` と `series_index` で系列を特定できる）。
 
 ## 事後の確認（登録した基準の外）
 

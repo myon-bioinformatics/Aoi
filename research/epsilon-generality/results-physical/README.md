@@ -2,7 +2,7 @@
 
 事前登録は [../README.md](../README.md) の「物理量の確認（第 2 回）: 事前登録」（コミット e55721a）。スクリプトは `eps_generality.py`・`fetch_physical.py`（e55721a の版）と `eps_posthoc.py scale_tolerance`（2332224 の版。予想を走らせる前に書いて push した）。**登録した基準・入力・設定は結果を見て変えていません。** ε の値は暫定で、結論には使いません。
 
-入力は登録した sha256 のとおりでした（月次 `4f18c60d…`、日次 `1d1ea18b…`。[physical_manifest.json](physical_manifest.json)）。なお `monthly/`・`daily/` の `eps_generality.md` 冒頭の「[README.md](../README.md)」は、このファイルを指します（基準は上の階層の README.md）。
+入力は登録した sha256 のとおりでした（月次 `4f18c60d…`、日次 `1d1ea18b…`。[physical_manifest.json](physical_manifest.json)）。なお `monthly/`・`daily/` の生成した `eps_generality.md` 冒頭の「[README.md](../README.md)」は、このファイルを指します（基準は上の階層の README.md）。
 
 ## 要点
 
@@ -30,7 +30,7 @@
 - 出どころ別（24 点）の境界: 月次は Scripps-CO2（CO2 とその季節調整後）35 / 60、global-temp（GCAG と GISTEMP）50 / 161。日次は NOAA-weather 180 / 478
 - τ を 0.25 / 0.5 / 1.0 と動かしたとき（24 点、ε=1e-6）: 式の選び方は 3 通りとも同じ。「始まりの時点で決まっていた」境界の単位は、月次 0 / 0 / 14（85 のうち）、日次 0 / 9 / 89（180 のうち）。係数の範囲は月次 0.952〜2.56 / 0.259〜1.87 / 0.0011〜1.17、日次 0.403〜2.43 / 0.0381〜1.74 / 0.0132〜1.04。τ は領域ごとに決める値で、第 1 回と同じく、野球の半順位は持ち込めない
 
-全部の表は [monthly/eps_generality.md](monthly/eps_generality.md)、[daily/eps_generality.md](daily/eps_generality.md)。集合ごとの数・τ・値の単位の表は同じ場所の `eps_generality.json`、24 点の窓ごとの当てはめは `eps_generality_units_n24.jsonl`（`unit` と `series_index` で系列を特定できる）。
+全部の表は [monthly/eps_generality.md](https://github.com/myon-bioinformatics/Aoi/blob/272decf3f7d5604fc837423653681343ad6d5343/research/epsilon-generality/results-physical/monthly/eps_generality.md)、[daily/eps_generality.md](https://github.com/myon-bioinformatics/Aoi/blob/272decf3f7d5604fc837423653681343ad6d5343/research/epsilon-generality/results-physical/daily/eps_generality.md)。集合ごとの数・τ・値の単位の表は同じ場所の `eps_generality.json`、24 点の窓ごとの当てはめは `eps_generality_units_n24.jsonl`（`unit` と `series_index` で系列を特定できる）。
 
 ## 値の単位を変えたとき（登録した報告。基準はない）
 

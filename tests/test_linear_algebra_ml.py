@@ -1,4 +1,4 @@
-"""research/linear-algebra-ml: pre-registered LA-for-ML identity checks."""
+"""Research linear algebra and matrix identities: independent pre-registered CLI checks."""
 
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/linear_algebra_ml_math.py"
 
 
 class LinearAlgebraMlTests(unittest.TestCase):
+    SCRIPT = ROOT / "research/linear_algebra_ml_math.py"
+
     def test_check_passes(self):
         proc = subprocess.run(
-            [sys.executable, "-S", str(SCRIPT), "--check"],
+            [sys.executable, "-S", str(self.SCRIPT), "--check"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -25,6 +26,22 @@ class LinearAlgebraMlTests(unittest.TestCase):
         self.assertIn("OK L1", proc.stdout)
         self.assertIn("OK L5", proc.stdout)
         self.assertIn("OK L8", proc.stdout)
+
+
+class MatrixFactorizationTests(unittest.TestCase):
+    SCRIPT = ROOT / "research/matrix_factorizations_math.py"
+
+    def test_check_passes(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(self.SCRIPT), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        for number in range(1, 5):
+            self.assertIn(f"OK MF{number}", proc.stdout)
 
 
 if __name__ == "__main__":

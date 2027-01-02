@@ -125,6 +125,18 @@ The input `--games` is an observation dataset (one game per line: `key, date, ho
 
 Zero handling: a "vs. the other teams of the league" column is null (not NaN, not 0) when there is no other team to compare with. Any NaN or ±inf that still reaches the output table is turned into null and counted. `--meta-out <run.json>` records that count per column, the polars version, and the named tolerances (`TOLERANCES`: the values that used to be written as bare literals such as `1e-9`; the values are unchanged, and they are a record of what was used, not recommended values). `--wave-eps EPS` is opt-in and described under [ε](#ε-epsilon); without it the output is unchanged.
 
+#### Affine moments and variance bounds
+
+`affine_moments(mean, variance, scale=a, offset=b)` reports the mean, population variance and population standard deviation of Y=aX+b.
+
+$$
+E[Y]=aE[X]+b,\quad \operatorname{Var}(Y)=a^2\operatorname{Var}(X)
+$$
+
+The offset cancels in Y−E[Y]. For example, variance 3 and scale 4 yield 48 regardless of offset. The sign of the scale does not make variance negative.
+
+`population_variance_upper_bound(lo, hi)` returns (hi−lo)²/4, a population-variance upper bound (not a measured variance or sample-variance bound). It is sharp when the distribution is evenly split between both endpoints. Nonfinite inputs and inverted intervals are rejected. Floating-point results are ordinary numerical approximations, not outward-rounded interval arithmetic.
+
 ## Layout
 
 Only the public entry `sakanalytics.py` (and `conftest.py`) sits at the top; generic metrics live in `sakalib/metrics.py`. Sub-feature modules live in the `sakalib/` package (`sakalib/*.py`, imported as `sakalib.*`), while non-code NPB season fixtures and optional OR-Tools requirements remain in `npb/`. Tests put `.` on `pythonpath` (`pyproject.toml`), and inside Aoi the path is set by Aoi (`aoi.py`).

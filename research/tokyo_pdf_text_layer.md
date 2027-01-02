@@ -3126,3 +3126,59 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   itabashi-sick-childcare-registration-child-sheet-r8,板橋区 病児・病後児保育事業利用登録書・児童票（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/055/493/0.pdf",5f6fbc416451f34ad91e24f1696e2bf97c9ca7f87302275c905c161f6da0124e,235480,2,2277,365,755,0,0,1155180,85827,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
 ```
+
+
+## 2027-01-02 17:15 JST 巡回 — 板橋区 ショートステイ・トワイライトステイ／ベビーシッター利用料助成
+
+既登録508原本のID・公式URL・SHA-256と照合し、板橋区公式のショートステイ・トワイライトステイ（ページ更新表示2026-12-14）、乳児ショートステイ・子どもショートステイ（協力家庭）（両2026-12-11）、ベビーシッター利用料助成（2026-09-28）に現に掲載する未記入申請書3原本と、令和8年度の郵送申請用補助金交付申請兼請求書・利用内訳表2原本を参照登録する。3種類のショートステイは別の施設・制度の書式として別URL・SHA-256である。HTTP Last-Modifiedはショートステイ3原本2023-03-29、ベビーシッター2原本2026-04-13で、現在の公式案内に掲載される配信版であることのみ確認し、施行日・個別の適用可否は推定しない。申請書5頁と申請書に付属する未記入添付書類チェックリスト1頁の全6頁を目視し、記入欄・チェック欄が空欄であることを確認した。記入例、利用案内、Q&A、Excel版は含めない。申請者・児童・口座・施設・健康情報を記入する欄が存在するが、実際の個人情報は取得していない。
+
+抽出文字3,971・510 span、描画1,083項目、画像ブロック4件、置換文字0。TOON 1,868,903B→CCZ 148,880B。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・児童・健康・家族・施設・勤務先・口座情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T17:34:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/short/1004469.html"
+source_title: 板橋区 ショートステイ・トワイライトステイ事業
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-shortstay-twilight-application-r8,板橋区 ショートステイ・トワイライトステイ事業利用申請書（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/469/230401matsuba.pdf",c08bb0e995f750b427a031205b58d0836dfd4c3fd3abc42f65fc30da42983b39,105266,1,807,95,104,0,0,311906,27054,true,"reference-only; reviewed blank form pp1-1 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T17:34:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/soudan/soudanjo/1035359/1054985/1045069.html"
+source_title: 板橋区 乳児ショートステイ事業
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-infant-shortstay-application-r8,板橋区 乳児ショートステイ事業利用申請書（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/470/230401nyuuji.pdf",d1981863e0838ceb30eeb746d3993a35b56d214793fa5dfc3409671171ccd250,105697,1,779,95,104,0,0,305978,25852,true,"reference-only; reviewed blank form pp1-1 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T17:34:26+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/short/1031687.html"
+source_title: 板橋区 子どもショートステイ（協力家庭）事業
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-cooperative-family-shortstay-application-r8,板橋区 子どもショートステイ（協力家庭）事業利用申請書（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/031/687/230401kyouryokukate.pdf",bc3365a051df8eaae1037ab6a8cb375f4a7bc20d31bf44f8a19f26007c6623aa,104169,1,748,92,98,0,0,292890,26118,true,"reference-only; reviewed blank form pp1-1 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T17:34:27+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 23b8d8b157ee53343b98c03ebf93b868b124cc2d
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/1048822.html"
+source_title: 板橋区 ベビーシッター利用料助成事業（郵送申請用様式）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[2]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-babysitter-fee-grant-claim-r8,板橋区 ベビーシッター利用料助成事業 補助金交付申請書兼請求書（令和8年度・郵送用PDF）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/048/822/08sinseisho.pdf",2f6e08bb87a725f2bb80b55df4df5d3db3f02494de8a844ec8cc75cf09544fc8,282845,2,1028,76,468,4,0,544189,41673,true,"reference-only; reviewed blank form pp1-2 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-babysitter-fee-use-details-r8,板橋区 ベビーシッター利用支援事業（一時預かり利用支援）利用内訳表（令和8年度・郵送用PDF）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/048/822/08uchiwake.pdf",845a7a8f76d5bbe3ba4edd2ecef892d63b0b2dfa7feacacef76f253a51a16493,241477,1,609,152,309,0,0,413940,28183,true,"reference-only; reviewed blank form pp1-1 including blank fields, printed instructions, and any blank checklist; no actual applicant, child, household, provider, account, health or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```

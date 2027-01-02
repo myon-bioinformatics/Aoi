@@ -2925,3 +2925,68 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-aikids-decline-notice,板橋区 あいキッズ利用辞退届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/jitai_2026.pdf",5a111c8aaa6f617b78d28d8735c5ab2ffea640d1f268512cde614e589fa6064c,167258,1,529,114,62,11,0,532578,39509,true,"reference-only; measured blank decline notice; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
   itabashi-aikids-application-withdrawal,板橋区 あいキッズ申請取下届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/torisage_2026.pdf",de7fec8bb62560c0571417afcabb3c1cbfa83f42dbf0d1590ac2399ee05088d6,162519,1,430,99,59,11,0,500942,36515,true,"reference-only; measured blank withdrawal notice; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 日次精度検証 2027-01-02 12:15 JST（数字の微小余白・原本文字項目と枠線）
+
+12/30の日次記録 #697 の同一14原本を登録済み公式URLから取得し、14/14の原本SHA-256が一致した。観測対象は各第1頁のみ（記入例を対象外）。原本全体の合計13,646,783 B。PyMuPDF 1.26.6 の文字層 rawdict type=0、ページ番号・寸法・回転、描画辞書を型付きJSON構造に変換（float.hex()、tuple、Point/Rect/Quad/Matrixを明示し、辞書キーを整列する今回の表現）。抽出文字8,169、765 spans、描画8,924項目、画像ブロック8除外、置換文字0。固定Ironmate TOON 59,758,111 B→固定CCCC CCZ 3,436,823 B。14/14で解析構造・TOON再符号化バイト列・CCZ復元バイトとSHA-256の完全一致を確認した。今回の型付き構造は直前の日次記録と表現が異なるため容量差を改善と見なさない。画像・原PDF・フォントの復元や全頁の表示再現とは別である。
+
+固定kana-power-contextのApache-2.0の公開 `readLatin(number)`、`latinAlternatives` と内蔵英数字重みをNode 24.24.0でCPU実行した。従来と同じrawdict順の各群の異なるNd文字、NFKC正解、4倍bbox、灰度128未満で前景を作る。全32例への事前固定の実周辺余白0.25 ptは従来の余白0に比べ、baseline 14/14、福祉局文字層14/18で変化せず（正→正28、誤→誤4、他0、未知0、両条件で各32例が1領域）。候補集合は元条件で福祉局15/18に正解を含むがtop5精度ではない。改善がなく余白0を維持する。これは位置・分類・ラベルが既知の単字画像試験で、手動A3数字4例の固定位置・独立ラベルが未取得のため前回3/4を再測定したとはしない。漢字・かな・全頁・手書きの新規OCR評価は未実施。
+
+同じ版のprivacy-attorney第1頁の純塗り矩形17項目を順序・塗色・透明度・even-oddを維持して復元し、文字のみ除去した元頁と固定BTK dark_foreground_overlap（閾値128）で照合した。IoU 72dpi 0.5（暗画素1対2）、144dpi 0.9997654234107436、288dpi 1.0を再現した。低解像度細線・文字・画像・全頁の完全表示と区別する。
+
+同一の委任状第1頁を別途レンダリングし視認した限定22項目（見出し2、入力欄ラベル8、選択肢6、注意・指示6）を文字層との照合前に独立目視で列挙した。NFCかつ空白を比較対象外にした原文句の順序付き存在検査は22/22。これは1頁の限定された元原本のNative文字層照合であり、厳密空白・書式、全項目網羅、最終出力の文字一致や受理可否を示さない。原本のページ物理順、空頁、必須注記・選択肢、未確認候補と検証済み訂正を分ける既存合成13検査も維持成功。法的効力は判定しない。原PDF・全文・座標・フォント・画像・モデル・クロップ・個人情報を公開せず、既登録の出典ハッシュと集計値だけを記録する。
+
+```toon
+schema: tokyo-pdf-daily-crop-inventory-v1
+observed_at: "2027-01-02T12:44:06+09:00"
+baseline_receipt: 63585fe1126dfacd0d049ecf64f9b2508ea67bb3
+aoi_sha: e0020762043388e777075a0bd01b64f297930339
+extractor: PyMuPDF 1.26.6
+ironmate_codec_blob: b20c414967e304fd6004c2a9a27b3a70524c4194
+cccc_sha: 75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59
+cccc_sha256: 29452f35fed2d61872111dc9b596c9cbe1b1bf4de7ebcf63b5fed5dac77468e8
+ocr_sha: 68e701e70dee8042fdd3ac5bb34bc07bdd3331f5
+latin_blob: a8bf6fdf7d63bf46c8b7a99257ba4b325b59f052
+latin_data_blob: 92859336e7e7e4579a94c0d7149923e71c64e1fa
+btk_sha: 160eeefd8f63b067f8cc8b74457bd06bcb982733
+btk_image_diff_blob: cb241cb55c9f60fb954ebeb1b7d18fe3662aadc8
+source_count: 14
+source_sha_matches: 14
+roundtrip_exact_count: 14
+original_pdf_bytes: 13646783
+toon_bytes: 59758111
+compressed_bytes: 3436823
+crop_margin_pt: 0.25
+gray_threshold: 128
+digits[2]{cohort,count,baseline_correct,baseline_unknown,variant_correct,variant_unknown,baseline_candidate_union,correct_to_correct,correct_to_wrong,wrong_to_correct,wrong_to_wrong,one_region_baseline,one_region_variant}:
+  baseline,14,14,0,14,0,14,14,0,0,0,14,14
+  welfare-layer,18,14,0,14,0,15,14,0,0,4,18,18
+geometry[3]{iou,reference_pixels,candidate_pixels,intersection_pixels,union_pixels,dpi}:
+  0.5,1,2,1,2,72
+  0.9997654234107436,4262,4263,4262,4263,144
+  1,18989,18989,18989,18989,288
+visual_source_inventory[4]{kind,observed,native_ordered_phrase_match}:
+  heading,2,2
+  field,8,8
+  instruction,6,6
+  option,6,6
+visual_source_pages: 1
+visual_final_rendered_output_verified: false
+synthetic_text_coverage_passed: 13
+structure[14]{id,source_sha256,pdf_bytes,pages,characters,spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact}:
+  kaiji-governor,3c373ef09a46c38a506c52e549ca5d4f69fb2bb483f9ba7eec043c243097b40e,29143,1,338,29,24,0,0,198323,10862,true
+  kaiji-other,e0f3736690682ef57ba6117e0cdac3dc33f3cafa6ba9193f0d8fcd2847dcebff,28937,1,329,29,24,0,0,194488,10647,true
+  kaiji-education,a26e9c2e412c0c7552b9c302efea4d9b3d71f1d81ed2681ea17065e239674163,102100,1,390,79,49,0,0,281656,14469,true
+  privacy-request,c46e0a3b3555e0ce035d3486cba86a193663024b58db3060602f8f623ea14e22,87596,1,955,58,62,0,0,512610,24506,true
+  privacy-attorney,b7d1fa193a742a4e95f88e6d351af99950e97b847f0b3f2d1b809a57e6dd2598,80389,1,664,39,17,0,0,340727,16822,true
+  privacy-revision,f2b47d449d21decd2bd9eb8377dd124cfe2f5900fa5a17cb478d99f283aa7739,80323,1,943,60,72,0,0,517857,24919,true
+  privacy-revision-attorney,43513fd98f50549f4eeca6174f520ecffc765aa8e13cfe4133913b345c78abe3,72919,1,571,34,17,0,0,295036,14613,true
+  privacy-suspension,6d1fada1a1bde98e8d14ee2919923903f8d8dc0245e09ac62d77a29215593a13,83621,1,1015,60,72,0,0,548739,26364,true
+  privacy-suspension-attorney,bfb57b7080539b071a6a1f0e1a65f64170257095490a2c2fccb3a291d3e76f8f,71988,1,559,34,17,0,0,289922,14437,true
+  career-certificate,e265edea490d6590a183011f5242d803120c946c999ea33aeef4a6643e4746c6,97836,1,787,62,384,0,0,685942,32160,true
+  welfare-tsuuin,f346287885ecb081d26b42109e1855910abe8a35f54a52d7d26008cd813204c4,320231,1,988,148,362,0,0,876030,43689,true
+  welfare-maruto-a3,3bf13432010128be7963d1c7033292082186f4cf614bef537eacb76afad41043,6846769,1,118,18,4794,4,0,31730971,1843536,true
+  welfare-kaigo-a3,db05d41bc256a9ad4fa9d2e87ac2d107cfa5f874ad30e3f11ab3807dbdc979cd,5646379,1,27,6,2925,4,0,22449522,1322244,true
+  welfare-ninko,fcf7ca63651114846e0150f5a88be9a900a1c1d1f8f57aa5a28ad5331cb5b42f,98552,1,485,109,105,0,0,836288,37555,true
+```

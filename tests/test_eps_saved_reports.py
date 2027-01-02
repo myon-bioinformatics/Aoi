@@ -5,16 +5,15 @@ from pathlib import Path
 import subprocess
 import sys
 
-import pytest
+from aoi_paths import parse_toon
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "research/epsilon-generality"
 SCRIPT = ROOT / "research/eps_generality.py"
-from vendor import toon_format
 
 
 def test_all_saved_epsilon_markdown_reports_match_historical_bytes(tmp_path):
-    doc = toon_format.loads((DIR / "derived-reports.toon").read_text(encoding="utf-8"))
+    doc = parse_toon((DIR / "derived-reports.toon").read_bytes())
     assert doc["schema"] == "aoi-eps-derived-reports/1"
     assert doc["archive_commit"] == "272decf3f7d5604fc837423653681343ad6d5343"
     expected = sorted(p.relative_to(DIR).as_posix() for p in DIR.rglob("eps_generality.json"))
@@ -32,8 +31,7 @@ def test_all_saved_epsilon_markdown_reports_match_historical_bytes(tmp_path):
         assert source.read_bytes() == raw
 
 
-@pytest.mark.parametrize("problem", ("invalid-json", "failed-control", "unrepeated", "missing-field", "nonfinite", "compute-flags", "two-sources"))
-def test_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, problem):
+def _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, problem):
     raw = (DIR / "results/eps_generality.json").read_bytes()
     obj = json.loads(raw)
     source = tmp_path / "summary.json"
@@ -59,3 +57,31 @@ def test_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path,
     run = subprocess.run([sys.executable, "-S", str(SCRIPT), "--render-saved-json", str(source),
                           "--outdir", str(out), *flags], capture_output=True)
     assert run.returncode == 2 and not out.exists() and source.read_bytes() == raw
+
+
+def test_saved_render_refuses_invalid_json(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "invalid-json")
+
+
+def test_saved_render_refuses_failed_control(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "failed-control")
+
+
+def test_saved_render_refuses_unrepeated(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "unrepeated")
+
+
+def test_saved_render_refuses_missing_field(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "missing-field")
+
+
+def test_saved_render_refuses_nonfinite(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "nonfinite")
+
+
+def test_saved_render_refuses_compute_flags(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "compute-flags")
+
+
+def test_saved_render_refuses_two_sources(tmp_path):
+    _assert_saved_render_refuses_invalid_or_mixed_requests_without_output(tmp_path, "two-sources")

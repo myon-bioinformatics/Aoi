@@ -3036,3 +3036,48 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-unlicensed-childcare-service-certificate,板橋区 特定子ども・子育て支援提供証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/20210604_206.pdf",4d1a069ee84689a4c18351805eb82001a7ed7155f7d8da09e238d8ff1c6dcd02,112885,1,458,90,75,0,0,209012,16015,true,"reference-only; measured blank service certificate p1; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched"
   itabashi-unlicensed-childcare-fee-proxy,板橋区 委任状（施設等利用費請求書・保護者用）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/004/114/20230519ininjyou.pdf",3c6a60d92902d35e0bffb2e7cb0b14031a02618989beafd271ae92ffeaa975dd,113311,1,317,71,3,0,0,120986,10564,true,"reference-only; measured blank authorization p1; printed example p2 excluded; no actual applicant, child, provider, account or household values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 15:15 JST 巡回 — 板橋区 延長保育・保育所入所停止
+
+既登録498原本のID・公式URL・SHA-256と照合し、板橋区公式の延長保育案内、延長保育料助成制度、入所後の案内に現に掲載する延長保育辞退届、延長保育申込書・家庭状況届、延長保育用就労証明書、延長保育料助成申請書、保育所入所停止申請書の5原本を追加参照登録する。就労証明書は既登録の令和9年度入所申込版とはURL・SHA-256が異なり、当延長保育案内に掲載された令和8年度版である。古い別URLの退園届・延長辞退届、記載例、案内のみのPDFは追加対象外。HTTP Last-Modifiedは辞退2024-06-13、申込・就労2025-10-02、助成2026-03-27、停止2020-10-05。掲載・配信日は制度の施行日ではなく、申請時の適用可否は推定しない。全7頁を目視し、全て未記入の書類・付随する記入欄と説明であることを確認した。就労証明書第2頁は未記入の保護者記載欄と記入説明を含むため測定対象。
+
+抽出文字4,948・721 span、描画1,059項目、画像ブロック0件、置換文字0。TOON 2,211,253B→CCZ 170,152B。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・児童・家族・施設・勤務先・口座情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T15:19:56+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1053448.html"
+source_title: 板橋区 延長保育のご案内
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-extended-care-withdrawal,板橋区 延長保育辞退届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/448/r6/4.pdf",95b9bc5f375bb28f1f6069d1e074c6ea92cb9b9fd82c31646100c1bfbeaa355c,41318,1,170,18,114,0,0,115639,8790,true,"reference-only; reviewed blank form pp1-1 including blank fields and printed instructions; no actual applicant, child, household, provider, account or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-extended-care-application,板橋区 延長保育申込書・延長保育家庭状況届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/448/r8entyoumoushikomi.pdf",b084355d2e774509d4981aa9d2744317f717e276a8b5360b3fa609aaa956561a,267735,2,1187,155,393,0,0,595631,42185,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+  itabashi-extended-care-employment-proof,板橋区 延長保育用就労証明書（令和8年度案内掲載版）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/053/448/r8syurousyoumeisyo.pdf",dc389063ca420386b87d7a82e968c7a11224b5043a1b29e0507446afcb3aa7d4,257164,2,2380,359,352,0,0,991516,78440,true,"reference-only; reviewed blank form pp1-2 including blank fields and printed instructions; no actual applicant, child, household, provider, account or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T15:19:56+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1027692.html"
+source_title: 板橋区 延長保育料助成制度について
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-extended-care-fee-subsidy,板橋区 延長保育料助成申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/027/692/entyohoiku.pdf",01e829b965d7c95af7f1d8766c7943df5ebfbf727f94834b6d86d87b72c80e4e,98436,1,834,114,138,0,0,339327,26532,true,"reference-only; reviewed blank form pp1-1 including blank fields and printed instructions; no actual applicant, child, household, provider, account or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T15:19:56+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1027119.html"
+source_title: 板橋区 その他・問い合わせ（入所後）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-enrolled-care-suspension,板橋区 保育所入所停止申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/027/119/teisi.pdf",bb7393910b76e782dfb6daab2375a960c7c5936178cdafc717dad320c12e6fa4,86848,1,377,75,62,0,0,169140,14205,true,"reference-only; reviewed blank form pp1-1 including blank fields and printed instructions; no actual applicant, child, household, provider, account or employer values acquired; no full text or geometry distributed; original untouched; OCR unverified"
+```

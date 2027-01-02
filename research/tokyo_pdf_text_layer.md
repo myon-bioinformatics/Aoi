@@ -2863,3 +2863,42 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-childcare-application-withdrawal-r9,板橋区 令和9年度 保育施設申込取下届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/torisagetodoke.pdf",dc14c4b1ee342af6fe25dc10b0497e2f8dc247a28258afcf2daad28bd7997ecb,251938,1,498,48,701,0,0,521438,30714,true,reference-only; measured 1 blank application withdrawal notice; QR/visual element fidelity unverified; no applicant or child values acquired; no full text or geometry distributed; original untouched
   itabashi-childcare-income-declaration-r9,板橋区 令和9年度 収入申告書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/syuunyuu.pdf",03e4f12e0e45b64750e45c6cd08e5155bdf071a67ec9c243b5423decb7f719fa,145300,1,345,77,162,0,0,222346,14663,true,"reference-only; measured 1 blank income declaration; no actual income, household or applicant values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 11:15 JST 巡回 — 板橋区 保育施設入所後（家庭状況変更・添付書類）
+
+既登録478原本のID・公式URL・SHA-256と照合した。板橋区公式「家庭状況の変更に関する手続きについて」（案内更新表示2026-10-07）で現に案内する家庭状況変更届と添付書類3原本を新規参照登録する。就労証明書・求職活動申告書は既登録の令和9年度入所申込書類とは原本URL・バイト・SHA-256が異なる入所後向け案内上の原本であり、年度の互換性や提出適否を推定しない。公式添付のHTTP Last-Modifiedは家庭状況変更2023-08-04、就労2026-10-05、求職2023-09-26、育児休業取得2023-10-04。ページ更新・配信日は制度の施行日ではない。就労証明書の第2頁は注意事項のみで測定対象外、求職活動記録表の印刷済み例示行は実際の応募者の記録ではない。
+
+次節の退園届を含めて全7原本頁を目視し、説明1頁を除いた未記入様式6頁を測定した。抽出文字4,717・756 span、描画740項目、画像ブロック0件（抽出構造から除外）、TOON 2,008,258B→CCZ 153,467B。ページ番号・寸法・rawdict type=0・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で抽出構造、復元バイト列、SHA-256が全5原本完全一致した。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。画像ブロック0でも視覚要素がないことを示さない。公式著作権案内に従い原PDF、全文、座標、画像、フォント、実際の応募者・児童・家族・就労情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T11:21:53+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1037128.html"
+source_title: 板橋区 家庭状況の変更に関する手続きについて
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[4]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-childcare-enrolled-family-status-change,板橋区 保育施設入所後 家庭状況変更届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/037/128/kateijyoukyou8.pdf",7c20ba4520c1b5437c76b5ded7b2b9bdb796b1ba96c53b0368a202e0a6ff1951,144321,1,1134,119,96,0,0,391232,32110,true,"reference-only; measured 1 blank change notice for an enrolled household; no applicant, child, marital or address values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-enrolled-employment-certificate,板橋区 保育施設入所後 就労証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/037/128/syuurousyou.pdf",099ab16026edc6d9c9815dd26ebb882eeaf001d23d9d3d1b98fb836794a17960,397789,1,1206,323,328,0,0,679982,45453,true,"reference-only; currently listed for changes after enrollment; measured blank certificate p1, excluded instruction-only p2; distinct from the R9 admission original; no applicant, child or employer values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-enrolled-job-search-declaration,板橋区 保育施設入所後 求職活動申告書・求職活動記録表,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/037/128/kyuushoku.pdf",d8e3a24473df8d962d130cf761e0c7934c62e87b7537039a9d775afa10155d3b,174666,2,1287,139,133,0,0,472892,38663,true,"reference-only; measured blank declaration p1 and submission activity-log p2; printed example row is illustrative, not an applicant record; distinct from the R9 admission original; no applicant, child or job-search values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-enrolled-parental-leave-certificate,板橋区 保育施設入所後 育児休業取得証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/037/128/3.pdf",a45705e0f14a6c508e117aa4aa0d7b7208b906c98ce8f1b64f303289cf1ff678,119182,1,530,73,60,0,0,207648,17528,true,"reference-only; measured 1 blank parental-leave certificate; no applicant, child or employer values acquired; no full text or geometry distributed; original untouched"
+```
+
+
+## 2027-01-02 11:15 JST 巡回 — 板橋区 保育施設退園届
+
+板橋区公式「退園手続きのご案内」（更新表示2023-10-06）に現に掲載する退園届を1原本追加する。入所内定辞退届・申込取下届とは別の入所後の提出様式であり、未記入1頁、HTTP Last-Modified 2023-08-04を確認した。前節の往復検証・参照登録条件を同じく適用する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T11:21:53+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1027120.html"
+source_title: 板橋区 退園手続きのご案内
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-childcare-facility-withdrawal-notice,板橋区 保育施設退園届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/027/120/taienn8.pdf",5420a25cfbeffada70acf29a22694a6388f8eb36ddc001e0e4064b641120bef3,114747,1,560,102,123,0,0,256504,19713,true,"reference-only; measured 1 blank withdrawal notice after enrollment; distinct from admission decline and application withdrawal; no applicant, child, household or address values acquired; no full text or geometry distributed; original untouched"
+```

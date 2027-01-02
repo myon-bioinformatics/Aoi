@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import importlib.util
 import json
 import math
@@ -696,11 +697,69 @@ def jsonl(rows: list[dict]) -> str:
     return "".join(json.dumps(r, ensure_ascii=False, allow_nan=False) + "\n" for r in rows)
 
 
+# Historical accepted results: one native archive; current computations still write their normal outputs.
+SAVED_SUMMARIES_SCHEMA = "aoi-epsilon-summary-archive/1"
+SAVED_SUMMARIES_MAX = 2 * 1024 * 1024
+SAVED_SUMMARIES_FOLDERS = {"results", *(f"results-physical/{k}" for k in ("daily", "monthly")),
+                          *(f"results-random/{k}" for k in ("daily", "monthly", "staple")),
+                          *(f"results-region/{mode}/{k}" for mode in ("above", "below", "inside")
+                            for k in ("daily", "monthly", "staple")),
+                          *(f"results-scale-band/{k}" for k in ("daily", "monthly", "staple"))}
+
+
+def saved_summary(archive: Path, member: str):
+    """Restore one named historical result using the canonical typed TOON codec."""
+    if type(member) is not str or member not in SAVED_SUMMARIES_FOLDERS:
+        raise ValueError("unknown saved summary member")
+    with archive.open("rb") as source:
+        raw = source.read(SAVED_SUMMARIES_MAX + 1)
+    if not 0 < len(raw) <= SAVED_SUMMARIES_MAX:
+        raise ValueError("saved summary archive size")
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from aoi_paths import load_cli_args
+    codec = load_cli_args().load_vendored("aoi_json_structure", root / "vendor/json_structure.py")
+    doc = codec.parse_toon(raw)
+    if (type(doc) is not dict or set(doc) != {"schema", "history_commit", "format", "records"}
+            or doc["schema"] != SAVED_SUMMARIES_SCHEMA or doc["format"] != "json-indent-1-utf8-lf"
+            or doc["history_commit"] != "272decf3f7d5604fc837423653681343ad6d5343"
+            or type(doc["records"]) is not list or len(doc["records"]) != len(SAVED_SUMMARIES_FOLDERS)):
+        raise ValueError("invalid saved summary archive schema")
+    ids = []
+    selected = None
+    for row in doc["records"]:
+        if (type(row) is not dict or set(row) != {"id", "path", "bytes", "projection", "markdown_sha256"}
+                or type(row["id"]) is not str or row["id"] not in SAVED_SUMMARIES_FOLDERS
+                or row["path"] != f"research/epsilon-generality/{row['id']}/eps_generality.json"
+                or type(row["bytes"]) is not int or not 0 < row["bytes"] <= SAVED_SUMMARIES_MAX
+                or type(row["projection"]) is not dict or type(row["markdown_sha256"]) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", row["markdown_sha256"])):
+            raise ValueError("invalid saved summary archive row")
+        ids.append(row["id"])
+        if row["id"] == member:
+            selected = row
+    if ids != sorted(SAVED_SUMMARIES_FOLDERS, key=lambda value: value + "/eps_generality.json") or selected is None:
+        raise ValueError("missing, duplicate or unordered saved summary row")
+    projection = selected["projection"]
+    result = codec.restore_typed_json(projection)
+    encoded = (dumps(result) + "\n").encode("utf-8")
+    if len(encoded) != selected["bytes"] or not codec.verify_projected_json(projection, encoded):
+        raise ValueError("saved summary original bytes mismatch")
+    if type(result) is not dict or result.get("control", {}).get("pass") is not True or result.get("repeat_identical") is not True:
+        raise ValueError("対照（C4）と再実行一致が確認された保存済み結果が必要")
+    if hashlib.sha256(render(result).encode("utf-8")).hexdigest() != selected["markdown_sha256"]:
+        raise ValueError("saved summary Markdown digest mismatch")
+    return result
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     source = ap.add_mutually_exclusive_group(required=True)
     source.add_argument("--csv", type=Path, help="staple_survey_vertical.csv（物理量の回は fetch_physical.py の出力）")
     source.add_argument("--render-saved-json", type=Path, help="保存済み eps_generality.json だけから読みやすい表を再生成する（再計算なし）")
+    source.add_argument("--render-saved-toon", type=Path, help="正規TOON保存済み結果のメンバーから表を再生成する（再計算なし）")
+    ap.add_argument("--member", help="TOON保存済み結果のメンバーID")
     ap.add_argument("--profile", choices=sorted(PROFILES), default="staple")
     ap.add_argument("--outdir", type=Path, required=True)
     ap.add_argument("--repo", type=Path, default=Path.cwd())
@@ -712,12 +771,15 @@ def main(argv=None) -> int:
                         help=f"乱数の{what}を選ぶ範囲。MODE は inside（LO 以上 HI 以下）/ above（HI より大きい）/ below（LO より小さい）。"
                              "LO・HI は 2.22e-3 でも 2.22×10^-3 でも書ける。--random-" + ("eps" if name == "eps" else "scales") + " K と一緒に使う。省略は範囲なし（今までと同じ値）")
     args = ap.parse_args(argv)
-    if args.render_saved_json is not None:
+    if bool(args.member is not None) != bool(args.render_saved_toon is not None):
+        ap.error("--member は --render-saved-toon と一緒に指定する")
+    if args.render_saved_json is not None or args.render_saved_toon is not None:
         if (args.profile != "staple" or args.random_eps or args.random_scales or args.coef_seed is not None
                 or args.eps_range or args.scale_range):
             ap.error("保存済み結果の再生成では計算条件を指定しない")
         try:
-            result = json.loads(args.render_saved_json.read_bytes())
+            result = (saved_summary(args.render_saved_toon, args.member) if args.render_saved_toon is not None
+                      else json.loads(args.render_saved_json.read_bytes()))
             if type(result) is not dict or result.get("control", {}).get("pass") is not True or result.get("repeat_identical") is not True:
                 raise ValueError("対照（C4）と再実行一致が確認された保存済み結果が必要")
             dumps(result)  # Refuse non-finite values without changing numerical spelling in the stored JSON.

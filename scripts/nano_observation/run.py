@@ -6,7 +6,7 @@ Use a fresh checkout: existing sample directories are intentionally rejected.
 import json, os, pathlib, shutil, subprocess, sys, time
 root=pathlib.Path(__file__).resolve().parents[2]
 work=root/'build'/'experiment'
-tests=['tests/test_blueprobe_observations.py']  # the 49 tests of the six files recorded in docs/nano-observation-tests.json
+tests=['tests/test_blueprobe_observations.py']  # the 49 tests of the six files recorded in the historical native receipt in docs/nano-observation-tests.md
 work.mkdir(parents=True, exist_ok=True)
 if any(work.glob('[1-6]-*')):
     raise SystemExit('Existing samples found; use a fresh checkout to preserve them.')

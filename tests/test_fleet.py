@@ -310,3 +310,25 @@ def test_full_schedule_lanes_use_one_synchronized_checkout_and_dependency_resolu
     assert "require-synchronized-checkout: ${{ github.event_name == 'schedule' }}" in lint
     for kind in ("commit", "tree"):
         assert f"checkout-{kind}-sha: ${{{{ github.event_name == 'schedule' && needs.follow-main.outputs.result-{kind}-sha || '' }}}}" in lint
+
+
+def test_historical_nano_observation_receipt_is_frozen():
+    """Retain the exact historical native receipt; do not rerun the old measurement."""
+    import hashlib
+
+    assert not (ROOT / "docs/nano-observation-tests.json").exists()
+    doc = (ROOT / "docs/nano-observation-tests.md").read_text(encoding="utf-8")
+    marker = "## Historical native measurement receipt\n"
+    assert doc.count(marker) == 1
+    _, _, rest = doc.partition(marker)
+    _, opening, rest = rest.partition("\n~~~toon\n")
+    evidence, closing, _ = rest.partition("\n~~~\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == "6e640abf0139e21808786f18590e60cb08e80f91ecf453c55f48c288cd5e8d6c"
+    codec = load_cli_args().load_vendored("blueprobe_json_structure", ROOT / "vendor/ironlib/json_structure.py")
+    value = codec.parse_toon(evidence)
+    tokens = codec.parse_toon(evidence, preserve_numbers=True)
+    packed = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    assert hashlib.sha256(packed(value)).hexdigest() == "1ddf4a90ae9132720b01867e4035581cb08391b473fdeb9316ff77ae430978f3"
+    assert hashlib.sha256(packed(tokens)).hexdigest() == "9e5bedf2d138a1ce5c2d8c01d1eea00f342c06087d4c741d0b1f0ceed3ae515f"
+    assert codec.dump_toon(value) == evidence + "\n"

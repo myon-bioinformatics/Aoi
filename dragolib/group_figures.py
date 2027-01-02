@@ -22,6 +22,8 @@ __all__ = (
     "quotient_coset_curves",
     "weyl_holonomy_curves",
     "brillouin_zone_curves",
+    "polyhedron_wireframe_curves",
+    "crystal_field_level_curves",
     "render_group_svg",
 )
 
@@ -479,6 +481,187 @@ def brillouin_zone_curves(
         "schema": RENDER_CURVE_SCHEMA,
         "model": "brillouin_zone",
         "meta": {"lattice": lattice, "point_group": point_group, "vertex_count": len(corners)},
+        "curves": curves,
+    }
+
+
+def polyhedron_wireframe_curves(
+    solid: str = "octahedron",
+    *,
+    yaw_deg: float = 25.0,
+    pitch_deg: float = 20.0,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Build render.curve/1 orthogonal wireframe edges and axis spokes for Platonic solids."""
+    if not isinstance(solid, str) or solid not in ("tetrahedron", "octahedron", "cube", "icosahedron"):
+        raise ValueError(
+            f"solid must be one of tetrahedron, octahedron, cube, icosahedron; got {solid!r}"
+        )
+    yaw = math.radians(_finite(yaw_deg, "yaw_deg"))
+    pitch = math.radians(_finite(pitch_deg, "pitch_deg"))
+    prec = _int_min(precision, "precision", 0)
+
+    def normalize(xyz: tuple[float, float, float]) -> tuple[float, float, float]:
+        mag = math.sqrt(xyz[0] * xyz[0] + xyz[1] * xyz[1] + xyz[2] * xyz[2])
+        return (xyz[0] / mag, xyz[1] / mag, xyz[2] / mag)
+
+    if solid == "tetrahedron":
+        verts = [normalize(v) for v in ((1.0, 1.0, 1.0), (1.0, -1.0, -1.0), (-1.0, 1.0, -1.0), (-1.0, -1.0, 1.0))]
+        point_group = "T"
+        expected_edges = 6
+    elif solid == "octahedron":
+        verts = [
+            (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0), (0.0, -1.0, 0.0),
+            (0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
+        ]
+        point_group = "O"
+        expected_edges = 12
+    elif solid == "cube":
+        verts = [
+            normalize((sx, sy, sz))
+            for sx in (-1.0, 1.0)
+            for sy in (-1.0, 1.0)
+            for sz in (-1.0, 1.0)
+        ]
+        point_group = "O"
+        expected_edges = 12
+    else:
+        phi = (1.0 + math.sqrt(5.0)) * 0.5
+        raw_v = []
+        for s1 in (-1.0, 1.0):
+            for s2 in (-1.0, 1.0):
+                raw_v.append((0.0, s1, s2 * phi))
+                raw_v.append((s1, s2 * phi, 0.0))
+                raw_v.append((s2 * phi, 0.0, s1))
+        verts = [normalize(v) for v in raw_v]
+        point_group = "I"
+        expected_edges = 30
+
+    dists = [
+        math.dist(verts[i], verts[j])
+        for i in range(len(verts))
+        for j in range(i + 1, len(verts))
+    ]
+    min_dist = min(dists)
+    edges = [
+        (i, j)
+        for i in range(len(verts))
+        for j in range(i + 1, len(verts))
+        if math.dist(verts[i], verts[j]) <= min_dist * 1.05
+    ]
+    if len(edges) != expected_edges:
+        raise ValueError(f"unexpected edge count for {solid}: {len(edges)} != {expected_edges}")
+
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+
+    def proj(xyz: tuple[float, float, float]) -> list[float]:
+        x, y, z = xyz
+        x1 = cy * x + sy * z
+        z1 = -sy * x + cy * z
+        y2 = cp * y - sp * z1
+        return _pt(x1, y2, prec)
+
+    projected = [proj(v) for v in verts]
+    curves: list[dict[str, object]] = []
+    for idx, (i, j) in enumerate(edges):
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": f"edge_{idx}",
+                "kind": "polygon",
+                "closed": False,
+                "active": True,
+                "points": [projected[i], projected[j]],
+                "meta": {"u": i, "v": j},
+            }
+        )
+    origin = _pt(0.0, 0.0, prec)
+    for axis_name, axis_vec in (("x", (1.0, 0.0, 0.0)), ("y", (0.0, 1.0, 0.0)), ("z", (0.0, 0.0, 1.0))):
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": f"axis_{axis_name}",
+                "kind": "spoke",
+                "closed": False,
+                "active": True,
+                "points": [origin, proj(axis_vec)],
+                "meta": {"axis": axis_name},
+            }
+        )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "polyhedron_wireframe",
+        "meta": {
+            "solid": solid,
+            "point_group": point_group,
+            "vertex_count": len(verts),
+            "edge_count": len(edges),
+        },
+        "curves": curves,
+    }
+
+
+def crystal_field_level_curves(
+    levels: Sequence[dict[str, object]],
+    *,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Convert SSIS ``crystal_field_splitting`` levels into render.curve/1 energy-level bars."""
+    prec = _int_min(precision, "precision", 0)
+    if isinstance(levels, (str, bytes)) or not isinstance(levels, Sequence) or not levels:
+        raise ValueError("levels must be a non-empty sequence of level dicts")
+
+    parsed: list[tuple[str, int, float]] = []
+    max_deg = 1
+    for idx, item in enumerate(levels):
+        if not isinstance(item, dict):
+            raise ValueError(f"levels[{idx}] must be a dict")
+        label = item.get("label")
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"levels[{idx}]['label'] must be a non-empty string")
+        deg = _int_min(item.get("degeneracy"), f"levels[{idx}]['degeneracy']", 1)
+        energy = _finite(item.get("energy_ev"), f"levels[{idx}]['energy_ev']")
+        max_deg = max(max_deg, deg)
+        parsed.append((label, deg, energy))
+
+    slot_width = 0.55
+    gap = 0.2
+    half_span = 0.5 * (max_deg * slot_width + (max_deg - 1) * gap) + 0.35
+    curves: list[dict[str, object]] = [
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": "barycenter",
+            "kind": "ring",
+            "closed": False,
+            "active": True,
+            "points": [_pt(-half_span, 0.0, prec), _pt(half_span, 0.0, prec)],
+            "meta": {"energy_ev": 0.0},
+        }
+    ]
+    for label, deg, energy in parsed:
+        kind = "F" if energy < 0.0 else ("G" if energy > 0.0 else "component")
+        total_w = deg * slot_width + (deg - 1) * gap
+        start_x = -0.5 * total_w
+        for orb_idx in range(deg):
+            x0 = start_x + orb_idx * (slot_width + gap)
+            x1 = x0 + slot_width
+            curves.append(
+                {
+                    "schema": RENDER_CURVE_SCHEMA,
+                    "id": f"level_{label}_{orb_idx}",
+                    "kind": kind,
+                    "closed": False,
+                    "active": True,
+                    "points": [_pt(x0, energy, prec), _pt(x1, energy, prec)],
+                    "meta": {"label": label, "degeneracy": deg, "energy_ev": energy},
+                }
+            )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "crystal_field_levels",
+        "meta": {"level_count": len(parsed), "total_degeneracy": sum(d for _, d, _ in parsed)},
         "curves": curves,
     }
 

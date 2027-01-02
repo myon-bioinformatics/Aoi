@@ -101,6 +101,139 @@ class QueueTests(unittest.TestCase):
                     child.kill()
                     child.communicate()
 
+    def test_dependency_order_priority_fifo_and_retry(self):
+        q = self.queue
+        q.enqueue("prepare", {}, priority=-1)
+        q.enqueue("render", {}, priority=100, depends_on=["prepare"])
+        q.enqueue("publish", {}, priority=200, depends_on=["render", "prepare"])
+        q.enqueue("independent-first", {}, priority=5)
+        q.enqueue("independent-second", {}, priority=5)
+        self.assertEqual(q.dependencies("publish"), [
+            {"prerequisite_id": "prepare", "state": "pending"},
+            {"prerequisite_id": "render", "state": "pending"}])
+        first = q.claim("worker", limit=64)
+        self.assertEqual([r["task_id"] for r in first], [
+            "independent-first", "independent-second", "prepare"])
+        self.assertEqual(q.claim("other"), [])
+        prepared = first[-1]
+        q.finish("prepare", prepared["token"], state="failed", result={})
+        self.assertEqual(q.dependencies("render"), [
+            {"prerequisite_id": "prepare", "state": "failed"}])
+        self.assertEqual(q.claim("other"), [])
+        q.retry("prepare", expected_attempt=1)
+        retry = q.claim("other", lease_seconds=1)[0]
+        self.assertEqual(retry["task_id"], "prepare")
+        self.now += 1
+        q.recover_expired()
+        self.assertEqual(q.dependencies("render")[0]["state"], "interrupted")
+        self.assertEqual(q.claim("worker"), [])
+        q.retry("prepare", expected_attempt=2)
+        retry = q.claim("other")[0]
+        with self.assertRaises(LeaseError):
+            q.finish("prepare", prepared["token"], state="succeeded", result={})
+        q.finish("prepare", retry["token"], state="succeeded", result={"verified": True})
+        render = q.claim("worker", limit=64)
+        self.assertEqual([r["task_id"] for r in render], ["render"])
+        self.assertEqual(q.claim("worker", limit=64), [])
+        q.finish("render", render[0]["token"], state="succeeded", result={})
+        self.assertEqual([r["task_id"] for r in q.claim("worker")], ["publish"])
+
+    def test_dependency_validation_idempotence_and_cancel(self):
+        q = self.queue
+        q.enqueue("a", {})
+        q.enqueue("b", {})
+        for invalid in (["later"], ["c"], ["a", "a"], "a", { "a": 1 },
+                        [None], ["bad id"], [f"item-{i}" for i in range(65)]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                q.enqueue("c", {}, depends_on=invalid)
+            self.assertIsNone(q.status("c"))
+        self.assertTrue(q.enqueue("c", {}, depends_on=["b", "a"]))
+        self.assertFalse(q.enqueue("c", {}, depends_on=["a", "b"]))
+        with self.assertRaises(ValueError):
+            q.enqueue("c", {}, depends_on=["a"])
+        with self.assertRaises(ValueError):
+            q.enqueue("a", {}, depends_on=["c"])
+        self.assertIsNone(q.dependencies("unknown"))
+        self.assertEqual(q.dependencies("a"), [])
+        self.assertTrue(q.cancel("a"))
+        self.assertEqual(q.dependencies("c")[0]["state"], "cancelled")
+        b = q.claim("worker")[0]
+        q.finish("b", b["token"], state="succeeded", result={})
+        self.assertEqual(q.claim("worker"), [])
+        self.assertTrue(q.cancel("c"))
+        self.assertEqual(q.counts()["cancelled"], 2)
+
+    def test_dependency_workers_never_claim_waiting_or_duplicate_tasks(self):
+        q = self.queue
+        q.enqueue("prepare", {})
+        for i in range(24):
+            q.enqueue(f"step-{i}", {}, priority=100, depends_on=["prepare"])
+        ready = q.claim("leader")[0]
+        self.assertEqual(ready["task_id"], "prepare")
+        def parallel_claim():
+            gate = threading.Barrier(4)
+            def claim(i):
+                local = TaskQueue(self.path, clock=lambda: self.now)
+                gate.wait(timeout=10)
+                return local.claim(f"worker-{i}", limit=6)
+            with ThreadPoolExecutor(4) as pool:
+                return [r for batch in pool.map(claim, range(4)) for r in batch]
+        self.assertEqual(parallel_claim(), [])
+        q.finish("prepare", ready["token"], state="succeeded", result={})
+        rows = parallel_claim()
+        self.assertEqual({r["task_id"] for r in rows}, {f"step-{i}" for i in range(24)})
+        self.assertEqual(len(rows), 24)
+        self.assertEqual(len({r["token"] for r in rows}), 24)
+
+    def test_version_one_migration_retains_rows_and_live_lease(self):
+        # v1's task and attempt tables are unchanged; simulate its exact
+        # two-table database with populated old records and no prerequisites.
+        q = self.queue
+        q.enqueue("done", {"original": True})
+        q.enqueue("active", {})
+        q.enqueue("pending", {})
+        rows = q.claim("worker", limit=2)
+        q.finish("done", rows[0]["token"], state="succeeded", result={"verified": 3})
+        statuses = {name: q.status(name) for name in ("done", "active", "pending")}
+        histories = {name: q.history(name) for name in statuses}
+        with sqlite3.connect(self.path) as db:
+            db.execute("DROP TRIGGER enforce_task_prerequisites")
+            db.execute("DROP TABLE task_dependency")
+            db.execute("PRAGMA user_version=1")
+        with ThreadPoolExecutor(4) as pool:
+            reopened = list(pool.map(lambda _: TaskQueue(self.path, clock=lambda: self.now), range(4)))
+        for current in reopened:
+            self.assertEqual({name: current.status(name) for name in statuses}, statuses)
+            self.assertEqual({name: current.history(name) for name in statuses}, histories)
+            self.assertEqual(current.dependencies("pending"), [])
+        q = reopened[0]
+        q.enqueue("next", {}, priority=100, depends_on=["done", "active"])
+        # A stale v1 connection uses this legacy claim UPDATE without an
+        # eligibility predicate. The storage guard must fail closed.
+        with sqlite3.connect(self.path) as db, self.assertRaises(sqlite3.IntegrityError):
+            db.execute("UPDATE task SET state='leased',attempt=1,updated=1000 WHERE id='next'")
+        self.assertEqual(q.status("next")["state"], "pending")
+        self.assertEqual(q.status("next")["attempt"], 0)
+        self.assertEqual(q.history("next"), [])
+        claim = q.claim("worker")
+        self.assertEqual([r["task_id"] for r in claim], ["pending"])
+        q.finish("active", rows[1]["token"], state="succeeded", result={"old-token": "valid"})
+        self.assertEqual([r["task_id"] for r in q.claim("worker")], ["next"])
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 2)
+
+    def test_malformed_version_one_migration_fails_without_mutation(self):
+        path = Path(self.tmp.name) / "malformed.db"
+        with sqlite3.connect(path) as db:
+            db.execute("PRAGMA application_id=0x51554555")
+            db.execute("PRAGMA user_version=1")
+            db.execute("CREATE TABLE task(id TEXT)")
+        with self.assertRaises(ValueError):
+            TaskQueue(path)
+        with sqlite3.connect(path) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT name FROM sqlite_master").fetchall(), [("task",)])
+
     def test_invalid_inputs_and_foreign_database(self):
         q = self.queue
         for value in ({"a": float("nan")}, {"a": "x" * (1 << 20)}, []):

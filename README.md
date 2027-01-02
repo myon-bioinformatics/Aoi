@@ -93,6 +93,26 @@ for item in queue.claim("worker-1", lease_seconds=300):
     pass
 ```
 
+For dependent steps, enqueue the prerequisite first, then use
+`queue.enqueue("next-step", {"source": "validated-result"}, depends_on=["task-1"])`.
+Prerequisite IDs are immutable (up to 64 distinct existing IDs); self, unknown,
+and changed dependencies are rejected. This creation-order rule precludes
+cycles. Priority/FIFO applies only to pending tasks whose prerequisites have
+all succeeded. The claim transaction checks eligibility atomically; failure,
+interruption, cancellation, and leased prerequisites block subsequent claims.
+`queue.dependencies("next-step")` returns current prerequisite IDs and states,
+without payloads or tokens. Blocked tasks remain pending and may be cancelled
+explicitly; no failure propagation or automatic retry occurs. Retry of a
+prerequisite releases waiting tasks only after success. This is claim ordering,
+not serialization of independent workers or external execution.
+
+Version-1 local queue databases migrate transactionally to version 2 with
+their tasks, receipts and live leases unchanged and no initial prerequisites.
+Stop old workers before migration and use the updated provider; the version-1
+reader rejects newer schemas, and a database guard rejects stale workers
+that attempt to lease a blocked task. Keep the database private, including
+task identity names.
+
 Use a dedicated local SQLite file, not a shared network filesystem or public
 artifact. Each operation uses a short transaction and independent connection.
 A live lease token fences stale workers; renew explicitly before expiry.

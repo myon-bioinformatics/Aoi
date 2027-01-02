@@ -21,6 +21,7 @@ __all__ = (
     "nattrans_prism_curves",
     "quotient_coset_curves",
     "weyl_holonomy_curves",
+    "brillouin_zone_curves",
     "render_group_svg",
 )
 
@@ -407,6 +408,77 @@ def weyl_holonomy_curves(
     return {
         "schema": RENDER_CURVE_SCHEMA,
         "model": "weyl_holonomy",
+        "curves": curves,
+    }
+
+
+def brillouin_zone_curves(
+    lattice: str = "hexagonal",
+    *,
+    precision: int = 4,
+) -> dict[str, object]:
+    """Build render.curve/1 1st Brillouin zone, irreducible wedge, and symmetry spokes."""
+    if not isinstance(lattice, str) or lattice not in ("square", "hexagonal"):
+        raise ValueError(f"lattice must be 'square' or 'hexagonal', got {lattice!r}")
+    prec = _int_min(precision, "precision", 0)
+    origin = _pt(0.0, 0.0, prec)
+
+    if lattice == "square":
+        corners = [
+            _pt(math.pi, math.pi, prec),
+            _pt(-math.pi, math.pi, prec),
+            _pt(-math.pi, -math.pi, prec),
+            _pt(math.pi, -math.pi, prec),
+        ]
+        wedge = [origin, _pt(math.pi, 0.0, prec), _pt(math.pi, math.pi, prec), origin]
+        point_group = "D4"
+    else:
+        k_radius = 4.0 * math.pi / 3.0
+        corners = [
+            _pt(k_radius * math.cos(k * math.pi / 3.0), k_radius * math.sin(k * math.pi / 3.0), prec)
+            for k in range(6)
+        ]
+        m_pt = _pt(0.0, 2.0 * math.pi / math.sqrt(3.0), prec)
+        k_pt = _pt(k_radius, 0.0, prec)
+        wedge = [origin, m_pt, k_pt, origin]
+        point_group = "D6"
+
+    curves: list[dict[str, object]] = [
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": "bz_boundary",
+            "kind": "polygon",
+            "closed": True,
+            "active": True,
+            "points": list(corners) + [list(corners[0])],
+            "meta": {"lattice": lattice, "point_group": point_group},
+        },
+        {
+            "schema": RENDER_CURVE_SCHEMA,
+            "id": "irreducible_wedge",
+            "kind": "trajectory",
+            "closed": True,
+            "active": True,
+            "points": wedge,
+            "meta": {"path": "G-X-M-G" if lattice == "square" else "G-M-K-G"},
+        },
+    ]
+    for idx, corner in enumerate(corners):
+        curves.append(
+            {
+                "schema": RENDER_CURVE_SCHEMA,
+                "id": f"corner_spoke_{idx}",
+                "kind": "spoke",
+                "closed": False,
+                "active": True,
+                "points": [origin, corner],
+                "meta": {"index": idx},
+            }
+        )
+    return {
+        "schema": RENDER_CURVE_SCHEMA,
+        "model": "brillouin_zone",
+        "meta": {"lattice": lattice, "point_group": point_group, "vertex_count": len(corners)},
         "curves": curves,
     }
 

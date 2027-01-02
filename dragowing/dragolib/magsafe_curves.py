@@ -528,7 +528,7 @@ def magsafe_contour_rings(
 
     if alignment_bar:
         half_w = _round((outer_r - inner_r) * 0.5, precision)
-        y_top = -(inner_r + 3.0)
+        y_top = -(outer_r + 3.0)
         y_bottom = y_top - 10.0
         bar_pts = [
             _pt(-half_w, y_top, precision),

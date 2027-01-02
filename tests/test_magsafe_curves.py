@@ -135,6 +135,16 @@ def test_contour_rings_and_ripple_closure():
     assert ripple_off["active"] is False and ripple_off["points"] == []
 
 
+def test_alignment_bar_clears_outer_ring():
+    for outer_r, inner_r in ((27.5, 22.5), (30.0, 20.0)):
+        rings = magsafe_contour_rings(outer_radius_mm=outer_r, inner_radius_mm=inner_r)
+        bar = next(curve for curve in rings if curve["id"] == "alignment_bar")
+        ys = [point[1] for point in bar["points"]]
+        assert max(ys) == -(outer_r + 3.0)
+        assert min(ys) == -(outer_r + 13.0)
+        assert all(y < -outer_r for y in ys)
+
+
 def test_invalid_inputs_rejected():
     with pytest.raises(ValueError):
         magsafe_trajectory_curve([{"x_mm": math.nan, "y_mm": 0.0}])

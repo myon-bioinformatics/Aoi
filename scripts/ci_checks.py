@@ -47,12 +47,13 @@ def _restore_season_validation(markdown: str) -> bytes:
     marker = "## Historical 2022 validation receipt (native TOON)\n\n```toon\n"
     if markdown.count(marker) != 1:
         raise ValueError("expected one historical season validation TOON receipt")
-    _before, _marker, block = markdown.partition(marker)
-    if not block.endswith("\n```\n") or "\n```\n" in block[:-4]:
+    _before, _marker, rest = markdown.partition(marker)
+    block, closer, suffix = rest.partition("\n```\n")
+    if not closer or not suffix.startswith("\n## Historical pre-implementation plan\n"):
         raise ValueError("invalid historical TOON fence")
     codec = load_cli_args().load_vendored(
         "sakanalytics_validation_json", ROOT / "vendor/json_structure.py")
-    document = codec.parse_toon(block[:-4])
+    document = codec.parse_toon(block)
     value = codec.restore_typed_json(document)
     # Same formatter as Aoi scripts/season_verify_2022.py, preserving its SHA.
     text = json.dumps(value, ensure_ascii=False, indent=2) + "\n"

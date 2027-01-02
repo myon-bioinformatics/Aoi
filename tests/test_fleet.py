@@ -342,3 +342,43 @@ def test_historical_season_plan_is_retained():
     _, _, retained = rest.lstrip("\n").partition("\n\n")
     original = re.sub(r"(?m)^##(#+ )", r"\1", retained)
     assert hashlib.sha256(original.encode("utf-8")).hexdigest() == "af9daef6c6c0bfc371c2f9ac64d5793311847eebf2b705f5e84decedd17a839a"
+
+
+def test_historical_season_validation_receipt_restores_exact_computed_json(tmp_path):
+    import hashlib, shutil, sys
+    cli = load_cli_args()
+    run_command, Command = cli.run_command, cli.Command
+
+    root = Path(__file__).resolve().parents[1]
+    archived = root / "docs/season-simulator.md"
+    source = archived.read_text(encoding="utf-8")
+    output = tmp_path / "season-validation-2022.json"
+    script = root / "scripts/ci_checks.py"
+    result = run_command(Command([sys.executable, "-S", str(script), "restore-season-validation",
+                                  "--output", str(output)]), cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    raw = output.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == "231ab7a9649c0dc892a822baca7abeaffd011a91a655c6f0ad7f343ff44b71fb"
+    report = json.loads(raw)
+    assert report["games"] == 858
+    assert report["schedule_basis"] == "retrospective actual played schedule; not an archived as-of schedule"
+    assert not (root / "npb/season-validation-2022.json").exists()
+
+    # Exercise the actual CLI on an isolated copy, without importing scripts or
+    # changing the checked-in historical receipt.
+    checkout = tmp_path / "negative"
+    for rel in ("scripts/ci_checks.py", "sakalib/__init__.py", "vendor/cli_args.py",
+                "vendor/json_structure.py"):
+        target = checkout / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / rel, target)
+    shutil.copytree(root / "vendor/toon_format", checkout / "vendor/toon_format")
+    copied = checkout / "docs/season-simulator.md"
+    copied.parent.mkdir()
+    rejected = tmp_path / "rejected.json"
+    for bad in (source.replace("source_sha256:", "bad_sha256:", 1), source + source):
+        copied.write_text(bad, encoding="utf-8")
+        result = run_command(Command([sys.executable, "-S", str(checkout / "scripts/ci_checks.py"),
+                                      "restore-season-validation", "--output", str(rejected)]), cwd=tmp_path)
+        assert result.returncode != 0 and "ValueError" in result.stderr
+        assert not rejected.exists()

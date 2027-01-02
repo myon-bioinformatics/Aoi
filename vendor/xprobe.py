@@ -330,6 +330,7 @@ def relocation_factor_cases(factor_ids, *, seed=0, combination_count=32, max_ord
     statement about execution or mutation effectiveness.
     """
     from hashlib import sha256
+    from heapq import nsmallest
     from itertools import combinations
     from math import comb
 
@@ -356,7 +357,13 @@ def relocation_factor_cases(factor_ids, *, seed=0, combination_count=32, max_ord
     selected = []
     if combination_count:
         combos = (group for size in sizes for group in combinations(names, size))
-        selected = sorted(combos, key=order)[:combination_count]
+        # Sparse selection needs only the best requested ranks, not a full
+        # sorted catalog. For dense selection keep the faster full sort.
+        # Both paths use exactly the same stable key (including tie-breaks).
+        if combination_count <= combo_total // 8:
+            selected = nsmallest(combination_count, combos, key=order)
+        else:
+            selected = sorted(combos, key=order)[:combination_count]
     cases = [(name,) for name in names] + selected
     return {"schema": "xprobe-relocation-factors/1", "seed": seed,
             "max_order": max_order, "combination_count": combination_count,
@@ -568,14 +575,23 @@ def _relocation_probe(root, files, *, observe, max_bytes,
     if python_renames is not None:
         if not isinstance(python_renames, dict) or not python_renames:
             raise ValueError("python_renames must be a nonempty mapping")
-        for name, names in python_renames.items():
+        for name in python_renames:
             if name not in snapshots or not name.endswith(".py"):
                 raise ValueError("rename file must be a declared Python source")
+        # Unchanged files and completed renames form a monotone lower bound
+        # on candidate size. Do not retain more oversized results or process
+        # further files after that bound exceeds the declared aggregate limit.
+        # Unprocessed originals are deliberately excluded: later renames can
+        # shrink them enough to offset earlier growth.
+        remaining_mutated = max_bytes - sum(
+            len(data) for name, (data, _) in mutated.items() if name not in python_renames)
+        for name, names in python_renames.items():
             data, mode = snapshots[name]
             scope = (python_rename_scopes or {}).get(name)
             mutated[name] = (rename_python_names(data, names, max_bytes=max_bytes, scope=scope), mode)
-        if sum(len(data) for data, _ in mutated.values()) > max_bytes:
-            raise ValueError("mutated files exceed max_bytes")
+            remaining_mutated -= len(mutated[name][0])
+            if remaining_mutated < 0:
+                raise ValueError("mutated files exceed max_bytes")
 
     def stage(workspace, layout, contents):
         placements = {}

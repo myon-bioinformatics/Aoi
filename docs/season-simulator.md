@@ -117,7 +117,11 @@ Aggregates cut off at the point of low probability have selection bias, so aggre
 
 ## Verification
 
-The [2022 connection verification JSON](../npb/season-validation-2022.json) contains only computed aggregates.
+The [native 2022 connection verification receipt](#historical-2022-validation-receipt-native-toon) at the end of this document contains only computed aggregates. Restore its exact historical JSON bytes without re-running observations, from SakAnalytics’s root:
+
+```sh
+python -S scripts/ci_checks.py restore-season-validation --output /tmp/archived-season-validation-2022.json
+```
 To rerun with local permitted input, use the following at Aoi's root (moved to Aoi's `scripts/` because it is NPB 2022-specific).
 
 ```sh
@@ -156,6 +160,135 @@ number of identical trials; the output schema is unchanged. This is certainty
 only conditional on the recorded schedule and the supplied distributions.
 Any mixed distribution, however close to certainty, retains the ordinary
 seeded sampling path.
+
+## Historical 2022 validation receipt (native TOON)
+
+```toon
+schema: ironmate-typed-json/1
+value:
+  calendar_input_sha256: 98c3c1a51ac24a8f8bf432a59d2cbf7bee638406609fca310fc07d9e0426a41e
+  canonical_games_sha256: 777ed74ebbe4b95a289b79ce183c9c3aebd427ad21b7bed274ab083c4f5e10ff
+  games: 858
+  schedule_basis: retrospective actual played schedule; not an archived as-of schedule
+  rules:
+    CL:
+      members[6]: s,t,g,c,d,db
+      previous_order[6]: s,t,g,c,d,db
+      wins_before_h2h: true
+      cs_slots: 3
+      label: NPB-2022-CL
+      source: "https://npb.jp/games/2022/info_cscl.html"
+      league_pct_tiebreak: true
+    PL:
+      members[6]: b,m,e,h,f,l
+      previous_order[6]: b,m,e,h,f,l
+      wins_before_h2h: false
+      cs_slots: 3
+      label: NPB-2022-PL
+      source: "https://npb.jp/games/2022/info_cspl.html"
+      league_pct_tiebreak: true
+  checks[5]:
+    - date: 2022-09-24
+      snapshot_sha256: 2d4de394fdb381c9d214b18d035a9ea16375e3b3a6923ed844b510c86b9215e3
+      chunichi_cs_status: open
+      chunichi_remaining: 6
+      yakult_title_clinched: false
+      chunichi_cs_baseline_probability: 0.0015
+      chunichi_cs_mc95[2]: 0.0009092618255931228,0.002473584549971443
+      forecast_model: smoothed-WL-log5-pooled-draw-v1
+      trials: 10000
+      seed: 20221004
+      model_parameters:
+        prior_games: 20
+        draw_prior: 0.05
+      python: 3.12.14
+      solver: ortools-9.15.6755
+      yakult_guarantee_magic: 2
+    - date: 2022-09-25
+      snapshot_sha256: d0c8b6bf5dc71be9c4b913ef44d59ac7ea86d0775f068cced0499067b1c075a8
+      chunichi_cs_status: open
+      chunichi_remaining: 5
+      yakult_title_clinched: true
+      chunichi_cs_baseline_probability: 0.0024
+      chunichi_cs_mc95[2]: 0.0016133788093978356,0.0035687763690995114
+      forecast_model: smoothed-WL-log5-pooled-draw-v1
+      trials: 10000
+      seed: 20221004
+      model_parameters:
+        prior_games: 20
+        draw_prior: 0.05
+      python: 3.12.14
+      solver: ortools-9.15.6755
+      yakult_guarantee_magic: 0
+    - date: 2022-09-26
+      snapshot_sha256: a9ace3d2727ab8f3548fdc48037308c7450edbca12d6e919f46aa6bbf96f81b7
+      chunichi_cs_status: open
+      chunichi_remaining: 5
+      yakult_title_clinched: true
+      chunichi_cs_baseline_probability: 0.0023
+      chunichi_cs_mc95[2]: 0.001533154495882851,0.0034490774822886323
+      forecast_model: smoothed-WL-log5-pooled-draw-v1
+      trials: 10000
+      seed: 20221004
+      model_parameters:
+        prior_games: 20
+        draw_prior: 0.05
+      python: 3.12.14
+      solver: ortools-9.15.6755
+    - date: 2022-09-27
+      snapshot_sha256: 6568e5139b2d0b10dca2d7d89a77daaf00c9d767b3d2be15cfc7477639eabb07
+      chunichi_cs_status: eliminated
+      chunichi_remaining: 4
+      yakult_title_clinched: true
+      chunichi_cs_baseline_probability: 0
+      chunichi_cs_mc95[2]: 0,0.00038399837067659573
+      forecast_model: smoothed-WL-log5-pooled-draw-v1
+      trials: 10000
+      seed: 20221004
+      model_parameters:
+        prior_games: 20
+        draw_prior: 0.05
+      python: 3.12.14
+      solver: ortools-9.15.6755
+    - date: 2022-10-03
+      snapshot_sha256: 01bc0c625ce36d8e46b1e0155a9d559eac91a4ee8e36683386b074752a96f49b
+      chunichi_cs_status: eliminated
+      chunichi_remaining: 0
+      yakult_title_clinched: true
+      chunichi_cs_baseline_probability: 0
+      chunichi_cs_mc95[2]: 0,0.00038399837067659573
+      forecast_model: smoothed-WL-log5-pooled-draw-v1
+      trials: 10000
+      seed: 20221004
+      model_parameters:
+        prior_games: 20
+        draw_prior: 0.05
+      python: 3.12.14
+      solver: ortools-9.15.6755
+      final_orders_match_official: true
+  passed: true
+number_tokens[9]:
+  - path[4]: checks,0,model_parameters,prior_games
+    token: "20.0"
+  - path[4]: checks,1,model_parameters,prior_games
+    token: "20.0"
+  - path[4]: checks,2,model_parameters,prior_games
+    token: "20.0"
+  - path[3]: checks,3,chunichi_cs_baseline_probability
+    token: "0.0"
+  - path[4]: checks,3,chunichi_cs_mc95,0
+    token: "0.0"
+  - path[4]: checks,3,model_parameters,prior_games
+    token: "20.0"
+  - path[3]: checks,4,chunichi_cs_baseline_probability
+    token: "0.0"
+  - path[4]: checks,4,chunichi_cs_mc95,0
+    token: "0.0"
+  - path[4]: checks,4,model_parameters,prior_games
+    token: "20.0"
+lexical_sha256: bf11797d3147bfba2a4ef61fbd3bb8ac363bf00f516096d590903280efdae61e
+source_sha256: 231ab7a9649c0dc892a822baca7abeaffd011a91a655c6f0ad7f343ff44b71fb
+```
 
 ## Historical pre-implementation plan
 

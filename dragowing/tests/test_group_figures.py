@@ -10,7 +10,9 @@ from dragolib.group_figures import (
     RENDER_CURVE_SCHEMA,
     brillouin_zone_curves,
     complex_orbit_curves,
+    crystal_field_level_curves,
     nattrans_prism_curves,
+    polyhedron_wireframe_curves,
     quotient_coset_curves,
     render_group_svg,
     roots_of_unity_curves,
@@ -131,6 +133,38 @@ class GroupFiguresTests(unittest.TestCase):
                 self.assertEqual(svg.count("<polyline"), 2 + vcount)
                 self.assertEqual(svg.count('fill="none"'), 2 + vcount)
 
+    def test_polyhedron_wireframe_curves_and_svg_hygiene(self) -> None:
+        for solid, pg, v_n, e_n in (
+            ("tetrahedron", "T", 4, 6),
+            ("octahedron", "O", 6, 12),
+            ("cube", "O", 8, 12),
+            ("icosahedron", "I", 12, 30),
+        ):
+            with self.subTest(solid=solid):
+                bundle = polyhedron_wireframe_curves(solid)
+                self.assertEqual(bundle["schema"], RENDER_CURVE_SCHEMA)
+                self.assertEqual(
+                    bundle["meta"],
+                    {"solid": solid, "point_group": pg, "vertex_count": v_n, "edge_count": e_n},
+                )
+                svg = render_group_svg(bundle, title=f"{solid} wireframe")
+                self.assertIn('role="img"', svg)
+                self.assertEqual(svg.count("<polyline"), e_n + 3)
+                self.assertEqual(svg.count('fill="none"'), e_n + 3)
+
+    def test_crystal_field_level_curves_and_svg_hygiene(self) -> None:
+        levels = [
+            {"label": "t2g", "degeneracy": 3, "energy_ev": -0.4},
+            {"label": "eg", "degeneracy": 2, "energy_ev": 0.6},
+        ]
+        bundle = crystal_field_level_curves(levels)
+        self.assertEqual(bundle["schema"], RENDER_CURVE_SCHEMA)
+        self.assertEqual(bundle["meta"], {"level_count": 2, "total_degeneracy": 5})
+        svg = render_group_svg(bundle, title="Oh d-orbital splitting")
+        self.assertIn('role="img"', svg)
+        self.assertEqual(svg.count("<polyline"), 6)
+        self.assertEqual(svg.count('fill="none"'), 6)
+
     def test_invalid_inputs_rejected(self) -> None:
         with self.assertRaises(ValueError):
             roots_of_unity_curves([(1.0, math.nan)])
@@ -146,6 +180,12 @@ class GroupFiguresTests(unittest.TestCase):
             weyl_holonomy_curves([{"gate": "init", "psi": [[math.inf, 0.0]]}])
         with self.assertRaises(ValueError):
             brillouin_zone_curves("cubic")
+        with self.assertRaises(ValueError):
+            polyhedron_wireframe_curves("dodecahedron")
+        with self.assertRaises(ValueError):
+            crystal_field_level_curves([])
+        with self.assertRaises(ValueError):
+            crystal_field_level_curves([{"label": "t2g", "degeneracy": 0, "energy_ev": -0.4}])
         with self.assertRaises(ValueError):
             render_group_svg({"schema": "wrong/1", "curves": []})
         with self.assertRaises(ValueError):

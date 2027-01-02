@@ -7,7 +7,7 @@ import unittest
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from dragowing import (bar_figure, svg_data_uri, figure_css_once, figure_illumination, spatial_figure, figure_themed_svg, figure_fence_html, figure_fence_spec, figure_fence_text,
+from dragowing import (bar_figure, svg_data_uri, figure_css_once, figure_illumination, spatial_figure, figure_themed_svg, static_svg, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, pie_figure, series_figure,
                        stacked_bar_figure, _mix, _rgba)
@@ -1225,7 +1225,7 @@ class IlluminationTest(unittest.TestCase):
                                      {k: now.get(k) for k in ("x", "y", "values", "labels")})
                 drawn = figure_svg(lit).decode("utf-8")
                 ET.fromstring(drawn)
-                self.assertIn('<filter id="glow-3"', drawn)
+                self.assertIn('<filter id="glow-3-', drawn)
                 self.assertNotIn("@keyframes", drawn)
 
     def test_colours_take_turns_and_one_colour_stays_one(self):
@@ -1357,3 +1357,48 @@ class AxisContractTests(unittest.TestCase):
         spec = multi_series_figure([dict(x=[2, 1], y=[4, 2]), dict(x=[1, 3], y=[3, 1])],
                                    axes=self.axes)
         self.assertEqual(spec["layout"]["xaxis"]["categoryarray"], [2, 1, 3])
+
+class IlluminateSvgTest(unittest.TestCase):
+    """💡 The same rule on any finished SVG, however it was drawn."""
+
+    SVG = ('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20">'
+           '<mask id="m"><rect width="40" height="20" fill="white"/></mask>'
+           '<rect width="40" height="20" fill="#ffffff"/>'
+           '<line x1="1" y1="5" x2="39" y2="5" stroke="#287bdb"/>'
+           '<circle cx="9" cy="9" r="3" style="fill:light-dark(#101010,#287bdb); stroke: currentColor"/>'
+           '<path d="M0 0h4v4z" fill="rgba(217,79,61,0.2)"/><text x="2" y="18">#287bdb のまま</text></svg>\n')
+
+    def lit(self, **options):
+        return static_svg().illuminate_svg(self.SVG, **options)
+
+    def test_tags_change_and_words_and_geometry_do_not(self):
+        drawn = self.lit()
+        root = ET.fromstring(drawn.split("\n", 1)[1])
+        self.assertEqual(root.get("fill"), "#f4f7ff")   # what named no fill
+        self.assertIn(">#287bdb のまま</text>", drawn)
+        self.assertIn('<mask id="m"><rect width="40" height="20" fill="white"/></mask>', drawn)
+        self.assertEqual(drawn.count('fill="#0b1030"'), 2)   # the night paper and the old white paper
+        self.assertIn('stroke="#3392ff"', drawn)
+        self.assertIn('style="fill:#3392ff; stroke: #f4f7ff"', drawn)
+        self.assertRegex(drawn, r'fill="rgba\(255,\d+,\d+,0\.2\)"')
+        self.assertIn('filterUnits="userSpaceOnUse"', drawn)   # a flat line has no box of its own to blur in
+        for part in ('x1="1" y1="5" x2="39" y2="5"', 'd="M0 0h4v4z"'):
+            self.assertIn(part, drawn)
+
+    def test_palette_cycle_and_refusals(self):
+        drawn = self.lit(colors=["#ff9d2e"], glow=0, cycle_s=6, id_prefix="face")
+        self.assertNotIn("<filter", drawn)
+        self.assertIn("face-hue-turn 6s", drawn)
+        self.assertNotIn('stroke="#287bdb"', drawn)
+        for bad in ("<p>no</p>", "<svg/>", "<svg><g/></svg>"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                static_svg().illuminate_svg(bad)
+        with self.assertRaises(ValueError):
+            self.lit(colors=["red"])
+
+    def test_a_themed_drawing_is_lit_too(self):
+        themed = figure_themed_svg(series_figure([1, 2], [2, 1]), label="図")
+        drawn = static_svg().illuminate_svg(themed)
+        self.assertNotIn("light-dark(", drawn)
+        self.assertNotIn('="currentColor"', drawn)
+

@@ -286,8 +286,11 @@ def test_historical_polars_environment_receipt_is_frozen():
     import hashlib
 
     assert not (ROOT / "docs/polars-min-ci-environment.json").exists()
-    doc = (ROOT / "docs/polars-min-ci-environment.md").read_text(encoding="utf-8")
-    marker = "## Historical measurement receipt\n"
+    assert not (ROOT / "docs/polars-min-ci-environment.md").exists()
+    doc = (ROOT / "docs/ci-environments.md").read_text(encoding="utf-8")
+    assert "## Smaller dependencies for the existing Polars comparison job\n" in doc
+    assert "[smaller locked environment](docs/ci-environments.md#smaller-dependencies-for-the-existing-polars-comparison-job)" in (ROOT / "README.md").read_text(encoding="utf-8")
+    marker = "### Polars historical measurement receipt\n"
     assert doc.count(marker) == 1
     _, _, rest = doc.partition(marker)
     _, opening, rest = rest.partition("\n~~~toon\n")
@@ -303,10 +306,13 @@ def test_historical_nano_localci_receipt_is_frozen():
     import hashlib
 
     assert not (ROOT / "docs/nano-localci-measurement.json").exists()
-    doc = (ROOT / "docs/nano-localci-tests.md").read_text(encoding="utf-8")
-    marker = "## Historical measurement receipt\n"
+    assert not (ROOT / "docs/nano-localci-tests.md").exists()
+    doc = (ROOT / "docs/ci-environments.md").read_text(encoding="utf-8")
+    assert "## Optional locked localci self-test environment\n" in doc
+    assert "[optional locked pytest-only environment](docs/ci-environments.md#optional-locked-localci-self-test-environment)" in (ROOT / "README.md").read_text(encoding="utf-8")
+    marker = "### Localci historical measurement receipt\n"
     assert doc.count(marker) == 1
-    assert "[historical measurement receipt](#historical-measurement-receipt)" in doc
+    assert "[historical measurement receipt](#localci-historical-measurement-receipt)" in doc
     _, _, rest = doc.partition(marker)
     _, opening, rest = rest.partition("\n~~~toon\n")
     evidence, closing, _ = rest.partition("\n~~~\n")

@@ -1,6 +1,6 @@
 """SHA 解決、uses: のピン、シャード、seed 付き入力の差し替え。ネットワークはモックする。
 
-末尾は任意の self-test 環境（tools/localci-env, docs/nano-localci-tests.md）が Aoi の研究用依存から独立していることの確認。
+末尾は任意の self-test 環境（tools/localci-env, docs/ci-environments.md）が Aoi の研究用依存から独立していることの確認。
 """
 
 import hashlib, io, json, os, random, subprocess, sys, tarfile, tomllib, urllib.error, zipfile

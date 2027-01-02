@@ -226,6 +226,9 @@ assert.deepEqual(row.runtime_evidence.stages.map(s=>[s.stage,s.status]),[
  ["first_inference","ok"],["selective_release","ok"]]);
 assert.ok(row.runtime_evidence.stages.every(s=>s.error===null));
 assert.equal(row.first_inference_output_chars,2);
+assert.match(row.runtime_evidence.recorded_at,/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$/);
+assert.ok(row.runtime_evidence.finished_at>=row.runtime_evidence.recorded_at);
+assert.ok(row.runtime_evidence.time_zone===null||typeof row.runtime_evidence.time_zone==="string");
 assert.equal(row.runtime_evidence.lite_specified,false);
 assert.equal(row.runtime_evidence.nli_combined,true);
 assert.equal(row.runtime_evidence.page_resource_is_execution_evidence,false);
@@ -244,6 +247,8 @@ assert.equal(blocked.status,"blocked");
 assert.deepEqual(events,[["fp32","original"],["context",2048]]);
 assert.equal(blocked.runtime_evidence.phase,"memory_guard");
 assert.equal(blocked.runtime_evidence.last_warm_status,null);
+assert.match(blocked.runtime_evidence.recorded_at,/^[0-9]{4}-/);
+assert.ok(blocked.runtime_evidence.finished_at>=blocked.runtime_evidence.recorded_at);
 assert.equal(blocked.runtime_evidence.lite_specified,true);
 assert.deepEqual(blocked.runtime_evidence.stages,
  [{stage:"memory_guard",status:"blocked",error:"actual browser guard did not admit full model"}]);

@@ -163,11 +163,14 @@ Aoi の `inference_ram_budget()` は TalkCompress の推定トークン（o200k 
   GGUF 読み込み。内部の切り分けは PSWB の `last_warm_status` 原文）→ `judge_warm` → `judge_score` →
   `first_inference`（初回推論、出力文字数のみ）→ `selective_release` の各段階で
   `ok`/`failed`/`blocked` と原文エラーを残す。最後に到達した `phase` だけでは失敗段階が分からないため。
+- `recorded_at` / `finished_at`（ISO 8601 UTC、blocked 時も記録）と `time_zone`:
+  手記録の機種・iOS/Safari 版メモを対象の実行へ対応付けるための壁時計記録。
+  取得に失敗しても実行自体は止めず null を残す。
 - `page_wasm_resources[].variant`: ページから観測できた取得を `compat`/`normal`/`unknown` に分類。
   `page_resource_is_execution_evidence: false` のとおり、取得観測は実行成功の証拠ではなく、
   Worker 内で未観測でも「未取得」とは判定しない。
 
 未検証: 実 Safari/WebKit・iPhone 実機での compat WASM 起動可否とメモリ上限での失敗段階。
 Chromium 計測とモック回帰は Safari 動作証拠ではない。実機で同じ条件を回し、
-機種・iOS/Safari 版・通常/lite・NLI 併用と `stages` の原文エラーを #740 に記録して初めて
+機種・iOS/Safari 版（日時は `recorded_at` が自動記録）・通常/lite・NLI 併用と `stages` の原文エラーを #740 に記録して初めて
 修正要否（PSWB 正本か上流か）を判断できる。

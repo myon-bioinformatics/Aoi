@@ -99,7 +99,13 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
     // they never estimate RAM or admit a model (the PSWB guard alone decides that).
     const nav=globalThis.navigator??{};
     const uaData=nav.userAgentData??null;
+    // Wall-clock stamps let a hand-recorded device/iOS note be matched to the
+    // exact run; recording them must never break the run itself.
+    const stamp=()=>{try{return new Date().toISOString()}catch{return null}};
+    let timeZone=null;
+    try{timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone??null}catch{timeZone=null}
     const evidence=generate?out.runtime_evidence={
+        recorded_at:stamp(),finished_at:null,time_zone:timeZone,
         cross_origin_isolated:typeof globalThis.crossOriginIsolated==="boolean"?globalThis.crossOriginIsolated:null,
         jspi_api:typeof globalThis.WebAssembly?.Suspending==="function"&&typeof globalThis.WebAssembly?.promising==="function",
         webgpu_api:!!nav.gpu,
@@ -140,6 +146,7 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         out.error=evidenceOnly?'actual browser guard admitted no model'
             :'actual browser guard did not admit full model';
         evidence.stages.push({stage:"memory_guard",status:"blocked",error:out.error});
+        evidence.finished_at=stamp();
         return out;
     }
     if(evidence)evidence.stages.push({stage:"memory_guard",status:"ok",error:null});
@@ -216,6 +223,7 @@ export async function comparePrecision(condition, cases, {makeJudge=createNliJud
         out.nli_worker_stops=typeof originalWorker==="function"?nliStops:null;
         if(typeof originalWorker==="function")globalThis.Worker=originalWorker;
         if(evidence){
+            evidence.finished_at=stamp();
             const entries=globalThis.performance?.getEntriesByType?.("resource")??[];
             evidence.page_wasm_resources=entries.flatMap(entry=>{
                 if(!/\/(?:@wllama\/wllama(?:-compat)?@[^/]+\/.*\/)?wllama\.wasm(?:[?#]|$)/.test(entry.name))return [];

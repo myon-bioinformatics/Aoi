@@ -2323,12 +2323,11 @@ def test_fourth_round_registration_names_the_range_the_seed_and_the_counts():
 
 @pytest.mark.parametrize("mode", region_gen.MODES)
 def test_fourth_round_results_record_the_registered_values_and_range_and_match_the_readme(mode):
-    import json
     R = DIR / "results-region"
     text = (R / "README.md").read_text(encoding="utf-8")
     rnd_total = rnd_bad = 0
     for k in ("staple", "monthly", "daily"):
-        j = json.loads((R / mode / k / "eps_generality.json").read_text(encoding="utf-8"))
+        j = region_gen.saved_summary(DIR / "saved-summaries.toon", f"results-region/{mode}/{k}")
         rc = j["random_coefficients"]
         assert rc["seed"] == 20261026 and [d["value"] for d in rc["eps"]] == REGISTERED_4[mode] and rc["scales"] == []
         assert rc["regions"] == {"eps": {"mode": mode, "lo": REGION_LO, "hi": REGION_HI}}
@@ -2420,7 +2419,7 @@ NAMES = (("staple", "主食価格の月次"), ("monthly", "物理量の月次"),
 
 
 def result(k):
-    return json.loads((RES / k / "eps_generality.json").read_text(encoding="utf-8"))
+    return scaleband_gen.saved_summary(DIR / "saved-summaries.toon", f"results-scale-band/{k}")
 
 
 def grid_of(k):

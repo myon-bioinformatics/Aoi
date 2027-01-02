@@ -2,7 +2,7 @@
 
 事前登録は [../README.md](../README.md) の「倍率を帯から選ぶ確認（第 5 回）: 事前登録」（コミット d8e4466。ソースは `eps_generality.py` の `--scale-range`、変更なし）。範囲は inside 1×10^-7〜1×10^-4、個数 10、種 `20261027`、走らせる前に書いた予想 (a)〜(d) のとおりで、**結果を見て変えていません。** 実行はコミット d8e4466 の作業ツリー（変更なし）で、3 つの入力は第 1〜3 回と同じ（主食価格の月次 `staple_survey_vertical.csv`、物理量の月次・日次。物理量の SHA-256 は [../results-physical/physical_manifest.json](../results-physical/physical_manifest.json) と一致）。倍率の値と帯は暫定で、結論には使いません。
 
-`staple/`・`monthly/`・`daily/` に `eps_generality.json` があり、同じ内容の `eps_generality.md` は保存済み JSON から再生成できます（単位ごとの行は置いていません。種と範囲が結果に書いてあるので、下の「再現」で作り直せます）。倍率は報告だけで基準はありません。
+結果は [正規TOONの3メンバー](../saved-summaries.toon#L8719-L9571)（`results-scale-band/<staple|monthly|daily>`）にあり、同じ内容の `eps_generality.md` はそのメンバーから再生成できます（単位ごとの行は置いていません。種と範囲が結果に書いてあるので、下の「再現」で作り直せます）。倍率は報告だけで基準はありません。
 
 ## 要点
 
@@ -81,4 +81,4 @@ uv run --locked python research/eps_generality.py --csv <入力> [--profile phys
     --random-scales 10 --scale-range inside 1e-7 1e-4 --coef-seed 20261027
 ```
 
-主食価格は `research/staple-price-survey/staple_survey_vertical.csv`、物理量は `fetch_physical.py` の出力（[../results-physical/physical_manifest.json](../results-physical/physical_manifest.json) の SHA-256 と一致するもの）。数十秒〜2 分。表の数と本文の数は `eps_generality.json` と事後の格子の JSON の数と同じで、[tests/test_epsilon_generality.py](../../../tests/test_epsilon_generality.py) が確かめています。
+主食価格は `research/staple-price-survey/staple_survey_vertical.csv`、物理量は `fetch_physical.py` の出力（[../results-physical/physical_manifest.json](../results-physical/physical_manifest.json) の SHA-256 と一致するもの）。数十秒〜2 分。表の数と本文の数は正規TOONメンバーから復元した数と事後の格子の JSON の数と同じで、[tests/test_epsilon_generality.py](../../../tests/test_epsilon_generality.py) が確かめています。

@@ -403,12 +403,12 @@ uv run --locked python research/eps_generality.py --csv <入力> [--profile ...]
 
 ## 保存済み結果の表を読む（再計算不要）
 
-18 件の `eps_generality.json` を正規の観測として保持し、重複する Markdown 表は既存の `render()` で再生成する。この表の取り除きは観測・事前登録・判定・数値の変更ではない。全18件の原本と生成表の SHA-256 は [derived-reports.toon](derived-reports.toon) に記録した。過去の Markdown 表は [固定された履歴](https://github.com/myon-bioinformatics/Aoi/tree/272decf3f7d5604fc837423653681343ad6d5343/research/epsilon-generality) で閲覧できる。
+18 件の保存済み観測は [正規TOON原本](saved-summaries.toon) のメンバーとして保持し、元の JSON バイト列と生成表の SHA-256 を各レコードに記録した。個別の重複 JSON と SHA 一覧は置かない。これは観測・事前登録・判定・数値の変更ではない。過去の原本と Markdown 表は [固定された履歴](https://github.com/myon-bioinformatics/Aoi/tree/272decf3f7d5604fc837423653681343ad6d5343/research/epsilon-generality) で確認できる。
 
 リポジトリ直下で、データやモデルを再取得せずに、例えば次のように出力先を指定する。
 
 ```sh
-python research/eps_generality.py --render-saved-json research/epsilon-generality/results/eps_generality.json --outdir /tmp/eps-report
+python research/eps_generality.py --render-saved-toon research/epsilon-generality/saved-summaries.toon --member results --outdir /tmp/eps-report
 ```
 
-出力は `/tmp/eps-report/eps_generality.md` のみである。保存済み JSON と計算条件は変更しない。
+出力は `/tmp/eps-report/eps_generality.md` のみである。指定したTOONメンバーから原本値を復元し、保存済み原本と計算条件は変更しない。

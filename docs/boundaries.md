@@ -10,8 +10,8 @@
 
 ## Seams
 
-- QueRyu → BlueProbe: the supplier contract ([snapshot.md](contract/v1/snapshot.md)). QueRyu is one supplier
-- BlueProbe → QueRyu / SakAnalytics: the report contract ([report.md](contract/v1/report.md))
+- QueRyu → BlueProbe: the supplier contract ([snapshot contract](contract/v1/README.md#suppliers-and-snapshot-records-v1)). QueRyu is one supplier
+- BlueProbe → QueRyu / SakAnalytics: the report contract ([report contract](contract/v1/README.md#report-v1))
 - web-ui → BlueProbe: HTML emitted by web-ui has the contract/v1 structure, so to BlueProbe it is "one of the things to read"
 
 ## What we'd like to move to BlueProbe (proposal)
@@ -28,7 +28,7 @@ What stays in web-ui: serving (generating Gradio/HTML), CSS/themes, the HTML str
 
 The "fetching and looking" side (supplying saved bodies, and generating and checking MAKIMONO's snapshot evidence = `html-snapshot/1`)
 may be more naturally owned by QueRyu than BlueProbe, since QueRyu already has fetching, provenance, and `Cache.snapshot()`.
-In that case BlueProbe narrows to "reading and reporting observations" and holds only the supplier contract (`docs/contract/v1/snapshot.md`).
+In that case BlueProbe narrows to "reading and reporting observations" and holds only the supplier contract ([snapshot contract](contract/v1/README.md#suppliers-and-snapshot-records-v1)).
 Where to put it is undecided (open question).
 
 ## BrowserTestKit: real execution and static observation

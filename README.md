@@ -133,7 +133,7 @@ Only the public entry `sakanalytics.py` (and `conftest.py`) sits at the top; gen
 |---|---|
 | `sakanalytics.py`, `sakalib/metrics.py` | Public entry and canonical generic implementation, standard library only (see above). Includes 📈 `scale`, boundary and descriptive statistics |
 | `sakalib/team_season.py` | CLI. Team × season metrics (main columns listed at the top) |
-| `sakalib/season_simulator.py`, `sakalib/season_exact.py` | Outlook for remaining games (standard library) and optional OR-Tools clinch determination ([docs/season-simulator.md](docs/season-simulator.md), [docs/season-simulator-plan.md](docs/season-simulator-plan.md)); sample JSON and optional `season-requirements.txt` remain in `npb/` |
+| `sakalib/season_simulator.py`, `sakalib/season_exact.py` | Outlook for remaining games (standard library) and optional OR-Tools clinch determination ([docs/season-simulator.md](docs/season-simulator.md), [historical pre-implementation plan](docs/season-simulator.md#historical-pre-implementation-plan)); sample TOON and optional `season-requirements.txt` remain in `npb/` |
 | `sakalib/annual_audit.py` | Auditing annual team tables (integer fields and published digits) |
 | `sakalib/synthetic_league.py`, `sakalib/league_laboratory.py` | Synthetic leagues with annual stats fixed first, and experiments on them |
 | `sakalib/neighbors.py` | Descriptive neighbors that don't use results |

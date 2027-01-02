@@ -327,3 +327,18 @@ def test_scheduled_suite_checks_the_published_commit_and_tree():
     assert "require-synchronized-checkout: ${{ github.event_name == 'schedule' }}" in lint
     for kind in ("commit", "tree"):
         assert f"checkout-{kind}-sha: ${{{{ github.event_name == 'schedule' && needs.follow-main.outputs.result-{kind}-sha || '' }}}}" in lint
+
+
+def test_historical_season_plan_is_retained():
+    """Keep the historical text and all links, without a second Markdown file."""
+    import hashlib, re
+
+    assert not (ROOT / "docs/season-simulator-plan.md").exists()
+    doc = (ROOT / "docs/season-simulator.md").read_text(encoding="utf-8")
+    marker = '## Historical pre-implementation plan\n'
+    assert doc.count(marker) == 1
+    _, _, rest = doc.partition(marker)
+    assert "662358c086e0c185fc6173ea17a6f698acbc371c/docs/season-simulator-plan.md" in rest
+    _, _, retained = rest.lstrip("\n").partition("\n\n")
+    original = re.sub(r"(?m)^##(#+ )", r"\1", retained)
+    assert hashlib.sha256(original.encode("utf-8")).hexdigest() == "af9daef6c6c0bfc371c2f9ac64d5793311847eebf2b705f5e84decedd17a839a"

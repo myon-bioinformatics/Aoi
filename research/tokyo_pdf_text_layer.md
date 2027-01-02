@@ -2990,3 +2990,26 @@ structure[14]{id,source_sha256,pdf_bytes,pages,characters,spans,drawings,images,
   welfare-kaigo-a3,db05d41bc256a9ad4fa9d2e87ac2d107cfa5f874ad30e3f11ab3807dbdc979cd,5646379,1,27,6,2925,4,0,22449522,1322244,true
   welfare-ninko,fcf7ca63651114846e0150f5a88be9a900a1c1d1f8f57aa5a28ad5331cb5b42f,98552,1,485,109,105,0,0,836288,37555,true
 ```
+
+
+## 2027-01-02 13:15 JST 巡回 — 板橋区 あいキッズ（申立・勤務・求職・産休育休）
+
+既登録488原本のID・公式URL・SHA-256と照合し、同じ板橋区公式「あいキッズきらきらタイム利用申請」（更新表示2026-11-02）の添付書類から、新規5原本を参照登録する。手書き用申立書、直近4週間の勤務表、求職活動申告書、産休・育休用確認書（一斉受付から三次受付）、産休・育休用申立書（随時受付）の別様式である。HTTP Last-Modifiedは一斉確認書2026-10-09、勤務表2026-10-15、他3原本2026-10-14。案内更新・配信日は制度の施行日ではない。全8頁を目視し、申立書の記入例第2頁と勤務表の記入例第2・3頁を除く未記入各第1頁の計5頁のみを測定した。随時受付の申立書は同一頁に未記入様式が2面あるため頁数1として扱う。
+
+抽出文字5,166・625 span、描画1,579項目、画像ブロック0件（抽出構造から除外）、TOON 3,036,089B→CCZ 213,012B。ページ番号・寸法・rawdict type=0のブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列、SHA-256が完全一致した。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF・画像の復元、提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の応募者・児童・家族・就労情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T13:12:49+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kyoikuiinkai/houkago/aikids/1036388.html"
+source_title: 板橋区 あいキッズきらきらタイム利用申請
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-aikids-statement,板橋区 あいキッズ申立書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/mousitate_2026.pdf",4c49f4ede02ab71b439e410fb0f366bcc800f8553bac8d4a382e67c010b884b0,261343,1,1311,230,718,0,0,856884,57270,true,"reference-only; measured blank p1; printed sample p2 excluded; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-four-week-work-schedule,板橋区 あいキッズ直近4週間の勤務表,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/tyokin_2026.pdf",674d293591e05f218168184ccd7a12e1f074e53c1c6b39b92a0f05f284613775,400402,1,516,154,424,0,0,458195,27476,true,"reference-only; measured blank p1; printed samples pp2-3 excluded; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-job-search-declaration,板橋区 あいキッズ求職活動申告書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/kyusyoku_2026.pdf",8b1bf976e3a727a4df623f0ac1e4902ddd6df8e31a1621fcf1607a4ed8afd81f,210113,1,845,49,94,0,0,695595,49863,true,"reference-only; measured blank declaration p1; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-parental-leave-initial-confirmation,板橋区 あいキッズ産休・育休用確認書（一斉受付から三次受付）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/sanikukyu_1009.pdf",1a7ec7f93f077e26e653eebd15a2bd598b813f5e17e106134c79b41e64266263,227618,1,1361,113,196,0,0,629438,46245,true,"reference-only; measured blank confirmation p1; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+  itabashi-aikids-parental-leave-rolling-statement,板橋区 あいキッズ産休・育休用申立書（随時受付）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/036/388/sankyu_zuiji_2026.pdf",7da28594c9790f795a44507cc8d7afa2e8496847e1ba24b2c3795e971f33704f,201364,1,1133,79,147,0,0,395977,32158,true,"reference-only; measured blank p1 with two repeated blank form panels; no actual applicant, child or household values acquired; no full text or geometry distributed; original untouched"
+```

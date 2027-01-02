@@ -112,7 +112,7 @@ Permissions are contents:read, with a 15-minute timeout. Markdown goes to the Jo
 No pipes that swallow failures are used; exceptions exit nonzero.
 Regression tests and JUnit are automatically included in the existing `ci.yml` and use the shared JUnit collection path.
 
-For measured results see the [first CPU measurement](evidence/three-way-survey/report.md).
+For measured results see the [first CPU measurement](evidence/three-way-survey/report.md) and its [frozen typed summary](evidence/survey-summaries.toon) (`three-way-survey`).
 
 ## First reading
 
@@ -164,7 +164,7 @@ and must not be reused as an independent holdout for evaluating later tuning.
 ### Measurements vs failures
 
 The [additional measurement report](evidence/survey-holdout/report.md) and
-[summary and hashes for all cases](evidence/survey-holdout/summary.json) are saved.
+[summary and hashes for all cases](evidence/survey-summaries.toon) (`survey-holdout`) are saved.
 The 18 cases changing only the shape had 100% IoU. On the other hand, fixing the Dense Object shape and
 changing the signal distribution gave mean IoU of 98.44% for phase mixing, 9.11% for low contrast,
 66.63% for 0/255 outlier injection and 27.62% for the random walk.

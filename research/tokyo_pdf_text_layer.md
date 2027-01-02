@@ -2840,3 +2840,26 @@ forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   itabashi-childcare-job-change-pledge-r9,板橋区 令和9年度 転職に関する誓約書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/tennsyoku.pdf",7df3d8d65d297ad954666ff6ecd4583daae3147b713d224427c21445fd74f898,141180,1,356,26,19,0,0,113060,8237,true,"reference-only; measured 1 blank job-change pledge; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
   itabashi-childcare-work-record-certificate-r9,板橋区 令和9年度 勤務実績証明書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/kinnmujisseki.pdf",399940b0fb13fbb6e856d7d424e7b6e3d16dc3851d9722456bfb4b18eb9bac55,140736,1,326,47,54,0,0,138374,9689,true,"reference-only; measured 1 blank work-record certificate; no applicant, child or employment values acquired; no full text or geometry distributed; original untouched"
 ```
+
+
+## 2027-01-02 10:15 JST 巡回 — 板橋区 令和9年度 保育施設申込み（出生前・変更・辞退・取下げ・収入）
+
+既登録473原本のID・公式URL・SHA-256と照合し、板橋区公式の「申込み手続きに必要な書類一覧 (令和9年度)」（案内更新表示2026-10-07）から、出生前児童の入園申請に関する誓約書、希望施設等変更届、保育施設内定辞退届、保育施設申込取下届、収入申告書の新規5原本を選定した。全5頁をレンダリングして目視し、児童・保護者・収入等の実記入値がない提出用未記入様式と確認した。公式添付のHTTP Last-Modifiedは出生前・収入2026-09-09、変更・辞退・取下げ2026-09-10。ページ更新・配信日は制度の施行日ではない。
+
+公式著作権案内に従い、出典メタデータと集計値のみ参照登録する。内容の文字層がある4原本は抽出文字2,521・258 span、描画2,502項目、画像ブロック0件（抽出構造から除外）、TOON 2,096,905B→CCZ 119,509B。内定辞退届は抽出文字がチェック記号1字・1 spanのみで本文の文字層は利用できず、描画321項目・画像ブロック0件、TOON 7,846,930B→CCZ 1,138,270Bの構造往復のみ。ページ番号・寸法、rawdict type=0のブロックおよび描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キーを整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）で全5原本の抽出構造、復元バイト列とSHA-256が完全一致した。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。QR・画像等の視覚要素、OCR、ラベル・記入欄の網羅性、原本PDF/画像の復元、提出適否は未検証。画像ブロック数が0でも視覚要素がないことを意味しない。原PDF、全文、座標、画像、フォント、実際の児童・家族・収入情報は配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T10:24:07+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 91c192478d5e983b4c598bc5b528f74d925b3404
+source_index: "https://www.city.itabashi.tokyo.jp/kosodate/azukeru/ninka/1064903/1065165.html"
+source_title: 板橋区 申込み手続きに必要な書類一覧 (令和9年度)
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[5]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-childcare-prenatal-enrollment-pledge-r9,板橋区 令和9年度 出生前児童の入園申請に関する誓約書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/syussyoumae.pdf",4c18636ac554de292e42541fd5c9b3467642e61447fa7c8c76bc37c54403a706,150585,1,471,23,10,0,0,133550,9499,true,reference-only; measured 1 blank prenatal enrollment pledge; no applicant or child values acquired; no full text or geometry distributed; original untouched
+  itabashi-childcare-facility-change-notice-r9,板橋区 令和9年度 希望施設等変更届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/hennkoutodoke.pdf",b6f11af38dd301eaf9e7e3042d81d34f784ab01c8f78e8e54aa92b37f96dc557,270965,1,1207,110,1629,0,0,1219571,64633,true,reference-only; measured 1 blank requested-facility change notice; QR/visual element fidelity unverified; no applicant or child values acquired; no full text or geometry distributed; original untouched
+  itabashi-childcare-admission-decline-notice-r9,板橋区 令和9年度 保育施設内定辞退届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/jitaitodoke.pdf",5b87b802b3a334e90d97ff39dc5fb7dc6af2fafe4318f70a6604d2d4b5b38886,713421,1,1,1,321,0,0,7846930,1138270,true,"reference-only; measured 1 blank admission decline notice; only 1 extractable checkbox symbol, substantive text layer unavailable; vector structure only, OCR and label completeness unverified; no applicant or child values acquired; no full text or geometry distributed; original untouched"
+  itabashi-childcare-application-withdrawal-r9,板橋区 令和9年度 保育施設申込取下届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/torisagetodoke.pdf",dc14c4b1ee342af6fe25dc10b0497e2f8dc247a28258afcf2daad28bd7997ecb,251938,1,498,48,701,0,0,521438,30714,true,reference-only; measured 1 blank application withdrawal notice; QR/visual element fidelity unverified; no applicant or child values acquired; no full text or geometry distributed; original untouched
+  itabashi-childcare-income-declaration-r9,板橋区 令和9年度 収入申告書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/065/165/syuunyuu.pdf",03e4f12e0e45b64750e45c6cd08e5155bdf071a67ec9c243b5423decb7f719fa,145300,1,345,77,162,0,0,222346,14663,true,"reference-only; measured 1 blank income declaration; no actual income, household or applicant values acquired; no full text or geometry distributed; original untouched"
+```

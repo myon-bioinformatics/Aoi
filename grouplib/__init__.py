@@ -14,6 +14,12 @@ from grouplib.categories import (
     verify_functor,
     verify_natural_transformation,
 )
+from grouplib.characters import (
+    character_table,
+    decompose_representation,
+    tensor_product_character,
+    verify_character_table,
+)
 from grouplib.cyclotomic import (
     EisensteinInt,
     GaussianInt,
@@ -204,4 +210,8 @@ __all__ = (
     "weyl_heisenberg_group",
     "verify_weyl_commutation",
     "weyl_characteristic_function",
+    "verify_character_table",
+    "character_table",
+    "decompose_representation",
+    "tensor_product_character",
 )

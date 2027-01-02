@@ -108,6 +108,35 @@ sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '2']
 """
 
 
+def test_historical_artwork_provenance_is_single_and_frozen():
+    """The supplied artwork's historical note and native crop/hash receipt remain together."""
+    import hashlib
+
+    old = ROOT / "docs/brand/README.md"
+    assert not old.exists()
+    readme = (ROOT / "README.md").read_bytes()
+    heading = b"## Project artwork\n"
+    link = b"\nCrop coordinates, exact image SHA-256 values, and resampling details: [native artwork manifest](docs/brand/manifest.toon).\n"
+    assert readme.count(heading) == readme.count(link) == 1
+    begin = readme.index(heading)
+    end = readme.index(link, begin)
+    original_note = readme[begin:end][1:]  # the old top-level heading, now under the repository README
+    assert hashlib.sha256(original_note).hexdigest() == "41d048bf4ec779dae4e9042154e7aab04e45539b50e7893a25d049d9a7ecece6"
+
+    manifest_path = ROOT / "docs/brand/manifest.toon"
+    manifest = manifest_path.read_bytes()
+    assert hashlib.sha256(manifest).hexdigest() == "5a3e51669ec272f1a6aa43901bc08cbc33a5611faa695f96234258953913364b"
+    codec = load_vendored("dragowing_artwork_manifest_codec", "vendor/ironmate/ironlib/json_structure.py")
+    evidence = codec.parse_toon(manifest)
+    assert evidence["source"] == "User-supplied project artwork sheet, 2026-10-23"
+    assert evidence["source_dimensions"] == [1536, 1024]
+    assert evidence["coordinate_convention"] == "left, top, right-exclusive, bottom-exclusive"
+    assert evidence["project"]["label"] == "DRAgoWing"
+    assert evidence["project"]["icon"] == [1248, 71, 1414, 237]
+    assert evidence["project"]["favicon_size"] == [64, 64]
+    assert evidence["project"]["favicon_background"] == "#fafbf9"
+
+
 def test_historical_record_selection_receipt_is_frozen():
     """Keep the complete historical receipt immutable; functional tests exercise current code."""
     import hashlib

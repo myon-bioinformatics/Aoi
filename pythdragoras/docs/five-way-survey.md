@@ -225,7 +225,7 @@ scenarios. When foreground occupies more than a quarter of the grid, its energy
 can become the estimated background tier. DC slope rescue can also activate
 background around a feature. These are algorithmic failure observations, not
 bugs in the topology counter. The checked-in [CPU report](evidence/five-way-survey/report.md)
-and [trial summary](evidence/five-way-survey/summary.json) preserve the actual
+and [trial summary](evidence/survey-summaries.toon) (`five-way-survey`) preserve the actual
 measurements, including empty detections and wrong predicted topology. They
 supersede no original holdout evidence. Seeds reuse the supplied date and shapes
 are synthetic, so this run is not an independent real-image validation.

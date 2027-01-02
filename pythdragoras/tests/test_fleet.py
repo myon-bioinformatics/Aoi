@@ -420,3 +420,34 @@ def test_brand_manifest_retains_exact_provenance_and_prior_fields():
         "22b6da5d6a6dbb786aa743cfb76d1bbbac67bdb505a2577900e919a03e83e439")
     prior = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
     assert sha256(prior).hexdigest() == "a441b6a15dc65b3c1b4ba9121653803c359e19db8e6c172576cfad6959b91e76"
+
+
+def test_historical_survey_summaries_exact_typed_receipts():
+    """The three independent CPU records remain individually and exactly restorable."""
+    import copy
+    import hashlib
+
+    codec = load_cli_args().load_vendored("pythdragoras_json_structure", ROOT / "vendor/json_structure.py")
+    directory = ROOT / "docs/evidence"
+    text = (directory / "survey-summaries.toon").read_text(encoding="utf-8")
+    reports = codec.parse_toon(text)
+    expected = {
+        "five-way-survey": "3cda0e0518dcfc73ba1e990bf4513e903a09a8451a233054ed09ea19e21641e1",
+        "survey-holdout": "a11fdb0905e215dbdd01b308a83b75cc0475e862d68ff2788115a7445c9a4821",
+        "three-way-survey": "c7b8676517411a07615aadad1df3d55875301b83dd3b86a28310432c75b959b4",
+    }
+    assert list(reports) == list(expected)
+    assert codec.dump_toon(reports) == text
+    for name, digest in expected.items():
+        assert not (directory / name / "summary.json").exists()
+        assert (directory / name / "report.md").is_file()
+        projection = reports[name]
+        original = json.dumps(codec.restore_typed_json(projection), indent=2,
+                              allow_nan=False) + "\n"
+        assert hashlib.sha256(original.encode("utf-8")).hexdigest() == digest
+        assert codec.verify_projected_json(projection, original)
+        assert projection["number_tokens"]
+        wrong = copy.deepcopy(projection)
+        wrong["number_tokens"].append(wrong["number_tokens"][0])
+        with pytest.raises(ValueError):
+            codec.restore_typed_json(wrong)

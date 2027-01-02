@@ -3272,3 +3272,54 @@ reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
 forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
   itabashi-school-expense-aid-outside-district-r8,板橋区 区域外就学援助費受給申請書兼委任状及び同意書（令和8年度）,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/012/233/r8_kuikigai_shinseisyo.pdf",6a73ff2de999f00619dac20e3ef21f2bd0ad2fc67d89c78af2e7b5ca76833bb8,181850,1,842,150,305,0,0,464242,35427,true,"reference-only; reviewed blank form pp1-1 with blank applicant fields and printed instructions; no actual applicant, child, household, health, emergency contact, employer, income or account values acquired; no full text or geometry distributed; original untouched; OCR unverified"
 ```
+
+
+## 2027-01-02 20:15 板橋区の障害者福祉手当・高齢者紙おむつ・理美容師派遣の現行申請・届出5原本
+
+板橋区公式の[心身障害者福祉手当（区制度）](https://www.city.itabashi.tokyo.jp/kenko/shogai/teate/1003209.html)（2026年8月1日更新）、[高齢者紙おむつ等の支給](https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1044737/index.html)（ページ更新日記載なし、観測時の公式添付欄を確認）、[高齢者理・美容サービス](https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003563.html)（2026年7月1日更新）に掲載されている認定申請・異動届・口座変更届、紙おむつ支給・購入費助成申請、理美容師派遣利用申請の5原本・6頁を取得。認定申請書の表面と未記入の事務処理欄の裏面を含み、全6頁を個別確認した。記入例・制度案内・資格判定・既記入資料は対象外。口座変更届の印刷済み元号欄は旧元号表記だが、観測時の公式リンクであることのみを確認し、現行提出可否・様式改定日は推定しない。HTTP最終更新観測（認定・異動・口座変更各2026年3月17日、紙おむつ2023年2月10日、理美容2020年1月25日）は様式の施行日ではない。
+
+抽出文字4,261・659 span、描画1,845項目、画像ブロック69件（理美容利用申請のみ、画像データは測定対象外）、置換文字0。ページ番号・寸法・rawdict type=0ブロック・描画辞書をJSON互換値（整数相当の浮動小数点は整数、辞書キー整列）に正規化し、固定Ironmate TOON・CaChereCyCle CCZ（75abe4f08c3934bc0fd1d9ff8b3e5233309dcd59）でTOON 2,429,566B→CCZ 183,528B、全5原本の抽出構造・復元バイト列・SHA-256完全一致。表のpagesは測定対象頁、pdf_bytesとSHA-256は原本全体の値。画像・視覚要素・OCR・ラベルと記入欄の網羅性・原本PDFや画像の復元・提出適否は未検証。公式著作権案内に従い、原PDF、全文、座標、画像、フォント、実際の申請者・個人番号・健康・口座・連絡先・世帯情報は配布せず、出典メタデータと集計値のみ参照登録する。
+
+### 板橋区 心身障害者福祉手当（区制度）
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T20:17:44+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 9f9a7040182738aa4cb546e3ac19242f0b3abb11
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/shogai/teate/1003209.html"
+source_title: 板橋区 心身障害者福祉手当（区制度）
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[3]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-disability-welfare-recognition-current,板橋区 心身障害者福祉手当認定申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/209/nintei.pdf",a91df8e839a62d73d71ec73999dc1d9f9e7fc0e8ce2eacb9aaf636de1aacba6a,152718,2,1536,205,1278,0,0,1205569,88055,true,"reference-only; reviewed blank form pp1-2 with blank applicant and processing fields; no actual applicant, personal number, health, bank, address or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+  itabashi-disability-welfare-change-current,板橋区 心身障害者福祉手当異動届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/209/idou.pdf",f1fb27d4e23f3ac0ce4a318d90a6165543e27b621b40f8d4e4741dcf866d3b09,84999,1,552,105,87,0,0,241645,18304,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, bank, address or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+  itabashi-disability-welfare-bank-change-current,板橋区 心身障害者福祉手当口座変更届,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/209/kouzahenkou.pdf",572e88d2c7080146f16a06a6a7568ee9de3c4e36cc6ca2150bb575e70d6b98dd,68708,1,365,27,29,0,0,121515,11473,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, bank, address or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+```
+
+### 板橋区 高齢者紙おむつ等の支給
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T20:17:44+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 9f9a7040182738aa4cb546e3ac19242f0b3abb11
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1044737/index.html"
+source_title: 板橋区 高齢者紙おむつ等の支給
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-diaper-assistance-current,板橋区 高齢者紙おむつ等支給事業（支給・購入費等助成）申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/044/737/040401shinseisho.pdf",e85bcf0ee8bce74d8dc8b9dcbd53c82d650b389a7a6beb09b8403b3330287713,132932,1,985,224,232,0,0,484886,37686,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, bank, address or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified"
+```
+
+### 板橋区 高齢者理・美容サービス
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2027-01-02T20:17:44+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 9f9a7040182738aa4cb546e3ac19242f0b3abb11
+source_index: "https://www.city.itabashi.tokyo.jp/kenko/kourei/josei/1003563.html"
+source_title: 板橋区 高齢者理・美容サービス
+reuse_policy: "https://www.city.itabashi.tokyo.jp/kusei/kouhou/about/index.html"
+forms[1]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  itabashi-elderly-hairdresser-dispatch-application-current,板橋区 高齢者理美容師派遣事業利用申請書,"https://www.city.itabashi.tokyo.jp/_res/projects/default_project/_page_/001/003/563/attach_35834_1.pdf",344f617ff294e5406229ecfd1dd1d52647f9baa1f105a4916b2e14c02cec2c6d,129539,1,823,98,219,69,0,375951,28010,true,"reference-only; reviewed blank form pp1-1 with blank applicant and processing fields; no actual applicant, personal number, health, bank, address or household values acquired; no full text, geometry or images distributed; original untouched; OCR and submission acceptance unverified; 69 image blocks excluded from extraction"
+```

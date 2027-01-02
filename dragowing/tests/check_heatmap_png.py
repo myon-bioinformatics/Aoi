@@ -1189,6 +1189,25 @@ def main():
                         page.locator('.hm-view-scroll').screenshot(path=str(args.out / f'{stem}.png'))
                         case['exports'] = save_exports(page, args.out, stem)
                         if kind == 'long':
+                            # Evaluate new faults on the retained real-browser receipt, not the DOM.
+                            from btklib.svg_text import evaluate_svg_text
+                            paint = case['observation']['paint']
+                            original_paint = json.dumps(paint, sort_keys=True)
+                            groups = [item for item in paint['items'] if item['lines']]
+                            assert groups, 'long-label group evidence missing'
+                            group = groups[0]
+                            assert group['status'] == 'pass', group
+                            missing = dict(group)
+                            del missing['background']
+                            case['group_background_faults'] = {}
+                            for name, altered in (('missing', missing),
+                                                  ('translucent', dict(group, background='rgba(0, 0, 0, 0.5)'))):
+                                verdict = evaluate_svg_text(altered, minimum_css_px=12, minimum_contrast=4.5)
+                                case['group_background_faults'][name] = verdict
+                                assert verdict['status'] == 'unsupported', verdict
+                                assert 'opaque_srgb_background_required' in verdict['unsupported'], verdict
+                                assert all(line['status'] == 'pass' for line in verdict['lines']), verdict
+                            assert json.dumps(paint, sort_keys=True) == original_paint
                             case['mutations'] = check_mutations(page, expected)
                         case['transforms'] = []
                         if kind == 'edge':

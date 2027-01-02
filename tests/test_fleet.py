@@ -410,8 +410,9 @@ def test_historical_cache_environment_receipt_is_frozen():
     import hashlib
 
     assert not (ROOT / "docs/nano-cache-measurement.json").exists()
-    doc = (ROOT / "docs/nano-cache-tests.md").read_text(encoding="utf-8")
-    marker = "## Historical measurement receipt\n"
+    assert not (ROOT / "docs/nano-cache-tests.md").exists()
+    doc = (ROOT / "README.md").read_text(encoding="utf-8")
+    marker = "#### Historical measurement receipt\n"
     assert doc.count(marker) == 1
     _, _, rest = doc.partition(marker)
     _, opening, rest = rest.partition("\n~~~toon\n")
